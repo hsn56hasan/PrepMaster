@@ -5,10 +5,10 @@
   "use strict";
 
   const FALLBACK = [
-    ["itu", "İTÜ", "İTÜ Proficiency Sınavı", 60, 150, 60], ["metu", "ODTÜ", "İYS / EPE (İngilizce Yeterlik Sınavı)", 60, 145, 46],
-    ["boun", "Boğaziçi", "BUEPT", 60, 210, 50], ["bilkent", "Bilkent", "PAE (Proficiency in Academic English)", 60, 180, 55],
-    ["ytu", "YTÜ", "YTÜ İYS (İngilizce Yeterlik Sınavı)", 60, 150, 60], ["hacettepe", "Hacettepe", "YDYO Muafiyet ve Düzey Belirleme Sınavı", 65, 160, 70],
-    ["koc", "Koç Üni", "KUEPE (Koç University English Proficiency Exam)", 65, 180, 55], ["sabanci", "Sabancı", "ELAE (English Language Assessment Exam)", 65, 190, 50],
+    ["itu", "İTÜ", "İTÜ Proficiency Sınavı", 60, 150, 50], ["metu", "ODTÜ", "İYS / EPE (İngilizce Yeterlik Sınavı)", 60, 145, 46],
+    ["boun", "Boğaziçi", "BUEPT", 60, 210, 35], ["bilkent", "Bilkent", "PAE (Proficiency in Academic English)", 60, 180, 55],
+    ["ytu", "YTÜ", "YTÜ İYS (İngilizce Yeterlik Sınavı)", 60, 150, 55], ["hacettepe", "Hacettepe", "YDYO Muafiyet ve Düzey Belirleme Sınavı", 65, 160, 70],
+    ["koc", "Koç Üni", "KUEPE (Koç University English Proficiency Exam)", 65, 180, 45], ["sabanci", "Sabancı", "ELAE (English Language Assessment Exam)", 65, 190, 35],
   ];
 
   const $ = (id) => document.getElementById(id);
@@ -52,7 +52,14 @@
       const data = await res.json();
       const list = (Array.isArray(data) ? data : data.universities || [])
         .filter((u) => u && u.id && u.id !== "general")
-        .map((u) => [u.id, u.short_name || u.name, u.exam_name || u.name, u.passing_score, u.duration_minutes, u.total_questions]);
+        // Kısaltma ile sınav adı alt alta yazılıyor; "Ankara Üni / Ankara Üniversitesi
+        // Hazırlık Muafiyet Sınavı" gibi tekrarı app.js'teki ortak yardımcı atar.
+        .map((u) => {
+          const kisa = u.short_name || u.name;
+          const sinav = u.exam_name || u.name;
+          const etiket = typeof window.sinavEtiketi === "function" ? window.sinavEtiketi(kisa, sinav) : sinav;
+          return [u.id, kisa, etiket, u.passing_score, u.duration_minutes, u.total_questions];
+        });
       if (list.length) {
         schools = list;
         renderMarquee();

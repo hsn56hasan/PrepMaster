@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>PrepKampüs (PrepKampus) | Üniversite İngilizce Hazırlık Muafiyet (Proficiency, BUEPT, EPE, PAE, İYS) Platformu</title>
+  <!-- Başlık ~60 karakterde tutulur, Google sonrasını kırpıyor. "PrepKampus" ASCII
+       yazımı ve sınav kısaltmaları keywords ile og:title içinde duruyor. -->
+  <title>PrepKampüs | Üniversite İngilizce Muafiyet Sınavı Hazırlık</title>
   <meta name="description" content="İTÜ, ODTÜ, Boğaziçi ve 26 üniversitenin hazırlık muafiyet sınavına okulunun formatında hazırlan. Kendi okulun öğrenci belgesiyle ücretsiz.">
   <meta name="keywords" content="PrepKampüs, PrepKampus, prepkampus, prepkampüs, prep kampus, prep kampüs, perpkampus, perpkampüs, prepkampus.com, İngilizce hazırlık muafiyet sınavı, İTÜ Proficiency, Boğaziçi BUEPT, ODTÜ EPE, Bilkent PAE, Bilkent COPE, YTÜ İYS, Koç KUEPE, Sabancı ELAE, ÖzÜ TRACE, üniversite hazırlık atlama deneme sınavı, listening, speaking, A1 B1 B2 C1 C2">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -158,6 +160,7 @@
             <button type="button" role="menuitem" data-nav-tab="listening" data-nav-style="menu" class="nav-menu-item"><i data-lucide="headphones" class="w-4 h-4"></i><span>Dinleme</span></button>
             <button type="button" role="menuitem" data-nav-tab="speaking" data-nav-style="menu" class="nav-menu-item"><i data-lucide="mic" class="w-4 h-4"></i><span>Konuşma</span></button>
             <button type="button" role="menuitem" data-nav-tab="writing" data-nav-style="menu" class="nav-menu-item"><i data-lucide="pen-line" class="w-4 h-4"></i><span>Yazma</span></button>
+            <button type="button" role="menuitem" data-nav-tab="reading" data-nav-style="menu" class="nav-menu-item"><i data-lucide="book-open-text" class="w-4 h-4"></i><span>Okuma Görevleri</span></button>
           </div>
         </div>
 
@@ -460,6 +463,27 @@
           <div id="listening-runner-content">
             <!-- JS renderListeningRunner() -->
           </div>
+        </div>
+      </section>
+
+      <!-- ============ 5.4. TAB: OKUMA GÖREVLERİ (BUEPT kısa cevap & eşleştirme) ============ -->
+      <section id="tab-content-reading" class="hidden space-y-6">
+        <div id="reading-hub-view" class="space-y-6">
+          <div class="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                <i data-lucide="book-open-text" class="w-5 h-5 text-sky-600"></i> Okuma Görevleri
+              </h2>
+              <p class="text-xs text-slate-500 mt-1">
+                Boğaziçi BUEPT okuma bölümünde sorular yalnızca çoktan seçmeli değildir: kısa cevap ve eşleştirme de çıkar.
+                Bu görevler o iki biçime göre hazırlandı.
+              </p>
+            </div>
+          </div>
+          <div id="reading-tasks-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+        <div id="reading-runner-view" class="hidden">
+          <div id="reading-runner-content" class="space-y-6"></div>
         </div>
       </section>
 
@@ -1049,8 +1073,8 @@
             <p>Her okulun bölümleri, soru sayısı ve süresi ayrı. Deneme de öyle.</p>
             <div class="pk-exam-mini">
               <div><span>ODTÜ EPE</span><b>46 soru · 145 dk</b></div>
-              <div><span>BUEPT</span><b>50 soru · 210 dk</b></div>
-              <div><span>İTÜ Proficiency</span><b>60 soru · 150 dk</b></div>
+              <div><span>BUEPT</span><b>35 soru · 210 dk</b></div>
+              <div><span>İTÜ Proficiency</span><b>50 soru · 150 dk</b></div>
               <div><span>Bilkent PAE</span><b>55 soru · 180 dk</b></div>
             </div>
           </article>
@@ -1085,7 +1109,7 @@
           <div class="pk-school-list pk-reveal" id="pk-school-list" role="group" aria-label="Üniversite seç"></div>
           <div class="pk-school-card pk-reveal" style="--d:120ms" aria-live="polite">
             <div class="pk-short" id="pk-sc-short">İTÜ</div>
-            <div class="pk-exam" id="pk-sc-exam">İTÜ Proficiency Sınavı</div>
+            <div class="pk-exam" id="pk-sc-exam">Proficiency Sınavı</div>
             <div class="pk-facts">
               <div><b id="pk-sc-q" class="pk-tabular">60</b><span>soru</span></div>
               <div><b id="pk-sc-d" class="pk-tabular">150</b><span>dakika</span></div>
@@ -2385,17 +2409,18 @@
     </div>
   </div>
 
-  <script src="/static/js/auth_fetch.js?v=2.1"></script>
+  <script src="/static/js/auth_fetch.js?v=2.2"></script>
   <script src="/static/js/flashcards.js?v=2.0"></script>
   <script src="/static/js/exam.js?v=2.3"></script>
-  <script src="/static/js/listening.js?v=2.5"></script>
+  <script src="/static/js/listening.js?v=2.6"></script>
+  <script src="/static/js/reading_tasks.js?v=1.1"></script>
   <script src="/static/js/speaking.js?v=2.0"></script>
   <script src="/static/js/writing_ai.js?v=2.1"></script>
   <script src="/static/js/announcement.js?v=1.0"></script>
-  <script src="/static/js/app.js?v=4.0"></script>
-  <script src="/static/js/placement.js?v=1.3"></script>
-  <script src="/static/js/path.js?v=1.1"></script>
-  <script src="/static/js/landing.js?v=1.2"></script>
+  <script src="/static/js/app.js?v=4.6"></script>
+  <script src="/static/js/placement.js?v=1.4"></script>
+  <script src="/static/js/path.js?v=2.0"></script>
+  <script src="/static/js/landing.js?v=1.3"></script>
 
   <!-- 3D Secure ödeme Entegrasyonu -->
   <script>

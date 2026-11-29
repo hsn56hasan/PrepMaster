@@ -1,0 +1,923 @@
+[
+  {
+    "id": "rt-buept-sa-0001",
+    "university_id": "boun",
+    "level": "B2",
+    "category": "Reading Task",
+    "task_type": "short_answer",
+    "title": "Selective Reading: Collapse of the Grand Banks Fishery",
+    "instruction": "Metni okuyun ve soruları kendi kelimelerinizle, en fazla belirtilen kelime sayısıyla yanıtlayın. Tam cümle yazmanız gerekmez.",
+    "passage": "For nearly five centuries the Grand Banks off Newfoundland supported one of the richest cod fisheries in the world. Local boats took what they needed and the stock renewed itself each season. The balance began to shift in the 1950s, when factory trawlers arrived from distant ports. These vessels dragged weighted nets across the sea floor, catching entire schools at once and destroying the habitat in which young cod sheltered.\n\nCatches rose sharply for two decades, which officials read as a sign of abundance. In fact the fleet was simply finding the remaining concentrations faster. Scientists who warned that the population was thinning were often dismissed, partly because their surveys relied on the same commercial boats whose success masked the decline. By the late 1980s the spawning stock had fallen to a fraction of its former size.\n\nIn July 1992 the Canadian government declared a moratorium, closing the fishery and putting roughly thirty thousand people out of work overnight. It was the largest industrial layoff in Canadian history. More than three decades later the cod have not returned in commercial numbers. Researchers now believe the ecosystem has shifted to a different stable state, dominated by crab and shrimp, in which cod larvae face far heavier predation than before.",
+    "questions": [
+      {
+        "id": "rt-buept-sa-0001__q1",
+        "question_type": "short_answer",
+        "question": "What arrived from distant ports in the 1950s and changed the balance of the fishery?",
+        "max_words": 3,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "factory trawlers",
+            "variants": [
+              "factory-trawlers",
+              "factory trawler"
+            ]
+          },
+          {
+            "text": "trawlers"
+          }
+        ],
+        "correct_answer": "factory trawlers",
+        "explanation_tr": "İkinci paragrafta değil, birinci paragrafın sonunda geçiyor: 1950'lerde uzak limanlardan gelen fabrika trolleri dengeyi bozdu."
+      },
+      {
+        "id": "rt-buept-sa-0001__q2",
+        "question_type": "short_answer",
+        "question": "Why were the scientists' warnings often dismissed?",
+        "max_words": 8,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "their surveys relied on commercial boats",
+            "variants": [
+              "surveys relied on commercial boats",
+              "they used the same commercial boats"
+            ]
+          },
+          {
+            "text": "commercial success masked the decline",
+            "variants": [
+              "the fleet's success masked the decline"
+            ]
+          }
+        ],
+        "correct_answer": "their surveys relied on commercial boats",
+        "explanation_tr": "Bilim insanlarının araştırmaları, başarısı düşüşü gizleyen ticari teknelere dayanıyordu; bu yüzden uyarıları ciddiye alınmadı."
+      },
+      {
+        "id": "rt-buept-sa-0001__q3",
+        "question_type": "short_answer",
+        "question": "In which year was the moratorium declared?",
+        "max_words": 1,
+        "ignore_articles": false,
+        "accepted_answers": [
+          {
+            "text": "1992"
+          }
+        ],
+        "correct_answer": "1992",
+        "explanation_tr": "Üçüncü paragrafın ilk cümlesi: Temmuz 1992."
+      },
+      {
+        "id": "rt-buept-sa-0001__q4",
+        "question_type": "short_answer",
+        "question": "According to researchers, which two species now dominate the ecosystem?",
+        "max_words": 4,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "crab and shrimp",
+            "variants": [
+              "shrimp and crab",
+              "crab, shrimp",
+              "crabs and shrimps"
+            ]
+          }
+        ],
+        "correct_answer": "crab and shrimp",
+        "explanation_tr": "Son cümle: ekosistem yengeç ve karidesin baskın olduğu farklı bir dengeye kaymış durumda."
+      }
+    ]
+  },
+  {
+    "id": "rt-buept-sa-0002",
+    "university_id": "boun",
+    "level": "C1",
+    "category": "Reading Task",
+    "task_type": "short_answer",
+    "title": "Careful Reading: The Urban Heat Island",
+    "instruction": "Metni dikkatle okuyun ve soruları en fazla belirtilen kelime sayısıyla yanıtlayın.",
+    "passage": "A city is measurably warmer than the countryside that surrounds it, sometimes by as much as seven degrees on a still summer night. The phenomenon, known as the urban heat island, is not caused by waste heat from engines and air conditioners alone, although these contribute. The dominant factor is the thermal behaviour of the materials from which cities are built.\n\nAsphalt and dark masonry absorb a far greater share of incoming solar radiation than vegetation does, and they release it slowly after sunset. Meanwhile the tall, closely spaced surfaces of a street canyon trap radiation that would otherwise escape upward, reflecting it back and forth until it is absorbed. Rural landscapes avoid this in two ways: lighter surfaces reflect more energy immediately, and plants convert a large part of what they absorb into water vapour rather than heat, a process called evapotranspiration.\n\nThe consequences are unevenly distributed. Neighbourhoods with the least tree cover are usually the poorest, and they record both the highest night-time temperatures and the highest rates of heat-related hospital admission. Planting is therefore not merely decorative. A mature street tree can cool the air beneath it by several degrees, and modelling suggests that raising canopy cover to thirty per cent would eliminate most of the excess mortality attributed to urban heat.",
+    "questions": [
+      {
+        "id": "rt-buept-sa-0002__q1",
+        "question_type": "short_answer",
+        "question": "What is the dominant cause of the urban heat island, according to the first paragraph?",
+        "max_words": 8,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "the thermal behaviour of building materials",
+            "variants": [
+              "thermal behaviour of the materials",
+              "thermal behavior of building materials",
+              "the materials cities are built from"
+            ]
+          }
+        ],
+        "correct_answer": "the thermal behaviour of building materials",
+        "explanation_tr": "Birinci paragrafın son cümlesi, baskın etkenin şehirlerin yapıldığı malzemelerin ısıl davranışı olduğunu söylüyor."
+      },
+      {
+        "id": "rt-buept-sa-0002__q2",
+        "question_type": "short_answer",
+        "question": "What is the name of the process by which plants convert absorbed energy into water vapour?",
+        "max_words": 1,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "evapotranspiration",
+            "variants": [
+              "evapo-transpiration"
+            ]
+          }
+        ],
+        "correct_answer": "evapotranspiration",
+        "explanation_tr": "İkinci paragrafın son cümlesinde terim doğrudan veriliyor."
+      },
+      {
+        "id": "rt-buept-sa-0002__q3",
+        "question_type": "short_answer",
+        "question": "Which neighbourhoods record the highest night-time temperatures?",
+        "max_words": 6,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "those with the least tree cover",
+            "variants": [
+              "neighbourhoods with the least tree cover",
+              "the poorest neighbourhoods",
+              "poorest ones"
+            ]
+          }
+        ],
+        "correct_answer": "those with the least tree cover",
+        "explanation_tr": "Üçüncü paragraf: en az ağaç örtüsüne sahip mahalleler, ki bunlar genelde en yoksul olanlar."
+      }
+    ]
+  },
+  {
+    "id": "rt-buept-sa-0003",
+    "university_id": "boun",
+    "level": "B1",
+    "category": "Reading Task",
+    "task_type": "short_answer",
+    "title": "Careful Reading: The Return of the Beaver",
+    "instruction": "Metni dikkatlice okuyun ve her soruyu metinde verilen bilgiye dayanarak cevaplayın. Cevabınızı kısa tutun; her sorunun yanında yazılan azami kelime sayısını geçmeyin. Tam cümle yazmanız gerekmez. Kendi bilginizi değil, yalnızca metinde yazılanı kullanın.",
+    "passage": "Two hundred years ago, the Eurasian beaver lived in rivers from Spain to Siberia. It was also valuable: its thick fur made warm coats, and an oily substance from its body was sold as medicine. Hunting continued for centuries, and by 1900 only about 1,200 beavers were left in Europe, in eight separate groups.\n\nWhat happened next is unusual for a hunted animal. Governments began to protect the survivors, and several countries moved small numbers of beavers into empty rivers. Sweden, which had lost its last beaver in the 1870s, brought animals from Norway in the 1920s. Similar projects followed in France, Germany, Poland and Russia. The European population is now above one million.\n\nTheir return has changed those rivers. A beaver family cuts young trees and builds dams of branches and mud, and the pond behind the dam becomes its home. Water leaves such a pond slowly. At a farm in Devon, in south-west England, scientists measured the water flowing out of a fenced site after beavers arrived. Following heavy rain, the flow rose more gently than before, and the ponds also trapped soil and fertiliser that would otherwise have washed into the river below.\n\nFarmers are not always pleased. Dams flood fields, block drainage pipes and kill fruit trees. Some regions pay compensation; others move difficult families to new rivers. Where a dam must stay, workers push wide pipes through it. These pipes, known as beaver deceivers, carry water away while the animals keep working, unaware that their pond will never grow any deeper.",
+    "questions": [
+      {
+        "id": "rt-buept-sa-0003__q1",
+        "question_type": "short_answer",
+        "question": "According to the text, how many beavers were left in Europe by 1900?",
+        "max_words": 2,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "1,200",
+            "variants": [
+              "1200",
+              "about 1,200",
+              "about 1200",
+              "1,200 beavers",
+              "one thousand two hundred"
+            ]
+          }
+        ],
+        "correct_answer": "1,200",
+        "explanation_tr": "Cevap birinci paragrafın son cümlesinde yer alıyor: 1900'e gelindiğinde Avrupa'da yaklaşık 1.200 kunduz kaldığı söyleniyor. Aynı cümledeki 'eight separate groups' ifadesindeki sekiz sayısı grup sayısıdır, hayvan sayısı değildir."
+      },
+      {
+        "id": "rt-buept-sa-0003__q2",
+        "question_type": "short_answer",
+        "question": "Which country did Sweden bring beavers from in the 1920s?",
+        "max_words": 2,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "Norway",
+            "variants": [
+              "from Norway",
+              "Norway."
+            ]
+          }
+        ],
+        "correct_answer": "Norway",
+        "explanation_tr": "İkinci paragrafın üçüncü cümlesi: İsveç son kunduzunu 1870'lerde kaybetmiş ve 1920'lerde Norveç'ten hayvan getirmiştir. Aynı paragrafta geçen Fransa, Almanya, Polonya ve Rusya benzer projelerin yapıldığı ülkelerdir, kaynak ülke değildir."
+      },
+      {
+        "id": "rt-buept-sa-0003__q3",
+        "question_type": "short_answer",
+        "question": "Besides slowing the flow of water, what did the ponds at the Devon site trap?",
+        "max_words": 4,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "soil and fertiliser",
+            "variants": [
+              "soil and fertilizer",
+              "fertiliser and soil",
+              "fertilizer and soil",
+              "soil, fertiliser"
+            ]
+          }
+        ],
+        "correct_answer": "soil and fertiliser",
+        "explanation_tr": "Üçüncü paragrafın son cümlesi: yağıştan sonra suyun daha yavaş yükseldiği, ayrıca göletlerin aşağıdaki nehre karışacak olan toprağı ve gübreyi tuttuğu belirtiliyor."
+      },
+      {
+        "id": "rt-buept-sa-0003__q4",
+        "question_type": "short_answer",
+        "question": "What are the wide pipes pushed through a dam called?",
+        "max_words": 3,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "beaver deceivers",
+            "variants": [
+              "beaver deceiver",
+              "beaver-deceivers",
+              "beaver-deceiver"
+            ]
+          }
+        ],
+        "correct_answer": "beaver deceivers",
+        "explanation_tr": "Dördüncü paragrafın son iki cümlesinde geçiyor: barajın kalması gereken yerlerde içinden geçirilen geniş borulara 'beaver deceivers' dendiği söyleniyor. Aynı paragraftaki 'drainage pipes' kunduzların tıkadığı borulardır, bu çözüm değildir."
+      }
+    ]
+  },
+  {
+    "id": "rt-buept-sa-0004",
+    "university_id": "boun",
+    "level": "B1",
+    "category": "Reading Task",
+    "task_type": "short_answer",
+    "title": "Careful Reading: Letters Through Tubes",
+    "instruction": "Metni dikkatlice okuyun ve aşağıdaki soruları metindeki bilgiye göre cevaplayın. Her soru için verilen azami kelime sayısını aşmayın ve tam cümle yazmayın. Cevapların tamamı metinden çıkarılabilir; genel bilgiye başvurmayın.",
+    "passage": "Before the first email, a city could be a slow place for a short message. A letter from one side of Paris to the other travelled with the ordinary post and might take a day. Engineers offered a strange solution: send the paper itself through a pipe. In 1853 a metal tube was laid in London between the telegraph office and the stock exchange. A machine pulled the air out of one end, and the difference in pressure carried a small container along the tube as fast as a running horse.\n\nParis built the largest network of all. The city's pneumatic post opened in 1866 and grew until more than 400 kilometres of tube ran under the pavements. Customers wrote on small blue cards called pneumatiques, which were folded, sealed and dropped into a special box. A card could cross the city in about twenty minutes, and lawyers, doctors and theatre managers used the service constantly.\n\nVienna, Berlin, Prague and New York opened systems of their own. The New York tubes were unusually wide, because they carried bags of mail between post offices rather than single letters. Yet the networks were expensive. Each junction needed a worker, and a blockage meant digging up a street. Telephones took away the urgent traffic, and the fax machine took most of the rest. Paris closed its tubes in 1984.\n\nPrague's system lasted longest. It was still carrying messages in the late 1990s and only stopped after a flood filled the tunnels in 2002. Tubes still run inside hospitals and banks, moving blood samples and cash, so the idea has not vanished; it has simply moved indoors.",
+    "questions": [
+      {
+        "id": "rt-buept-sa-0004__q1",
+        "question_type": "short_answer",
+        "question": "In which year was the metal tube in London laid?",
+        "max_words": 1,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "1853",
+            "variants": [
+              "In 1853",
+              "1853."
+            ]
+          }
+        ],
+        "correct_answer": "1853",
+        "explanation_tr": "Birinci paragrafın dördüncü cümlesi: Londra'da telgraf ofisi ile borsa arasına 1853'te metal bir boru döşendiği yazıyor. Metindeki 1866 Paris sisteminin açılış yılı, 1984 ise Paris'in kapanma yılıdır."
+      },
+      {
+        "id": "rt-buept-sa-0004__q2",
+        "question_type": "short_answer",
+        "question": "What were the small blue cards used in the Paris system called?",
+        "max_words": 2,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "pneumatiques",
+            "variants": [
+              "pneumatique",
+              "Pneumatiques"
+            ]
+          }
+        ],
+        "correct_answer": "pneumatiques",
+        "explanation_tr": "İkinci paragrafın üçüncü cümlesi: müşterilerin 'pneumatiques' denen küçük mavi kartlara yazdığı, bunları katlayıp özel bir kutuya attığı anlatılıyor."
+      },
+      {
+        "id": "rt-buept-sa-0004__q3",
+        "question_type": "short_answer",
+        "question": "What did the New York tubes carry between post offices?",
+        "max_words": 4,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "bags of mail",
+            "variants": [
+              "mail bags",
+              "mailbags",
+              "bags of mail between post offices",
+              "mail"
+            ]
+          }
+        ],
+        "correct_answer": "bags of mail",
+        "explanation_tr": "Üçüncü paragrafın ikinci cümlesi: New York'taki borular alışılmadık ölçüde genişti, çünkü tek tek mektup değil postaneler arasında posta çuvalları taşıyorlardı."
+      },
+      {
+        "id": "rt-buept-sa-0004__q4",
+        "question_type": "short_answer",
+        "question": "What finally stopped the Prague system in 2002?",
+        "max_words": 4,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "a flood",
+            "variants": [
+              "flood",
+              "flooding",
+              "a flood in 2002",
+              "the 2002 flood",
+              "a flood filled the tunnels"
+            ]
+          }
+        ],
+        "correct_answer": "a flood",
+        "explanation_tr": "Dördüncü paragrafın ikinci cümlesi: Prag sistemi 1990'ların sonunda hala çalışıyordu ve ancak 2002'de bir selin tünelleri suyla doldurmasıyla durdu. Telefon ve faks makinesi üçüncü paragrafta Paris için talebi azaltan etkenlerdir, Prag'ı kapatan sebep değildir."
+      }
+    ]
+  },
+  {
+    "id": "rt-buept-sa-0005",
+    "university_id": "boun",
+    "level": "C2",
+    "category": "Reading Task",
+    "task_type": "short_answer",
+    "title": "Careful Reading: The Loudness War",
+    "instruction": "Metni dikkatle okuyun ve her soruyu belirtilen azami kelime sayısını geçmeyecek biçimde yanıtlayın. Tam cümle yazmanız gerekmez; cevapların tamamı metinden çıkarılabilir.",
+    "passage": "Anyone who has moved from a recording made in 1975 to one made in 2005 and immediately reached for the volume control has met the residue of a commercial argument that musicians rarely won. Radio programmers, and later the designers of streaming playlists, discovered early that, all else being equal, the louder of two tracks is judged by casual listeners to be the better produced; and since loudness could be manufactured in the mastering studio rather than earned in the performance, it was.\n\nThe method was compression. By narrowing the distance between a track's quietest and loudest passages, an engineer could raise its average level without breaching the ceiling that digital formats impose. A snare drum that once leapt out of the mix now sat flush with everything around it. What was lost was not volume but contrast, and contrast is what the ear uses to register effort, release and surprise. Listeners who reported fatigue after half an hour of modern pop were not imagining the effect: a signal held permanently near its maximum gives the auditory system nothing to adapt to.\n\nThat the practice has receded is usually credited to the streaming services, which now normalise playback to a common reference level and so strip loudness of its competitive advantage. The credit is only partly deserved. Normalisation removed the incentive; it did not restore the dynamics already flattened into the masters that remain in circulation, nor has it taught a generation of producers to trust quiet. The war ended, in other words, by an accident of infrastructure rather than by any change of taste, which is a poor foundation for a truce.",
+    "questions": [
+      {
+        "id": "rt-buept-sa-0005__q1",
+        "question_type": "short_answer",
+        "question": "Which mastering technique allowed engineers to raise a track's average level without breaching the digital ceiling?",
+        "max_words": 3,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "compression",
+            "variants": [
+              "dynamic range compression",
+              "compressing the dynamic range"
+            ]
+          }
+        ],
+        "correct_answer": "compression",
+        "explanation_tr": "İkinci paragrafın ilk iki cümlesi: yöntemin adı sıkıştırma; en sessiz ve en gürültülü bölümler arasındaki mesafe daraltılarak ortalama seviye yükseltiliyor."
+      },
+      {
+        "id": "rt-buept-sa-0005__q2",
+        "question_type": "short_answer",
+        "question": "According to the writer, what was actually lost through this practice, if not volume?",
+        "max_words": 2,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "contrast",
+            "variants": [
+              "the contrast",
+              "dynamic contrast"
+            ]
+          }
+        ],
+        "correct_answer": "contrast",
+        "explanation_tr": "İkinci paragrafın ortasındaki cümle, kaybedilenin ses yüksekliği değil kontrast olduğunu doğrudan söylüyor."
+      },
+      {
+        "id": "rt-buept-sa-0005__q3",
+        "question_type": "short_answer",
+        "question": "According to the writer, what has normalisation failed to teach a generation of producers?",
+        "max_words": 4,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "to trust quiet",
+            "variants": [
+              "trust quiet",
+              "to trust the quiet",
+              "trusting quiet"
+            ]
+          }
+        ],
+        "correct_answer": "to trust quiet",
+        "explanation_tr": "Üçüncü paragrafın sonu: normalleştirme teşviki kaldırdı, ama ne dolaşımdaki masterlarda düzleştirilmiş dinamiği geri getirdi ne de yeni bir kuşak yapımcıya sessizliğe güvenmeyi öğretti. Soru bu son öğeyi istiyor."
+      },
+      {
+        "id": "rt-buept-sa-0005__q4",
+        "question_type": "short_answer",
+        "question": "The writer says the war ended by an accident of infrastructure rather than by what?",
+        "max_words": 5,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "a change of taste",
+            "variants": [
+              "any change of taste",
+              "change of taste",
+              "a change in taste",
+              "a taste change",
+              "taste"
+            ]
+          }
+        ],
+        "correct_answer": "a change of taste",
+        "explanation_tr": "Üçüncü paragrafın son cümlesi: savaş, zevkteki bir değişimle değil altyapının tesadüfüyle bitti; yazar ateşkesin zeminini bu yüzden zayıf buluyor. Sorulan şey karşıya konan öğe, yani zevk değişimi."
+      }
+    ]
+  },
+  {
+    "id": "rt-buept-sa-0006",
+    "university_id": "boun",
+    "level": "C2",
+    "category": "Reading Task",
+    "task_type": "short_answer",
+    "title": "Careful Reading: The Conservator's Dilemma",
+    "instruction": "Metni dikkatle okuyun ve soruları en fazla belirtilen kelime sayısıyla yanıtlayın. Kendi kelimelerinizi kullanabilirsiniz, ancak cevabınız metne dayanmalıdır.",
+    "passage": "When a fifteenth-century panel arrives in a conservation studio with a third of its paint surface missing, the technical questions are the easy ones. Solvents can be tested, losses mapped, flaking consolidated. The hard question is what the restored object is supposed to be: the thing the painter delivered, the thing four intervening centuries made of it, or something in between that nobody has ever seen.\n\nThe profession's modern answer, codified after the Second World War, is that any addition must be reversible and, on close inspection, distinguishable from the original. Hence the fine diagonal hatching, visible at arm's length but invisible at gallery distance, with which Italian studios fill in losses. The principle is defensible: it keeps the record honest and leaves the next generation of conservators, who will know more than we do, free to undo what we have done.\n\nYet it is applied with a confidence the underlying argument does not support. Reversibility is a claim about chemistry, and most of the materials declared reversible in 1950 have proved stubborn; cleaning in particular removes varnish that can never be put back, which is why it provokes more public quarrels than any other intervention. Distinguishability, meanwhile, serves the specialist rather than the visitor, who usually cannot see the hatching and has not been told to look for it.\n\nNone of this argues for the older practice of seamless repainting, which destroyed evidence wholesale and flattered the taste of whichever decade performed it. It argues for something the field still resists: treating each decision as a wager made under acknowledged ignorance, and saying so on the label.",
+    "questions": [
+      {
+        "id": "rt-buept-sa-0006__q1",
+        "question_type": "short_answer",
+        "question": "Which two conditions must any addition to a painting satisfy under the post-war principle?",
+        "max_words": 5,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "reversible and distinguishable",
+            "variants": [
+              "reversibility and distinguishability",
+              "it must be reversible and distinguishable"
+            ]
+          }
+        ],
+        "correct_answer": "reversible and distinguishable",
+        "explanation_tr": "İkinci paragrafın ilk cümlesi: her ekleme geri alınabilir ve yakından bakıldığında özgün yüzeyden ayırt edilebilir olmalı."
+      },
+      {
+        "id": "rt-buept-sa-0006__q2",
+        "question_type": "short_answer",
+        "question": "What method do Italian studios use to fill in areas of loss?",
+        "max_words": 4,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "fine diagonal hatching",
+            "variants": [
+              "diagonal hatching",
+              "hatching"
+            ]
+          }
+        ],
+        "correct_answer": "fine diagonal hatching",
+        "explanation_tr": "İkinci paragrafın ikinci cümlesi: kol mesafesinden görülen, galeri mesafesinden görünmeyen ince çapraz tarama."
+      },
+      {
+        "id": "rt-buept-sa-0006__q3",
+        "question_type": "short_answer",
+        "question": "What does cleaning remove that can never be put back?",
+        "max_words": 3,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "varnish",
+            "variants": [
+              "the varnish"
+            ]
+          }
+        ],
+        "correct_answer": "varnish",
+        "explanation_tr": "Üçüncü paragrafın ortası: tersine çevrilebilirlik bir kimya iddiasıdır ve özellikle temizlik, bir daha yerine konulamayan verniği kaldırır. Yazar en çok kamusal tartışmanın bu yüzden çıktığını söylüyor."
+      },
+      {
+        "id": "rt-buept-sa-0006__q4",
+        "question_type": "short_answer",
+        "question": "Under what condition does the writer say each decision should be treated as a wager?",
+        "max_words": 4,
+        "ignore_articles": true,
+        "accepted_answers": [
+          {
+            "text": "acknowledged ignorance",
+            "variants": [
+              "under acknowledged ignorance",
+              "admitted ignorance"
+            ]
+          }
+        ],
+        "correct_answer": "acknowledged ignorance",
+        "explanation_tr": "Son paragrafın son cümlesi: yazar ne eski kusursuz yeniden boyamayı savunuyor ne de bugünkü özgüveni; her kararın kabul edilmiş bir bilgisizlik altında yapılmış bir bahis sayılmasını ve bunun etikette yazılmasını istiyor."
+      }
+    ]
+  },
+  {
+    "id": "rt-buept-mt-0001",
+    "university_id": "boun",
+    "level": "B2",
+    "category": "Reading Task",
+    "task_type": "matching",
+    "title": "Matching: Paragraph Headings",
+    "instruction": "Her paragraf için en uygun başlığı seçin. Her başlık yalnızca bir kez kullanılır; listede fazladan başlık vardır.",
+    "passage": "A. The practice of deliberately exposing a healthy person to a mild form of a disease is older than the science that explains it. In eighteenth-century Istanbul, physicians scratched a small amount of material from a smallpox sore into the skin of a healthy child. The child usually developed a brief, mild illness and was afterwards protected. Lady Mary Wortley Montagu, the wife of the British ambassador, watched the procedure and had her own son treated in 1718.\n\nB. When she returned to London and promoted the method, the reaction was hostile. Physicians objected that it was a folk remedy from the East with no theoretical basis. Clergymen argued that deliberately causing illness interfered with providence. The objections were not entirely unreasonable: the procedure did occasionally kill, and an inoculated person could infect others.\n\nC. The turning point came in 1796, when Edward Jenner used material from cowpox instead. Cowpox was harmless to humans but conferred protection against smallpox, and an inoculated person could not pass smallpox on. Within a decade the method had spread across Europe.\n\nD. Even so, resistance persisted for most of the following century, and compulsory vaccination laws provoked organised opposition in several countries. The last natural case of smallpox was recorded in 1977, nearly two hundred and sixty years after Lady Montagu's decision.",
+    "allow_reuse": false,
+    "choices": [
+      {
+        "key": "i",
+        "text": "A safer method and its rapid spread"
+      },
+      {
+        "key": "ii",
+        "text": "An older practice and how it reached the West"
+      },
+      {
+        "key": "iii",
+        "text": "The cost of producing the first vaccines"
+      },
+      {
+        "key": "iv",
+        "text": "Early objections, some of them justified"
+      },
+      {
+        "key": "v",
+        "text": "Long resistance and an eventual end"
+      },
+      {
+        "key": "vi",
+        "text": "How the immune system builds memory"
+      }
+    ],
+    "questions": [
+      {
+        "id": "rt-buept-mt-0001__1",
+        "question_type": "matching",
+        "question": "Paragraph A",
+        "correct_answer": "ii",
+        "explanation_tr": "A paragrafı uygulamanın eskiliğini ve Lady Montagu aracılığıyla Batı'ya ulaşmasını anlatıyor."
+      },
+      {
+        "id": "rt-buept-mt-0001__2",
+        "question_type": "matching",
+        "question": "Paragraph B",
+        "correct_answer": "iv",
+        "explanation_tr": "B paragrafı itirazları sıralıyor ve bunların tamamen dayanaksız olmadığını söylüyor."
+      },
+      {
+        "id": "rt-buept-mt-0001__3",
+        "question_type": "matching",
+        "question": "Paragraph C",
+        "correct_answer": "i",
+        "explanation_tr": "C paragrafı Jenner'ın daha güvenli yöntemini ve on yılda Avrupa'ya yayılmasını anlatıyor."
+      },
+      {
+        "id": "rt-buept-mt-0001__4",
+        "question_type": "matching",
+        "question": "Paragraph D",
+        "correct_answer": "v",
+        "explanation_tr": "D paragrafı direncin sürmesini ve 1977'deki son vakayı anlatıyor."
+      }
+    ]
+  },
+  {
+    "id": "rt-buept-mt-0002",
+    "university_id": "boun",
+    "level": "C1",
+    "category": "Reading Task",
+    "task_type": "matching",
+    "title": "Matching: Researchers and Findings",
+    "instruction": "Her bulguyu, metinde o bulguyu ortaya koyan araştırmacıyla eşleştirin. Her araştırmacı yalnızca bir kez kullanılır.",
+    "passage": "The modern study of sleep began with a disagreement about whether the sleeping brain does anything at all. Kleitman, working in Chicago in the 1950s, had assumed that sleep was a uniform state of reduced activity. His student Aserinsky noticed that the eyes of sleeping infants moved in bursts, and that these bursts coincided with faster brain waves. Woken during such a burst, sleepers reported vivid dreams; woken otherwise, they usually reported nothing.\n\nDement extended the observation to adults and showed that the bursts recurred in a regular cycle of roughly ninety minutes, lengthening towards morning. He also found that sleepers deprived only of this phase would compensate on the following night, spending a greater proportion of their sleep in it.\n\nThe question of what the phase is for remained open. Jouvet, in Lyon, destroyed a small region of the brainstem in cats and found that they continued to show the brain-wave signature of the phase while acting out apparent behaviours: stalking, pouncing, and defending against nothing visible. This suggested the phase involves rehearsal of motor programmes that is normally blocked.\n\nMore recently, Walker has argued from memory experiments that the phase consolidates emotional material specifically, stripping affective charge from recollections while preserving their content.",
+    "allow_reuse": false,
+    "choices": [
+      {
+        "key": "A",
+        "text": "Kleitman"
+      },
+      {
+        "key": "B",
+        "text": "Aserinsky"
+      },
+      {
+        "key": "C",
+        "text": "Dement"
+      },
+      {
+        "key": "D",
+        "text": "Jouvet"
+      },
+      {
+        "key": "E",
+        "text": "Walker"
+      }
+    ],
+    "questions": [
+      {
+        "id": "rt-buept-mt-0002__1",
+        "question_type": "matching",
+        "question": "Observed that sleepers deprived of one phase make up for it the next night",
+        "correct_answer": "C",
+        "explanation_tr": "İkinci paragraf: Dement, bu fazdan yoksun bırakılanların ertesi gece telafi ettiğini gösterdi."
+      },
+      {
+        "id": "rt-buept-mt-0002__2",
+        "question_type": "matching",
+        "question": "First noticed bursts of eye movement in sleeping infants",
+        "correct_answer": "B",
+        "explanation_tr": "Birinci paragraf: Aserinsky bebeklerde göz hareketi patlamalarını fark etti."
+      },
+      {
+        "id": "rt-buept-mt-0002__3",
+        "question_type": "matching",
+        "question": "Showed that the phase involves motor rehearsal that is normally suppressed",
+        "correct_answer": "D",
+        "explanation_tr": "Üçüncü paragraf: Jouvet'in kedilerdeki beyin sapı deneyi."
+      },
+      {
+        "id": "rt-buept-mt-0002__4",
+        "question_type": "matching",
+        "question": "Assumed sleep was a single, uniform state",
+        "correct_answer": "A",
+        "explanation_tr": "Birinci paragraf: Kleitman uykuyu tek biçimli, azalmış bir etkinlik durumu sanıyordu."
+      },
+      {
+        "id": "rt-buept-mt-0002__5",
+        "question_type": "matching",
+        "question": "Argued that the phase strips emotional charge from memories",
+        "correct_answer": "E",
+        "explanation_tr": "Son paragraf: Walker'ın duygusal pekiştirme savı."
+      }
+    ]
+  },
+  {
+    "id": "rt-buept-mt-0003",
+    "university_id": "boun",
+    "level": "B1",
+    "category": "Reading Task",
+    "task_type": "matching",
+    "title": "Paragraph Headings: The Wooden Pallet",
+    "instruction": "Metin A, B, C ve D olarak etiketlenmiş dört paragraftan oluşuyor. Aşağıdaki i-vi başlıklarından her paragraf için en uygun olanı seçin ve anahtarını (i, ii, iii, iv, v, vi) yazın. İki başlık fazladır ve hiçbir paragrafta kullanılmaz; her başlık en fazla bir kez kullanılır. Her soru 2 puandır, kısmi puan verilmez.",
+    "passage": "A. Few manufactured objects are as easy to ignore as the wooden pallet. It sits behind supermarkets, under crates in warehouses, and sometimes in a garden as a makeshift fence. Nobody advertises it, and almost nobody buys one on purpose. Yet several billion pallets are thought to be in circulation worldwide, and much of what an ordinary household owns has travelled on one. The pallet is furniture for goods rather than for people.\n\nB. The flat wooden platform only became useful once there was a machine to lift it. Forklift trucks appeared in factories in the 1920s and 1930s, and warehouses soon needed something a fork could slide under. The decisive push came with the Second World War, when armies had to move huge quantities of supplies through ports with very few workers. Loading a ship by hand took days; loading pallets took hours. After 1945 the habit remained, and so did the first agreed sizes.\n\nC. A pallet that travels one way and is then thrown away is expensive, so the industry found another arrangement. Many large companies no longer own their pallets; they rent them from pools that collect, inspect and redistribute the same platforms for years. The blue and red pallets seen at loading bays belong to such pools. Pooling also explains why standard sizes still differ between Europe, North America and Japan: each region settled on measurements that suited its own lorries and doorways long before global trade made agreement urgent.\n\nD. Eventually every platform cracks. Repair yards replace single boards, and a pallet may be rebuilt several times before it is finally ground into chipboard or burnt as fuel. Wood is cheap to mend, which is why plastic versions, although they last longer and wash more easily, have not replaced it except in food and medical transport.",
+    "allow_reuse": false,
+    "choices": [
+      {
+        "key": "i",
+        "text": "Born out of wartime shortages of labour"
+      },
+      {
+        "key": "ii",
+        "text": "Renting instead of owning"
+      },
+      {
+        "key": "iii",
+        "text": "An object hardly anyone notices"
+      },
+      {
+        "key": "iv",
+        "text": "What happens to a damaged platform"
+      },
+      {
+        "key": "v",
+        "text": "The rising price of timber"
+      },
+      {
+        "key": "vi",
+        "text": "Teaching warehouse staff to stack safely"
+      }
+    ],
+    "questions": [
+      {
+        "id": "rt-buept-mt-0003__1",
+        "question_type": "matching",
+        "question": "Paragraph A",
+        "correct_answer": "iii",
+        "explanation_tr": "A paragrafı baştan sona pallet'in fark edilmediğini anlatıyor: ilk cümle \"easy to ignore\", üçüncü cümle ise \"Nobody advertises it, and almost nobody buys one on purpose\" diyor. Bu yüzden doğru başlık iii. Paragrafta ne savaş ne kereste fiyatı geçmiyor."
+      },
+      {
+        "id": "rt-buept-mt-0003__2",
+        "question_type": "matching",
+        "question": "Paragraph B",
+        "correct_answer": "i",
+        "explanation_tr": "B paragrafının üçüncü cümlesi, İkinci Dünya Savaşı'nda limanlarda \"very few workers\" ile büyük miktarda malzeme taşıma zorunluluğunu belirleyici itici güç olarak gösteriyor; işçi azlığı ve savaş birlikte i başlığını veriyor."
+      },
+      {
+        "id": "rt-buept-mt-0003__3",
+        "question_type": "matching",
+        "question": "Paragraph C",
+        "correct_answer": "ii",
+        "explanation_tr": "C paragrafının ikinci cümlesi açıkça \"no longer own their pallets; they rent them from pools\" diyor. Yani paragrafın ana fikri sahiplik yerine kiralama, bu da ii başlığıdır."
+      },
+      {
+        "id": "rt-buept-mt-0003__4",
+        "question_type": "matching",
+        "question": "Paragraph D",
+        "correct_answer": "iv",
+        "explanation_tr": "D paragrafı \"Eventually every platform cracks\" ile başlıyor ve kırılan pallet'in tamir edilmesini, sonra sunta ya da yakıt olmasını anlatıyor; bu da hasarlı platformun sonunu anlatan iv başlığıdır."
+      }
+    ]
+  },
+  {
+    "id": "rt-buept-mt-0004",
+    "university_id": "boun",
+    "level": "B1",
+    "category": "Reading Task",
+    "task_type": "matching",
+    "title": "Matching Researchers: Whistled Speech",
+    "instruction": "Aşağıdaki metinde beş araştırmacıdan söz ediliyor. Her araştırmacıyı, metne göre onun bulgusunu özetleyen açıklama ile eşleştirin ve açıklamanın anahtarını (A, B, C, D, E) yazın. Beş açıklama vardır ve her biri yalnızca bir kez kullanılır. Her soru 2 puandır, kısmi puan verilmez.",
+    "passage": "Standing on one side of a steep valley in north-eastern Turkey, a farmer puts a finger in his mouth and whistles a long, changing note. On the opposite slope, half an hour away on foot, a neighbour whistles back. The exchange is not a code but Turkish itself, reshaped into pitch and loudness. Similar systems survive in the Canary Islands, in Greece and in parts of Mexico, and over the last twenty years they have attracted researchers from several fields.\n\nAcoustic measurements by Deniz Arkan showed why the habit took hold: a whistled sentence stays clear across more than five kilometres of open valley, while even determined shouting fades within a few hundred metres. Helene Marchand, a phonetician, examined what survives the translation into whistling. Vowels, she found, are carried almost entirely by the melody, while consonants appear as sudden interruptions in it; this is why whistlers struggle with words that differ by a single soft consonant.\n\nComprehension is therefore imperfect. In listening trials run by Pedro Salazar, experienced whistlers repeated only about two sentences in three correctly when the topic was unknown to them, but scores rose sharply once the subject was announced in advance. Context, he argues, does much of the work.\n\nYusuf Erdem, who has visited the villages regularly since 2004, is less interested in sound than in decline: wherever mobile telephone signal arrived, everyday whistling stopped within a generation, and the skill now survives mainly in school lessons and summer festivals. A different kind of evidence comes from Irene Kovac, whose brain scans indicate that whistled speech is handled by both halves of the brain, while ordinary speech depends much more on the left.",
+    "allow_reuse": false,
+    "choices": [
+      {
+        "key": "A",
+        "text": "It can be understood at distances where the human voice would be useless."
+      },
+      {
+        "key": "B",
+        "text": "The tune of the whistle carries the vowels, and breaks in it carry the consonants."
+      },
+      {
+        "key": "C",
+        "text": "Listeners follow a message far more reliably when they already know its topic."
+      },
+      {
+        "key": "D",
+        "text": "Daily use dies out once villages have another way of reaching each other."
+      },
+      {
+        "key": "E",
+        "text": "The brain does not process it in the same way as spoken language."
+      }
+    ],
+    "questions": [
+      {
+        "id": "rt-buept-mt-0004__1",
+        "question_type": "matching",
+        "question": "Deniz Arkan",
+        "correct_answer": "A",
+        "explanation_tr": "İkinci paragrafın ilk cümlesi Arkan'ın ölçümlerini veriyor: ıslık cümlesi beş kilometreden fazla mesafede anlaşılır kalıyor, oysa bağırmak birkaç yüz metrede kayboluyor. Bu, mesafe ile ilgili A açıklamasıdır."
+      },
+      {
+        "id": "rt-buept-mt-0004__2",
+        "question_type": "matching",
+        "question": "Helene Marchand",
+        "correct_answer": "B",
+        "explanation_tr": "İkinci paragrafın son cümlesi Marchand'ın bulduğunu söylüyor: ünlüler neredeyse tümüyle ezgiyle, ünsüzler ise ıslıktaki ani kesilmelerle taşınıyor. Bu da B açıklamasına karşılık gelir."
+      },
+      {
+        "id": "rt-buept-mt-0004__3",
+        "question_type": "matching",
+        "question": "Pedro Salazar",
+        "correct_answer": "C",
+        "explanation_tr": "Üçüncü paragraf Salazar'ın dinleme denemelerini anlatıyor: konu bilinmediği zaman üçte iki başarı, konu önceden söylendiğinde ise belirgin artış. \"Context, he argues, does much of the work\" cümlesi C açıklamasını doğruluyor."
+      },
+      {
+        "id": "rt-buept-mt-0004__4",
+        "question_type": "matching",
+        "question": "Yusuf Erdem",
+        "correct_answer": "D",
+        "explanation_tr": "Dördüncü paragrafın ilk cümlesi Erdem'in ilgisinin sesten çok gerilemede olduğunu söylüyor: cep telefonu sinyali gelen her yerde günlük ıslık bir kuşak içinde bırakılmış. Başka bir iletişim yolu geldiğinde kullanımın bitmesi D açıklamasıdır."
+      },
+      {
+        "id": "rt-buept-mt-0004__5",
+        "question_type": "matching",
+        "question": "Irene Kovac",
+        "correct_answer": "E",
+        "explanation_tr": "Metnin son cümlesi Kovac'ın beyin taramalarını veriyor: ıslıklı konuşma beynin iki yarısı tarafından birlikte işlenirken sıradan konuşma daha çok sol yarıya dayanıyor. Bu, işlemenin farklı olduğunu söyleyen E açıklamasıdır."
+      }
+    ]
+  },
+  {
+    "id": "rt-buept-mt-0005",
+    "university_id": "boun",
+    "level": "C2",
+    "category": "Reading Task",
+    "task_type": "matching",
+    "title": "Matching: Explaining Tulip Mania",
+    "instruction": "Aşağıdaki metinde beş araştırmacının lale çılgınlığına dair görüşü aktarılıyor. Her soruda bir sav veriliyor; bu savı ortaya atan araştırmacının harfini (A-E) seçin. Her araştırmacı yalnızca bir kez kullanılır. Seçimlerinizi metindeki ifadelere dayandırın; birbirine yakın duran savları ayırt etmek için ilgili cümleyi dikkatle okuyun.",
+    "passage": "Between 1634 and the first weeks of 1637, the price of rare tulip bulbs in the Dutch Republic rose to levels that still startle, and then fell almost to nothing within a month. The episode is usually told as a parable of collective madness. Historians who have worked through the notarial records are, however, markedly less sure.\n\nVerhoeven finds little madness in it. The varieties that fetched extraordinary sums were single, newly bred bulbs whose colours could not yet be reproduced to order; scarcity, not delusion, explains the figures, and the price fell once growers finally learned to multiply such bulbs in quantity. Lindqvist locates the turn elsewhere. By late 1636 most trading was in promises to deliver bulbs the following summer, and a change in practice allowed a buyer to abandon a contract for a small penalty. The quoted sums, she argues, had stopped being obligations that anyone meant to meet.\n\nTwo further accounts look away from the market itself. Araya notes that plague had passed through Haarlem in 1636, carrying off a tenth of the town; the deaths moved money into younger hands and made a gamble whose horizon was a single season seem less reckless than it would otherwise have been. Okonkwo reads the trade as a matter of standing: for prosperous weavers and brewers, owning a celebrated bulb was a way of being admitted to circles of patrician collectors, so the price paid was closer to a subscription than to an investment.\n\nBellini is sceptical of the whole picture. The satirical pamphlets printed within months of the collapse, which supply most of the familiar anecdotes, were written to shame speculators; the surviving ledgers record few ruined households. What needs explaining, on this view, is the durability of the story rather than the scale of the loss.",
+    "allow_reuse": false,
+    "choices": [
+      {
+        "key": "A",
+        "text": "Verhoeven"
+      },
+      {
+        "key": "B",
+        "text": "Lindqvist"
+      },
+      {
+        "key": "C",
+        "text": "Araya"
+      },
+      {
+        "key": "D",
+        "text": "Okonkwo"
+      },
+      {
+        "key": "E",
+        "text": "Bellini"
+      }
+    ],
+    "questions": [
+      {
+        "id": "rt-buept-mt-0005__1",
+        "question_type": "matching",
+        "question": "Prices fell because the growers eventually mastered the technique of reproducing the scarce varieties in quantity.",
+        "correct_answer": "A",
+        "explanation_tr": "İkinci paragrafın ilk bölümü Verhoeven'in savını veriyor: olağanüstü fiyatlar yeni üretilmiş, rengi isteğe göre çoğaltılamayan tek soğanlara aitti ve fiyat, yetiştiriciler bu soğanları çok sayıda çoğaltmayı öğrendiğinde düştü. Aynı paragraftaki Lindqvist fiyatın düşüşünü üretim tekniğine değil, sözleşme uygulamasına bağladığı için çeldirici konumunda."
+      },
+      {
+        "id": "rt-buept-mt-0005__2",
+        "question_type": "matching",
+        "question": "The sums being recorded had ceased to represent commitments that the buyers actually intended to honour.",
+        "correct_answer": "B",
+        "explanation_tr": "İkinci paragrafın son iki cümlesi Lindqvist'e ait: 1636 sonunda alım satım ertesi yaz teslim vaatleri üzerinden yürüyordu ve alıcının küçük bir ceza ödeyip sözleşmeden çıkmasına izin veren bir uygulama değişikliği gelmişti; bu nedenle yazılı tutarlar artık kimsenin yerine getirmeye niyetli olduğu yükümlülükler değildi."
+      },
+      {
+        "id": "rt-buept-mt-0005__3",
+        "question_type": "matching",
+        "question": "The commonly repeated impression of widespread ruin owes more to hostile contemporary writing than to the financial records themselves.",
+        "correct_answer": "E",
+        "explanation_tr": "Son paragraf Bellini'nin savı: bildiğimiz anekdotların çoğunu sağlayan yergi broşürleri spekülatörleri utandırmak için yazılmıştı, oysa günümüze kalan hesap defterleri çok az batmış hane gösteriyor. Açıklanması gereken şey, zararın büyüklüğü değil anlatının kalıcılığı."
+      },
+      {
+        "id": "rt-buept-mt-0005__4",
+        "question_type": "matching",
+        "question": "Paying a high price for a bulb was a means of gaining entry to a social circle rather than an attempt to make money.",
+        "correct_answer": "D",
+        "explanation_tr": "Üçüncü paragrafın son cümlesi Okonkwo'ya ait: zengin dokumacı ve bira üreticileri için ünlü bir soğana sahip olmak patrisyen koleksiyoncu çevrelerine kabul edilmenin yoluydu; ödenen para bir yatırımdan çok bir üyelik aidatına benziyordu."
+      },
+      {
+        "id": "rt-buept-mt-0005__5",
+        "question_type": "matching",
+        "question": "Deaths from an epidemic shifted wealth between generations and made short-horizon risk-taking look more reasonable.",
+        "correct_answer": "C",
+        "explanation_tr": "Üçüncü paragrafın ikinci cümlesi Araya'nın savı: 1636'da Haarlem'den geçen veba kasabanın onda birini götürdü, bu ölümler parayı daha genç ellere taşıdı ve ufku tek bir sezon olan bir kumarı olağan koşullardakinden daha az pervasız gösterdi."
+      }
+    ]
+  },
+  {
+    "id": "rt-buept-mt-0006",
+    "university_id": "boun",
+    "level": "C2",
+    "category": "Reading Task",
+    "task_type": "matching",
+    "title": "Matching: The Broken Night",
+    "instruction": "Aşağıdaki metin A'dan E'ye harflerle etiketlenmiş beş paragraftan oluşuyor. Her soruda bir paragrafın metin içindeki işlevi tanımlanıyor; bu işlevi yerine getiren paragrafın harfini seçin. Her harf yalnızca bir kez kullanılır. Yüzeysel konu benzerliğine değil, paragrafın yazının akışındaki görevine bakın.",
+    "passage": "A. Most of us take it for granted that a night's sleep should be a single unbroken stretch, and that waking at two in the morning is a symptom to be medicated away. The assumption is recent. Before cheap artificial light, the written record points instead to a night with a seam in the middle, and to people who thought nothing of it.\n\nB. The traces are plentiful once looked for. Court depositions from sixteenth- and seventeenth-century England, devotional manuals, and physicians' advice all speak of a \"first sleep\" and a \"second sleep\", and of the quiet hour between them. Witnesses fix the time of a theft or a quarrel by it; prayer books supply words for it; doctors recommend it as the hour in which a couple is most likely to conceive.\n\nC. Sceptics have replied that such phrases are a literary convention, a way of saying \"late at night\" rather than a description of what bodies did. The objection founders on the kind of document in which the phrases appear most often. A witness dating an event has no reason to reach for ornament, and the same two-part night is described in French, Italian and German sources with no common model to copy.\n\nD. The records will not, however, carry everything that has been asked of them. They cannot show how far down the social scale the pattern reached, whether it loosened in summer, or how many slept straight through. Depositions survive unevenly, and nobody was counting. The broken night is attested; it has never been measured.\n\nE. If the pattern was once ordinary, the words offered to a patient who wakes before dawn may need rewriting. Telling such a person that the waking is a disorder can make the hours that follow worse than the waking itself; telling them that it was, for centuries, an unremarkable part of the night may do more.",
+    "allow_reuse": false,
+    "choices": [
+      {
+        "key": "A",
+        "text": "Paragraph A"
+      },
+      {
+        "key": "B",
+        "text": "Paragraph B"
+      },
+      {
+        "key": "C",
+        "text": "Paragraph C"
+      },
+      {
+        "key": "D",
+        "text": "Paragraph D"
+      },
+      {
+        "key": "E",
+        "text": "Paragraph E"
+      }
+    ],
+    "questions": [
+      {
+        "id": "rt-buept-mt-0006__1",
+        "question_type": "matching",
+        "question": "Which paragraph assembles written sources of several different kinds to show that the unfamiliar pattern was once taken for granted?",
+        "correct_answer": "B",
+        "explanation_tr": "B paragrafı kanıt sunma işlevini taşıyor: mahkeme ifadeleri, dua kitapları ve hekim tavsiyeleri \"birinci uyku\" ile \"ikinci uyku\"dan ve aradaki saatten söz ediyor; paragrafın son cümlesi bu üç kaynak türünü tek tek sayarak kanıtın çeşitliliğini gösteriyor."
+      },
+      {
+        "id": "rt-buept-mt-0006__2",
+        "question_type": "matching",
+        "question": "Which paragraph sets out an objection raised against the evidence and then shows why it does not hold?",
+        "correct_answer": "C",
+        "explanation_tr": "C paragrafı önce kuşkucuların itirazını aktarıyor (ifadeler yazınsal bir kalıptı), sonra \"The objection founders...\" cümlesiyle bu itirazı çürütüyor: tanığın süs amacı yoktur ve aynı iki parçalı gece, birbirinden örnek almamış Fransızca, İtalyanca ve Almanca kaynaklarda da anlatılıyor."
+      },
+      {
+        "id": "rt-buept-mt-0006__3",
+        "question_type": "matching",
+        "question": "Which paragraph begins from a belief the reader is likely to share and signals that the writer does not accept it?",
+        "correct_answer": "A",
+        "explanation_tr": "A paragrafı açılışı yapıyor: önce okurun paylaştığı varsayım veriliyor, hemen ardından \"The assumption is recent\" cümlesiyle bu varsayımın sorgulanacağı haber veriliyor."
+      },
+      {
+        "id": "rt-buept-mt-0006__4",
+        "question_type": "matching",
+        "question": "Which paragraph states what the surviving sources are unable to establish?",
+        "correct_answer": "D",
+        "explanation_tr": "D paragrafı kanıtın sınırını çizen ödün verme bölümü: desenin toplumsal olarak ne kadar yayıldığını, yazın gevşeyip gevşemediğini veya kaçının kesintisiz uyuduğunu gösteremiyor; kapanış cümlesi \"attested\" ile \"measured\" ayrımını yapıyor. C paragrafıyla karıştırılmamalı, çünkü burada bir itiraz çürütülmüyor, eksiklik kabul ediliyor."
+      },
+      {
+        "id": "rt-buept-mt-0006__5",
+        "question_type": "matching",
+        "question": "Which paragraph turns the historical claim into a reason for changing what is said to people today?",
+        "correct_answer": "E",
+        "explanation_tr": "E paragrafı savın bugüne dönük sonucunu çıkarıyor: şafak öncesi uyanan bir hastaya söylenen sözlerin yeniden yazılması gerekebilir; uyanmayı hastalık olarak adlandırmak sonraki saatleri daha kötü kılabilir."
+      }
+    ]
+  }
+]

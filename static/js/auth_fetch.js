@@ -21,10 +21,14 @@
 
   window.fetch = async function (input, init) {
     const token = localStorage.getItem(TOKEN_KEY);
-    if (token && isOwnApi(input)) {
+    // Aynı kökene giden HER /api/ isteği "X-Client: web" ile işaretlenir — oturum olsun
+    // olmasın. Sunucu bu başlığı görünce cevap anahtarını ayıklar; başlıksız gelen eski
+    // mobil sürüm (2.3.1) eski yanıtı almaya devam eder, çünkü puanlamayı kendi yapıyor.
+    if (isOwnApi(input)) {
       init = init || {};
       const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
-      if (!headers.has("Authorization")) headers.set("Authorization", "Bearer " + token);
+      if (token && !headers.has("Authorization")) headers.set("Authorization", "Bearer " + token);
+      if (!headers.has("X-Client")) headers.set("X-Client", "web");
       init = Object.assign({}, init, { headers });
     }
     const res = await originalFetch(input, init);

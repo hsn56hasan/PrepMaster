@@ -14,6 +14,77 @@ from fastapi import Request
 
 DEFAULT_PUBLIC_URL = "https://prepkampus.com"
 
+# Kısaltılmış kurum adları: "Ankara Üni" ile "Ankara Üniversitesi" aynı adı yazar.
+_AD_ESANLAMLARI = {"üni": "üniversitesi", "üniv": "üniversitesi", "univ": "üniversitesi"}
+_SOZCUK_KIRPMA = ".,;:–—-()"
+
+
+def _ad_sozcukleri(metin: str) -> List[str]:
+    """Karşılaştırma için sözcüklere ayırır: küçük harf, noktalama atılmış, kısaltmalar açılmış."""
+    sozcukler = []
+    for ham in (metin or "").split():
+        s = ham.strip(_SOZCUK_KIRPMA).lower()
+        if s:
+            sozcukler.append(_AD_ESANLAMLARI.get(s, s))
+    return sozcukler
+
+
+def sinav_etiketi(ad: str, exam: str, kisaltma: str = "") -> str:
+    """exam_name'in başındaki kurum adı tekrarını atar.
+
+    Başlıklar ve bağlantı metinleri "{ad} {sınav adı}" kalıbını kullanıyor; exam_name
+    kurum adıyla başladığında ad iki kez yazılıp başlık gereksiz uzuyordu:
+    "Hacettepe Hacettepe YDYO Muafiyet ve Düzey Belirleme Sınavı ...".
+
+    Karşılaştırma sözcük sözcük yapılır, yoksa "Ankara Üni" + "Ankara Üniversitesi ..."
+    kelime ortasından kesilip "versitesi ..." kalırdı. "Üni" ile "Üniversitesi" aynı
+    sözcük sayılır; sayılmasaydı kısaltılmış adlarda tekrar hiç yakalanmazdı.
+
+    ad: başlıkta sınav adının SOLUNDA yazan metin. Çağıran hangisini yazıyorsa onu
+    verir, kısaltmayı (short_name) ya da tam adı (name). İkisi farklı sonuç verebilir,
+    çünkü tekrar eden şey hangisinin yazıldığına bağlıdır.
+
+    kisaltma: ad olarak TAM AD verildiğinde ayrıca kurumun kısaltması. Kısaltma iki
+    sözcüklüyse ("TOBB ETÜ") tam ada göre eşleşme yarıda kalır: "TOBB Ekonomi ve
+    Teknoloji Üniversitesi" ile "TOBB ETÜ İYS ..." karşılaştırılınca yalnız "TOBB"
+    atılır ve ortada sahipsiz bir "ETÜ" kalırdı. Eşleşme başladıysa kısaltmanın
+    tamamı atılır. Tam adla hiç eşleşme yoksa kısaltma dokunulmadan kalır, çünkü
+    o zaman tekrar değil yeni bilgidir ("İstanbul Teknik Üniversitesi — İTÜ ...").
+    """
+    e = (exam or "").strip()
+    ad_sozcukleri = _ad_sozcukleri(ad)
+    exam_sozcukleri = _ad_sozcukleri(e)
+
+    ortak = 0
+    while (ortak < len(ad_sozcukleri) and ortak < len(exam_sozcukleri)
+           and ad_sozcukleri[ortak] == exam_sozcukleri[ortak]):
+        ortak += 1
+
+    # Yarıda kalan çok sözcüklü kısaltmayı tamamla (bkz. kisaltma parametresi).
+    if ortak and kisaltma:
+        k = _ad_sozcukleri(kisaltma)
+        if k and exam_sozcukleri[:len(k)] == k:
+            ortak = max(ortak, len(k))
+
+    # Tekrar yok, ya da sınav adı tamamen kurum adından ibaret: geriye boş etiket bırakma.
+    if not ortak or ortak >= len(exam_sozcukleri):
+        return e
+
+    # Ham metinden aynı sayıda ANLAMLI sözcüğü at. Sayım normalleştirilmiş sözcükler
+    # üzerinden yapıldığı için, aradaki "-" gibi tek başına noktalama parçaları
+    # sayılmamalı; yoksa kesme yanlış yerden olur.
+    kalan_parcalar = []
+    atlanan = 0
+    for ham in e.split():
+        if atlanan < ortak:
+            if ham.strip(_SOZCUK_KIRPMA):
+                atlanan += 1
+            continue
+        kalan_parcalar.append(ham)
+    kalan = " ".join(kalan_parcalar).lstrip(" -–—:,")
+    return kalan or e
+
+
 # Öğrencilerin üniversite kısaltması yanında sık aradığı alternatif sınav adları
 _EXTRA_SEARCH_TERMS: Dict[str, str] = {
     "itu": "İTÜ Proficiency, İTÜ İngilizce Hazırlık Atlama, İTÜ YDY, İTÜ Stage 1 Stage 2",
@@ -187,7 +258,7 @@ def render_exams_hub_html(
         {
             "@type": "ListItem",
             "position": idx + 1,
-            "name": f"{u.get('short_name', '')} — {u.get('exam_name', '')}",
+            "name": f"{u.get('short_name', '')} — {sinav_etiketi(u.get('short_name', ''), u.get('exam_name', ''))}",
             "url": f"{base}/universite/{u['id']}",
         }
         for idx, u in enumerate(ordered)
@@ -208,7 +279,9 @@ def render_exams_hub_html(
         uid = _html.escape(u.get("id", ""))
         name = _html.escape(u.get("name", ""))
         short = _html.escape(u.get("short_name", ""))
-        exam = _html.escape(u.get("exam_name", ""))
+        # Kart başlığı "{name} — {exam}" yazıyor, kısaltmayı değil; tekrar tam ada göre atılır.
+        exam = _html.escape(sinav_etiketi(u.get("name", ""), u.get("exam_name", ""),
+                                          u.get("short_name", "")))
         desc = _html.escape(u.get("description", ""))
         c = counts_by_uni.get(u.get("id", ""), {"questions": 0, "listening": 0, "speaking": 0})
         cards_html.append(
@@ -232,7 +305,7 @@ def render_exams_hub_html(
             f'</article>'
         )
 
-    title = "26 Üniversite İngilizce Hazırlık & Muafiyet (Proficiency) Sınav Rehberi | PrepKampüs"
+    title = "26 Üniversite İngilizce Muafiyet Sınavı Rehberi | PrepKampüs"
     description = (
         f"İTÜ Proficiency, Boğaziçi BUEPT, ODTÜ EPE, Bilkent PAE, YTÜ İYS, Koç KUEPE, Sabancı ELAE ve "
         f"26 üniversite hazırlık muafiyet sınavları için {total_q} soru, {total_l} listening ve {total_s} speaking denemesi."
@@ -317,7 +390,9 @@ def render_university_seo_html(
     canonical = f"{base}/universite/{uid}"
     name = uni.get("name", "")
     short = uni.get("short_name", "")
-    exam = uni.get("exam_name", "")
+    exam = sinav_etiketi(short, uni.get("exam_name", ""))
+    # Tam adın hemen yanına yazıldığı yerlerde tekrar tam ada göre atılır.
+    exam_tam_ad_yaninda = sinav_etiketi(name, uni.get("exam_name", ""), short)
     desc = uni.get("description", "")
     passing = int(uni.get("passing_score", 60))
     duration = int(uni.get("duration_minutes", 120))
@@ -327,7 +402,13 @@ def render_university_seo_html(
     s_cnt = uni_counts.get("speaking", 0)
     extra_kw = _EXTRA_SEARCH_TERMS.get(uid, f"{short} {exam}, {name} hazırlık muafiyet")
 
-    title = f"{short} {exam} Hazırlık, Geçme Notu & Denemeler | PrepKampüs"
+    # Başlıkta sınav adının KISA biçimi kullanılır. Resmi tam ad (exam_name) h1'de,
+    # meta açıklamada ve sayfa metninde duruyor; başlıkta ise Google ~60 karakterden
+    # sonrasını kırptığı için uzun parantezli açılımlar aranan terimi görünmez
+    # kılıyordu ("Boğaziçi BUEPT (Boğaziçi University English Proficiency Test)
+    # Hazırlık, Geçme Notu & Denemeler | PrepKampüs" = 107 karakter).
+    kisa_sinav = sinav_etiketi(short, uni.get("exam_short") or exam)
+    title = f"{short} {kisa_sinav} Hazırlık ve Deneme | PrepKampüs"
     meta_desc = (
         f"{name} ({short}) {exam}: geçme notu {passing}, sınav süresi {duration} dk. "
         f"PrepKampüs'te {q_cnt} soru, {l_cnt} listening ve {s_cnt} speaking denemesiyle ücretsiz hazırlan."
@@ -369,7 +450,8 @@ def render_university_seo_html(
     )
 
     other_links = " • ".join(
-        f'<a href="/universite/{_html.escape(o["id"])}">{_html.escape(o["short_name"])} ({_html.escape(o["exam_name"])})</a>'
+        f'<a href="/universite/{_html.escape(o["id"])}">{_html.escape(o["short_name"])} '
+        f'({_html.escape(sinav_etiketi(o.get("short_name", ""), o.get("exam_name", "")))})</a>'
         for o in all_unis
         if o.get("id") and o.get("id") != uid
     )
@@ -380,7 +462,7 @@ def render_university_seo_html(
             "@graph": [
                 {
                     "@type": "Course",
-                    "name": f"{name} — {exam} Hazırlık Programı",
+                    "name": f"{name} — {exam_tam_ad_yaninda} Hazırlık Programı",
                     "description": meta_desc,
                     "provider": {
                         "@type": "EducationalOrganization",

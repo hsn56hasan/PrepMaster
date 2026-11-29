@@ -154,7 +154,8 @@ function renderUniversityHeader() {
 
   if (titleEl) titleEl.innerText = uni.short_name || uni.name;
   if (badgeEl) badgeEl.innerText = `${uni.short_name} Hazırlık`;
-  if (examNameEl) examNameEl.innerText = uni.exam_name;
+  // Hemen üstünde kısaltma yazıyor; sınav adı onunla başlıyorsa tekrarı atılır.
+  if (examNameEl) examNameEl.innerText = sinavEtiketi(uni.short_name || uni.name, uni.exam_name);
   if (passScoreEl) passScoreEl.innerText = `%${uni.passing_score} Baraj Puanı`;
   if (descEl) descEl.innerText = uni.description;
   updateProfileSubtitle();
@@ -253,7 +254,7 @@ function switchTab(tabName) {
   const currentLvl = window.appState.currentLevel;
 
   // Toggle visible sections
-  const tabs = ['dashboard', 'path', 'exams', 'listening', 'speaking', 'practice', 'flashcards', 'writing', 'analytics', 'mistakes'];
+  const tabs = ['dashboard', 'path', 'exams', 'listening', 'reading', 'speaking', 'practice', 'flashcards', 'writing', 'analytics', 'mistakes'];
   tabs.forEach(t => {
     const el = document.getElementById(`tab-content-${t}`);
     if (el) {
@@ -297,6 +298,8 @@ function switchTab(tabName) {
     renderExamsTab(currentLvl);
   } else if (tabName === 'listening') {
     if (window.loadListeningHub) window.loadListeningHub(currentLvl);
+  } else if (tabName === 'reading') {
+    if (window.loadReadingTasksHub) window.loadReadingTasksHub(currentLvl);
   } else if (tabName === 'speaking') {
     if (window.loadSpeakingHub) window.loadSpeakingHub(currentLvl);
   } else if (tabName === 'flashcards' && window.loadFlashcards) {
@@ -337,6 +340,45 @@ const dashboardState = { tab: "sections", data: null };
 
 function escHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// Kurum adının yanına sınav adı yazılırken baştaki ad tekrarını atar.
+// "Ankara Üniversitesi (Ankara Üniversitesi Hazırlık Muafiyet Sınavı)" yerine
+// "Ankara Üniversitesi (Hazırlık Muafiyet Sınavı)". Sunucudaki sinav_etiketi()
+// ile aynı kural: sözcük sözcük karşılaştırır, "Üni" ile "Üniversitesi" aynı sayılır.
+const AD_ESANLAMLARI = { "üni": "üniversitesi", "üniv": "üniversitesi", "univ": "üniversitesi" };
+function adSozcukleri(metin) {
+  return String(metin ?? "")
+    .split(/\s+/)
+    .map((w) => w.replace(/^[.,;:–—()-]+|[.,;:–—()-]+$/g, "").toLocaleLowerCase("tr"))
+    .filter(Boolean)
+    .map((w) => AD_ESANLAMLARI[w] || w);
+}
+// kisaltma: ad olarak TAM AD verildiğinde kurumun kısaltması. "TOBB ETÜ" gibi iki
+// sözcüklü kısaltmalarda tam ad eşleşmesi yarıda kalıp ortada sahipsiz bir "ETÜ"
+// bırakıyordu; eşleşme başladıysa kısaltmanın tamamı atılır.
+function sinavEtiketi(ad, exam, kisaltma) {
+  const e = String(exam ?? "").trim();
+  const a = adSozcukleri(ad);
+  const x = adSozcukleri(e);
+  let ortak = 0;
+  while (ortak < a.length && ortak < x.length && a[ortak] === x[ortak]) ortak++;
+  if (ortak && kisaltma) {
+    const k = adSozcukleri(kisaltma);
+    if (k.length && k.every((w, i) => x[i] === w)) ortak = Math.max(ortak, k.length);
+  }
+  if (!ortak || ortak >= x.length) return e;
+  // Sayım normalleştirilmiş sözcükler üzerinden; tek başına noktalama parçaları sayılmaz.
+  const kalan = [];
+  let atlanan = 0;
+  for (const ham of e.split(/\s+/)) {
+    if (atlanan < ortak) {
+      if (ham.replace(/^[.,;:–—()-]+|[.,;:–—()-]+$/g, "")) atlanan++;
+      continue;
+    }
+    kalan.push(ham);
+  }
+  return kalan.join(" ").replace(/^[\s\-–—:,]+/, "") || e;
 }
 
 function progressBar(pct, color) {
@@ -649,27 +691,38 @@ const practiceState = {
   pool: "school_only", // "school_only" (Sadece Seçili Okulun 204 Sorusu), "school_plus_general", "all_unlocked"
   levelScope: "current", // "current" (Seçili Kur - 34 Soru) veya "all_levels" (Okulun Tüm 204 Sorusu)
   answers: {}, // { [questionId]: selectedKey }
+  results: {}, // { [questionId]: {is_correct, correct_answer, explanation_tr} } - SUNUCUDAN gelir
   questionsById: {},
   visible: 50 // Genel havuz binlerce soru içerdiği için liste 50'şer gösterilir
 };
+
+// Doğru/yanlış kararı SUNUCUDAN gelir (/api/practice/answer yanıtındaki is_correct).
+// Yanıt henüz gelmediyse ya da istek düştüyse o soru sayaçta "henüz puanlanmadı"
+// sayılır; tarayıcıda ikinci bir puanlama mantığı tutulmaz.
+function practiceVerdict(questionId) {
+  const r = practiceState.results ? practiceState.results[questionId] : null;
+  return r && typeof r.is_correct === "boolean" ? r.is_correct : null;
+}
 
 function updatePracticeScoreUI() {
   const counterEl = document.getElementById("practice-score-counter");
   if (!counterEl) return;
   const entries = Object.entries(practiceState.answers);
-  const totalSolved = entries.length;
   let correctCount = 0;
-  for (const [qid, selectedKey] of entries) {
-    const q = practiceState.questionsById[qid];
-    if (q && q.correct_answer === selectedKey) {
-      correctCount++;
-    }
+  let gradedCount = 0;
+  for (const [qid] of entries) {
+    const verdict = practiceVerdict(qid);
+    if (verdict === null) continue;
+    gradedCount++;
+    if (verdict) correctCount++;
   }
-  counterEl.innerText = `${correctCount} / ${totalSolved} Doğru`;
+  const bekleyen = entries.length - gradedCount;
+  counterEl.innerText = `${correctCount} / ${gradedCount} Doğru` + (bekleyen > 0 ? ` (${bekleyen} bekliyor)` : "");
 }
 
 function resetPracticeSession() {
   practiceState.answers = {};
+  practiceState.results = {};
   updatePracticeScoreUI();
   loadPracticeQuestions();
   showNotification("✓ Alıştırma yanıtları ve skor sayacı sıfırlandı.", "blue");
@@ -698,18 +751,29 @@ async function selectPracticeOption(questionId, selectedKey) {
   if (!q) return;
 
   practiceState.answers[questionId] = selectedKey;
+  practiceState.results = practiceState.results || {};
+  delete practiceState.results[questionId];   // yeni cevap: eski karar geçersiz
   updatePracticeScoreUI();
 
-  // Sadece ilgili soru kartını veya listeyi anında güncelle
+  // Seçim anında görünsün (karar henüz yok, kart nötr çizilir)
   renderPracticeQuestionList(window._lastPracticeFiltered || []);
 
-  // Yanıtı sunucuya ilet (yanlışsa Hata Defterine ekler, doğruysa çözer)
+  // Kararı SUNUCU verir: yanıt hem is_correct'i hem Hata Defteri kaydını taşır.
   try {
-    await fetch("/api/practice/answer", {
+    const res = await fetch("/api/practice/answer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question_id: String(q.id), chosen_answer: selectedKey })
     });
+    if (res.ok) {
+      const data = await res.json();
+      // Yavaş yanıt başka bir cevabın üstüne yazmasın
+      if (practiceState.answers[questionId] === selectedKey) {
+        practiceState.results[questionId] = data;
+        updatePracticeScoreUI();
+        renderPracticeQuestionList(window._lastPracticeFiltered || []);
+      }
+    }
   } catch (_) {}
 }
 
@@ -736,10 +800,19 @@ function renderPracticeQuestionList(filteredQuestions) {
   container.innerHTML = shown.map((q, idx) => {
     const chosen = practiceState.answers[q.id];
     const isAnswered = Boolean(chosen);
-    const isCorrect = isAnswered && chosen === q.correct_answer;
+    // null = cevaplandı ama sunucu kararı henüz gelmedi (ya da istek düştü)
+    const isCorrect = isAnswered ? practiceVerdict(q.id) : null;
+    const cerceve = isCorrect === true ? 'border-emerald-300 bg-emerald-50/10'
+      : (isCorrect === false ? 'border-rose-300 bg-rose-50/10'
+        : (isAnswered ? 'border-slate-300 bg-slate-50/40' : 'border-slate-200/80'));
+    // Doğru cevap ve çözüm SUNUCU yanıtından gelir; /api/questions artık (web için)
+    // bunları göndermiyor. Eski yanıttan gelirse diye yedek olarak q.* korunuyor.
+    const _sonuc = practiceState.results ? practiceState.results[q.id] : null;
+    const dogruCevap = (_sonuc && _sonuc.correct_answer) || q.correct_answer || null;
+    const aciklama = (_sonuc && _sonuc.explanation_tr) || q.explanation_tr || "";
 
     return `
-      <div class="p-6 bg-white rounded-2xl border ${isAnswered ? (isCorrect ? 'border-emerald-300 bg-emerald-50/10' : 'border-rose-300 bg-rose-50/10') : 'border-slate-200/80'} shadow-sm hover:shadow-md transition">
+      <div class="p-6 bg-white rounded-2xl border ${cerceve} shadow-sm hover:shadow-md transition">
         <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
           <div class="flex items-center gap-2">
             <span class="px-2.5 py-0.5 text-xs font-extrabold bg-slate-900 text-white rounded-md">
@@ -751,11 +824,13 @@ function renderPracticeQuestionList(filteredQuestions) {
             <span class="px-2 py-0.5 text-xs font-semibold bg-slate-100 text-slate-600 rounded-md">
               ${q.level}
             </span>
-            ${isAnswered ? (
-              isCorrect
-                ? `<span class="px-2.5 py-0.5 text-xs font-black bg-emerald-100 text-emerald-700 rounded-full">✓ Doğru Çözüldü</span>`
-                : `<span class="px-2.5 py-0.5 text-xs font-black bg-rose-100 text-rose-700 rounded-full">✗ Yanlış (Hata Defterine Eklendi)</span>`
-            ) : ''}
+            ${isCorrect === true
+              ? `<span class="px-2.5 py-0.5 text-xs font-black bg-emerald-100 text-emerald-700 rounded-full">✓ Doğru Çözüldü</span>`
+              : (isCorrect === false
+                ? `<span class="px-2.5 py-0.5 text-xs font-black bg-rose-100 text-rose-700 rounded-full">✗ Yanlış (Hata Defterine Eklendi)</span>`
+                : (isAnswered
+                  ? `<span class="px-2.5 py-0.5 text-xs font-black bg-slate-100 text-slate-500 rounded-full">Kontrol ediliyor...</span>`
+                  : ''))}
           </div>
           <span class="text-xs text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-md uppercase font-extrabold tracking-wider border border-indigo-100">${q.university_id}</span>
         </div>
@@ -772,8 +847,8 @@ function renderPracticeQuestionList(filteredQuestions) {
           ${(!Array.isArray(q.options) || !q.options.length) ? '<div class="p-3 text-xs rounded-xl border border-amber-200 bg-amber-50 text-amber-800 font-medium">Bu soru tipi bu ekranda henüz desteklenmiyor.</div>' : q.options.map(opt => {
             let btnClass = "bg-slate-50 hover:bg-blue-50/80 border-slate-200 hover:border-blue-300 text-slate-700";
             let badgeHtml = "";
-            if (isAnswered) {
-              if (opt.key === q.correct_answer) {
+            if (isAnswered && dogruCevap) {
+              if (opt.key === dogruCevap) {
                 btnClass = "bg-emerald-50 border-emerald-400 text-emerald-900 font-bold ring-1 ring-emerald-400";
                 badgeHtml = `<span class="ml-auto text-[11px] font-black text-emerald-700">✓ Doğru</span>`;
               } else if (opt.key === chosen) {
@@ -782,10 +857,12 @@ function renderPracticeQuestionList(filteredQuestions) {
               } else {
                 btnClass = "bg-slate-50/60 border-slate-200 text-slate-400 opacity-75";
               }
+            } else if (isAnswered && opt.key === chosen) {
+              btnClass = "bg-slate-100 border-slate-300 text-slate-700 font-bold";
             }
             return `
               <button type="button" onclick="selectPracticeOption('${q.id}', '${opt.key}')" class="p-3 text-xs border rounded-xl flex items-center gap-2.5 text-left transition cursor-pointer ${btnClass}">
-                <span class="w-6 h-6 shrink-0 rounded-lg ${isAnswered && opt.key === q.correct_answer ? 'bg-emerald-600 text-white' : (isAnswered && opt.key === chosen ? 'bg-rose-600 text-white' : 'bg-white border border-slate-200 text-slate-700')} font-extrabold flex items-center justify-center text-[11px]">${opt.key}</span>
+                <span class="w-6 h-6 shrink-0 rounded-lg ${isAnswered && dogruCevap && opt.key === dogruCevap ? 'bg-emerald-600 text-white' : (isAnswered && opt.key === chosen ? 'bg-rose-600 text-white' : 'bg-white border border-slate-200 text-slate-700')} font-extrabold flex items-center justify-center text-[11px]">${opt.key}</span>
                 <span class="flex-1">${opt.text}</span>
                 ${badgeHtml}
               </button>
@@ -793,21 +870,25 @@ function renderPracticeQuestionList(filteredQuestions) {
           }).join('')}
         </div>
 
-        ${isAnswered ? `
+        ${isAnswered && dogruCevap ? `
         <details class="text-xs group" open>
           <summary class="cursor-pointer font-bold text-blue-600 hover:text-blue-700 list-none flex items-center gap-1">
             <i data-lucide="help-circle" class="w-3.5 h-3.5"></i> Doğru Cevap ve Çözümü Gör
           </summary>
           <div class="mt-3 p-3.5 bg-emerald-50 rounded-xl border border-emerald-200 text-slate-700 leading-relaxed">
-            <strong class="text-emerald-800 block mb-1">Doğru Cevap: ${q.correct_answer}</strong>
-            ${q.explanation_tr}
+            <strong class="text-emerald-800 block mb-1">Doğru Cevap: ${dogruCevap}</strong>
+            ${aciklama}
           </div>
         </details>
+        ` : (isAnswered ? `
+        <p class="text-xs font-semibold text-slate-400 flex items-center gap-1">
+          <i data-lucide="loader" class="w-3.5 h-3.5"></i> Çözüm alınıyor...
+        </p>
         ` : `
         <p class="text-xs font-semibold text-slate-400 flex items-center gap-1">
           <i data-lucide="lock" class="w-3.5 h-3.5"></i> Çözüm, bir şık seçtikten sonra açılır.
         </p>
-        `}
+        `)}
       </div>
     `;
   }).join('') + (filteredQuestions.length > shown.length ? `
@@ -1199,7 +1280,7 @@ async function renderExamsTab(targetLevel = null) {
             <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-bold">Baraj %${u.passing_score || 60}</span>
             <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold">${u.duration_minutes || 120} dk</span>
           </div>
-          <h2 class="text-lg font-extrabold text-slate-900">${escHtml(u.exam_name || "Muafiyet sınavı")} denemeleri</h2>
+          <h2 class="text-lg font-extrabold text-slate-900">${escHtml(sinavEtiketi(u.short_name || u.name, u.exam_name) || "Muafiyet sınavı")} denemeleri</h2>
           <p class="text-xs text-slate-500 mt-1">Okulunun sınav formatına göre hazırlanmış denemeler. Kur değiştirmek için üstteki seçiciyi kullan.</p>
         </div>
 
@@ -1287,7 +1368,7 @@ async function openUniversityModal() {
             ${u.id === verifiedUni ? '<span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-extrabold rounded-md">Öğrenci Okulunuz (Ücretsiz)</span>' : (isFreeOrUnlocked ? '<span class="px-2 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-extrabold rounded-md">✓ Açık Paket</span>' : '')}
             ${!isFreeOrUnlocked ? '<span class="px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-extrabold rounded-md flex items-center gap-1">🔒 50 TL Üyelik</span>' : ''}
           </div>
-          <p class="text-xs text-slate-500 mt-1">${u.exam_name} • Geçme Barajı: %${u.passing_score}</p>
+          <p class="text-xs text-slate-500 mt-1">${sinavEtiketi(u.name, u.exam_name, u.short_name)} • Geçme Barajı: %${u.passing_score}</p>
         </div>
         <div class="flex items-center gap-2">
           ${!isFreeOrUnlocked ? '<span class="text-xs font-black text-amber-600">50 TL</span>' : ''}
@@ -2696,7 +2777,7 @@ function openUniversityPaywallModal(targetUniId, onUnlockCallback = null) {
   const statusMsg = document.getElementById("paywall-status-msg");
 
   if (badgeEl) badgeEl.innerText = userUni ? `${userUni.name} (Ücretsiz)` : "Öğrenci belgesi doğrulanmadı";
-  if (targetNameEl) targetNameEl.innerText = targetUni ? `${targetUni.name} (${targetUni.exam_name})` : targetUniId.toUpperCase();
+  if (targetNameEl) targetNameEl.innerText = targetUni ? `${targetUni.name} (${sinavEtiketi(targetUni.name, targetUni.exam_name, targetUni.short_name)})` : targetUniId.toUpperCase();
   if (statusMsg) statusMsg.classList.add("hidden");
 
   modal.classList.remove("hidden");

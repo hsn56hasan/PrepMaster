@@ -871,64 +871,77 @@ function updateAudioControlsUI(isPlaying) {
 }
 
 
+// Puanlama SUNUCUDA yapılır. Tarayıcı yalnızca cevapları gönderir ve dönen sonucu çizer.
+// Eskiden burada "chosen === q.correct_answer" ile puan hesaplanıyor, sunucuya yalnızca
+// YANLIŞ cevaplar bildiriliyor ve skor hiçbir yere kaydedilmiyordu.
 async function submitListeningExam() {
   const track = window.listeningState.currentTrack;
   if (!track) return;
 
   stopAudioPlayback();
 
-  let correctCount = 0;
-  const total = track.questions.length;
-
-  for (const q of track.questions) {
-    const chosen = window.listeningState.answers[q.id];
-    const isCorrect = chosen === q.correct_answer;
-    if (isCorrect) correctCount++;
-
-    // Çözümü şimdi yaz: sınav bitmeden doğru cevap DOM'a hiç girmez.
-    const expEl = document.getElementById(`explanation-${q.id}`);
-    if (expEl) {
-      expEl.innerHTML = `<strong class="block mb-1 text-emerald-700">✓ Doğru Cevap: ${q.correct_answer}</strong>${q.explanation_tr || ""}`;
-      expEl.classList.remove("hidden");
-    }
-
-    // Highlight choices
-    q.options.forEach(opt => {
-      const btn = document.getElementById(`opt-btn-${q.id}-${opt.key}`);
-      if (!btn) return;
-      btn.disabled = true;
-
-      if (opt.key === q.correct_answer) {
-        btn.classList.add("bg-emerald-600", "text-white", "border-emerald-600");
-      } else if (opt.key === chosen && !isCorrect) {
-        btn.classList.add("bg-rose-600", "text-white", "border-rose-600");
-      }
-    });
-
-    // If wrong, register mistake in backend
-    if (!isCorrect && chosen) {
-      try {
-        await fetch('/api/listening/answer', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ question_id: q.id, chosen_answer: chosen })
-        });
-      } catch (e) {
-        console.warn("Could not sync mistake:", e);
-      }
-    }
-  }
-
-  const score = Math.round((correctCount / total) * 100);
   const finishBtn = document.getElementById("finish-listening-btn");
   if (finishBtn) {
     finishBtn.disabled = true;
-    finishBtn.innerHTML = `Tamamlandı • Sonuç: ${correctCount}/${total} (%${score})`;
+    finishBtn.innerHTML = "Puanlanıyor...";
+  }
+
+  let sonuc = null;
+  try {
+    const res = await fetch('/api/listening/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        track_id: track.id,
+        answers: window.listeningState.answers || {},
+        duration_seconds: Math.round(window.listeningState.currentTime || 0)
+      })
+    });
+    if (res.status === 401) {
+      if (finishBtn) {
+        finishBtn.disabled = false;
+        finishBtn.innerHTML = "Sonucu görmek için giriş yapın";
+      }
+      return;
+    }
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    sonuc = await res.json();
+  } catch (e) {
+    console.warn("Dinleme sınavı puanlanamadı:", e);
+    if (finishBtn) {
+      finishBtn.disabled = false;
+      finishBtn.innerHTML = "Bağlantı sorunu — tekrar dene";
+    }
+    return;
+  }
+
+  for (const r of (sonuc.per_question || [])) {
+    // Çözümü şimdi yaz: sınav bitmeden doğru cevap DOM'a hiç girmez.
+    const expEl = document.getElementById(`explanation-${r.question_id}`);
+    if (expEl) {
+      expEl.innerHTML = `<strong class="block mb-1 text-emerald-700">✓ Doğru Cevap: ${r.correct_answer}</strong>${r.explanation_tr || ""}`;
+      expEl.classList.remove("hidden");
+    }
+
+    const q = (track.questions || []).find(x => x.id === r.question_id);
+    (q && Array.isArray(q.options) ? q.options : []).forEach(opt => {
+      const btn = document.getElementById(`opt-btn-${r.question_id}-${opt.key}`);
+      if (!btn) return;
+      btn.disabled = true;
+      if (opt.key === r.correct_answer) {
+        btn.classList.add("bg-emerald-600", "text-white", "border-emerald-600");
+      } else if (opt.key === r.chosen_answer && !r.is_correct) {
+        btn.classList.add("bg-rose-600", "text-white", "border-rose-600");
+      }
+    });
+  }
+
+  if (finishBtn) {
+    finishBtn.disabled = true;
+    finishBtn.innerHTML = `Tamamlandı • Sonuç: ${sonuc.correct_count}/${sonuc.total_questions} (%${sonuc.score})`;
     finishBtn.classList.remove("bg-emerald-600");
     finishBtn.classList.add("bg-slate-700");
   }
-
-  alert(`Dinleme Sınavı Tamamlandı!\nDoğru: ${correctCount} / ${total}\nBaşarı Oranı: %${score}`);
 }
 
 window.loadListeningHub = loadListeningHub;

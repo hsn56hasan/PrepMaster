@@ -1,5 +1,7 @@
 import io
 import json
+import unicodedata
+import uuid as _uuid
 import random
 import re
 from datetime import datetime, timedelta, timezone
@@ -36,10 +38,15 @@ from database import (
     create_paytr_order, get_paytr_order, finish_paytr_order,
     record_study_day,
     save_listening_notes, get_listening_notes,
+    create_path_session, get_path_session, update_path_session, prune_path_sessions,
     admin_list_students, admin_update_student_access,
     admin_reset_student_password, admin_delete_student,
     create_support_ticket, list_support_tickets
 )
+try:
+    import lesson_exercises
+except ImportError:  # paket olarak çalıştırıldığında
+    from backend import lesson_exercises
 from admin_db import (
     init_admin_tables, log_admin_action, list_audit_log, admin_overview, admin_list_orders,
     admin_list_tickets, admin_update_ticket, admin_student_detail, admin_students_export_rows,
@@ -124,7 +131,10 @@ def _hide_codes(res: Dict[str, Any]) -> Dict[str, Any]:
 # verdikten SONRA döndürmeye devam eder. Meşru açıklama ihtiyacı böyle karşılanır.
 # Ayıklama HER ZAMAN kopya üzerinde yapılır: _all_question_map ile questions_data aynı
 # sözlük nesnelerini paylaşır, yerinde silme sunucunun kendi puanlamasını bozar.
-_ANSWER_FIELDS = ("correct_answer", "explanation_tr", "explanation_en")
+# accepted_answers / correct_pairs: BUEPT okuma görevlerinin cevap anahtarı alanları.
+# Mevcut 11.861 çoktan seçmeli kayıtta bu alanlar hiç olmadığı için davranış değişmez.
+_ANSWER_FIELDS = ("correct_answer", "explanation_tr", "explanation_en",
+                  "accepted_answers", "correct_pairs")
 _MODEL_ANSWER_FIELDS = ("model_essay", "annotated_strengths", "model_band_score", "model_answer_transcript")
 
 
@@ -156,6 +166,56 @@ def _public_prompt(item: Any) -> Any:
     if not isinstance(item, dict):
         return item
     return {k: v for k, v in item.items() if k not in _MODEL_ANSWER_FIELDS}
+
+
+_AYIKLAMA_ASGARI_MOBIL = (2, 4, 0)
+
+
+def _surum_demeti(s: Any):
+    try:
+        parcalar = [int(p) for p in re.split(r"[.\-+]", str(s))[:3] if p != ""]
+        if not parcalar:
+            return None
+        while len(parcalar) < 3:
+            parcalar.append(0)
+        return tuple(parcalar[:3])
+    except Exception:
+        return None
+
+
+def _anahtar_ayiklanmali(request: Request) -> bool:
+    """Cevap anahtarının yanıttan düşüp düşmeyeceğini söyler (sürüm kapısı).
+
+    - `X-Client: web` → tarayıcı. Puanlamayı sunucu yapıyor, anahtara ihtiyacı yok.
+    - `X-Client-Version >= 2.4.0` → yeni mobil sürüm, aynı şekilde.
+    - Başlık YOKSA → mobil 2.3.1 olabilir. O sürüm sınav ve dinleme puanını KENDİ
+      hesaplıyor; anahtar kesilirse her cevabı yanlış sayar ve bu hiçbir testte
+      görünmez. Bu yüzden eski yanıt korunur.
+
+    DÜRÜST SINIR: başlık taklit edilebilir, yani bu bir erişim kontrolü DEĞİL.
+    Tarayıcı konsolu yolunu kapatır; anahtar APK içindeki varlıklarda zaten açıkta.
+    Gerçek çözüm, puanlamanın tamamının sunucuya taşınması (devam ediyor).
+    """
+    try:
+        if (request.headers.get("x-client") or "").strip().lower() == "web":
+            return True
+        surum = _surum_demeti(request.headers.get("x-client-version"))
+        return bool(surum and surum >= _AYIKLAMA_ASGARI_MOBIL)
+    except Exception:
+        return False
+
+
+def _public_reading_task(task: Any) -> Any:
+    """Okuma görevini alt sorularının cevap anahtarı olmadan kopyalar.
+
+    passage, instruction ve choices KALIR (ekranda gerekli); accepted_answers,
+    correct_answer ve açıklamalar düşer.
+    """
+    if not isinstance(task, dict):
+        return task
+    out = {k: v for k, v in task.items() if k != "questions"}
+    out["questions"] = [_public_question(sq) for sq in task.get("questions", [])]
+    return out
 
 
 def _require_demo(feature: str):
@@ -190,21 +250,113 @@ def _listening_question_map() -> Dict[str, Dict[str, Any]]:
     return out
 
 
+def _reading_task_question_map() -> Dict[str, Dict[str, Any]]:
+    """BUEPT okuma görevlerinin alt sorularını soru biçimine çevirir.
+
+    Eşleştirme görevinde HER ÇİFT ayrı bir sorudur. Böylece kısmi puan, Hata Kasası
+    ve ilerleme kaydı ayrı bir mekanizma yazılmadan kendiliğinden doğru çalışır
+    (mistake_vault ve question_progress question_id başına tek satır tutuyor).
+    """
+    out: Dict[str, Dict[str, Any]] = {}
+    for task in reading_tasks_data:
+        for sq in task.get("questions", []):
+            kayit = {
+                "id": sq["id"],
+                "university_id": task.get("university_id", "general"),
+                "level": task.get("level", "B2"),
+                "category": task.get("category", "Reading Task"),
+                "question": sq.get("question", ""),
+                "question_type": sq.get("question_type", task.get("task_type", "short_answer")),
+                "correct_answer": sq.get("correct_answer"),
+                "explanation_tr": sq.get("explanation_tr", ""),
+                "source": "reading_task",
+                "task_id": task.get("id"),
+            }
+            if sq.get("accepted_answers"):
+                kayit["accepted_answers"] = sq["accepted_answers"]
+            if sq.get("max_words"):
+                kayit["max_words"] = sq["max_words"]
+            if "ignore_articles" in sq:
+                kayit["ignore_articles"] = sq["ignore_articles"]
+            out[sq["id"]] = kayit
+    return out
+
+
 def _all_question_map() -> Dict[str, Dict[str, Any]]:
     q_map = {q["id"]: q for q in questions_data}
     q_map.update(_listening_question_map())
+    q_map.update(_reading_task_question_map())
     return q_map
+
+
+_BOSLUK_RE = re.compile(r"\s+")
+_KENAR_NOKTALAMA_RE = re.compile(r"^[^\w]+|[^\w]+$", re.UNICODE)
+_ARTIKEL_RE = re.compile(r"^(a|an|the)\s+")
+
+
+def _normalize_short_answer(metin: str, ignore_articles: bool = True) -> str:
+    """Kısa cevabı karşılaştırılabilir hale getirir.
+
+    Sadece .strip() yetmez: 'over  fishing' ile 'over fishing' aynı cevaptır.
+    ALT DİZE eşleşmesi BİLEREK yapılmaz; yoksa bütün adayları içeren tek bir
+    paragraf gönderen öğrenci her soruyu kazanır.
+    """
+    s = unicodedata.normalize("NFKC", str(metin or ""))
+    s = s.replace("’", "'").replace("ʼ", "'").replace("‘", "'")
+    s = _BOSLUK_RE.sub(" ", s).strip().casefold()
+    s = _KENAR_NOKTALAMA_RE.sub("", s)
+    if ignore_articles:
+        s = _ARTIKEL_RE.sub("", s)
+    return s.strip()
+
+
+def _short_answer_dogru_mu(question: Dict[str, Any], chosen: str) -> bool:
+    ignore_articles = bool(question.get("ignore_articles", True))
+    verilen = _normalize_short_answer(chosen, ignore_articles)
+    if not verilen:
+        return False
+    verilen_sikisik = verilen.replace("-", "").replace(" ", "")
+
+    adaylar = []
+    for kabul in question.get("accepted_answers") or []:
+        if isinstance(kabul, dict):
+            if kabul.get("text"):
+                adaylar.append(kabul["text"])
+            adaylar.extend(kabul.get("variants") or [])
+        elif isinstance(kabul, str):
+            adaylar.append(kabul)
+    if not adaylar and question.get("correct_answer"):
+        adaylar.append(question["correct_answer"])
+
+    for aday in adaylar:
+        hedef = _normalize_short_answer(aday, ignore_articles)
+        if verilen == hedef:
+            return True
+        # 'over-fishing' = 'over fishing' = 'overfishing'
+        if verilen_sikisik and verilen_sikisik == hedef.replace("-", "").replace(" ", ""):
+            return True
+    return False
 
 
 def check_answer(question: Dict[str, Any], chosen: Optional[str]) -> bool:
     """Verilen cevabın doğru olup olmadığını söyleyen TEK yer.
 
-    Dinleme, sınav ve alıştırma uçları bu fonksiyonu kullanır; böylece üç uçta
-    farklı davranan üç ayrı karşılaştırma kalmaz. Kurallar: boş cevap yanlıştır,
-    büyük/küçük harf farkı ve baştaki/sondaki boşluk önemsizdir.
+    Dinleme, sınav, alıştırma ve okuma görevi uçları bu fonksiyonu kullanır; böylece
+    uçlarda farklı davranan ayrı karşılaştırmalar oluşmaz. Tip ayrımı da buraya girer,
+    uçlara dağıtılmaz.
+
+    - question_type yok veya 'multiple_choice': eski davranış BİREBİR korunur. Veride
+      hiçbir çoktan seçmeli kayıtta bu alan olmadığı için varsayılan geriye dönük güvenli.
+    - 'short_answer': serbest metin, normalleştirilmiş karşılaştırma + accepted_answers.
+    - 'matching': seçilen anahtar ile doğru anahtarın karşılaştırması (harf duyarsız).
     """
     if chosen is None:
         return False
+    tip = question.get("question_type") or "multiple_choice"
+
+    if tip == "short_answer":
+        return _short_answer_dogru_mu(question, chosen)
+
     correct = question.get("correct_answer")
     if correct is None:
         return False
@@ -325,11 +477,16 @@ vocabulary_data = load_json("vocabulary.json")
 writing_guides_data = load_json("writing_guides.json")
 listening_data = load_json("listening.json")
 speaking_data = load_json("speaking.json")
+# BUEPT tarzı okuma görevleri (kısa cevap ve eşleştirme). Çoktan seçmeli olmadıkları için
+# questions.json'a KONMAZ: o dosyayı okuyan deneme paketi, yönetici paneli ve mobil 2.3.1
+# her kaydın options taşıdığını varsayıyor.
+reading_tasks_data = load_json("reading_tasks.json")
 lesson_path = LessonPath.load(DATA_DIR / "lessons.json")
 
 @app.on_event("startup")
 def startup_event():
     global universities_data, questions_raw, vocabulary_data, writing_guides_data, listening_data, speaking_data
+    global reading_tasks_data
     init_db()
     init_admin_tables()
     universities_data = load_json("universities.json")
@@ -339,6 +496,7 @@ def startup_event():
     writing_guides_data = load_json("writing_guides.json")
     listening_data = load_json("listening.json")
     speaking_data = load_json("speaking.json")
+    reading_tasks_data = load_json("reading_tasks.json")
     global lesson_path
     lesson_path = LessonPath.load(DATA_DIR / "lessons.json")
     init_db()
@@ -1162,6 +1320,10 @@ def get_questions(
         filtered = [q for q in filtered if q["level"].upper() == level.upper()]
     if category and category != "all":
         filtered = [q for q in filtered if q.get("category", "").lower() == category.lower()]
+    # Sürüm kapısı: tarayıcı ve yeni mobil sürümler puanı sunucudan aldığı için cevap
+    # anahtarını almazlar. Başlıksız gelen mobil 2.3.1 eski yanıtı alır (kendi puanlıyor).
+    if _anahtar_ayiklanmali(request):
+        return [_public_question(q) for q in filtered]
     return filtered
 
 PLACEMENT_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"]
@@ -1169,9 +1331,10 @@ PLACEMENT_PER_LEVEL = 4
 
 
 @app.get("/api/placement/questions")
-def get_placement_questions():
+def get_placement_questions(request: Request):
     """Seviye tespit sınavı: her kurdan rastgele 4 özgün (q-orj), okuma parçası gerektirmeyen soru.
-    Genel havuzdandır; giriş ve üyelik gerektirmez. Uyarlamalı akış istemcide yürür."""
+    Genel havuzdandır; giriş ve üyelik gerektirmez. Akış istemcide yürür ama DOĞRU/YANLIŞ
+    kararı ve sonuçtaki kur SUNUCUDA belirlenir (bkz. /api/placement/answer ve /submit)."""
     result = {}
     for lvl in PLACEMENT_LEVELS:
         pool = [
@@ -1179,8 +1342,116 @@ def get_placement_questions():
             if q["id"].startswith("q-orj-") and q.get("level", "").upper() == lvl
             and not q.get("passage") and len(q.get("options", [])) == 4
         ]
-        result[lvl] = random.sample(pool, min(PLACEMENT_PER_LEVEL, len(pool)))
+        secilen = random.sample(pool, min(PLACEMENT_PER_LEVEL, len(pool)))
+        # Sürüm kapısı: tarayıcı kararı sunucudan alıyor, anahtara ihtiyacı yok.
+        result[lvl] = [_public_question(q) for q in secilen] if _anahtar_ayiklanmali(request) else secilen
     return {"levels": PLACEMENT_LEVELS, "per_level": PLACEMENT_PER_LEVEL, "pass_mark": 3, "questions": result}
+
+
+class PlacementAnswerRequest(BaseModel):
+    question_id: str = Field(..., max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
+    chosen_answer: str = Field(..., max_length=5, pattern=r"^[A-Ea-e]$")
+
+
+@app.post("/api/placement/answer")
+def placement_answer_endpoint(req: PlacementAnswerRequest, _=Depends(rate_limit_general)):
+    """Seviye tespitinde TEK bir cevabın doğruluğunu söyler.
+
+    Uyarlamalı akış (bir sonraki sorunun hangi kurdan geleceği) istemcide yürüdüğü için
+    istemcinin doğru/yanlış bilgisine ihtiyacı var; ama bu bilgiyi artık cevap
+    anahtarından değil sunucudan alıyor. Uç ANONİM: seviye tespiti girişten önce çözülüyor.
+    Hiçbir şey kaydedilmez, yalnızca karşılaştırma yapılır.
+    """
+    q = next((x for x in questions_data if x["id"] == req.question_id), None)
+    if not q:
+        raise HTTPException(status_code=404, detail="Soru bulunamadı.")
+    return {"question_id": q["id"], "is_correct": check_answer(q, req.chosen_answer)}
+
+
+class PlacementSubmitRequest(BaseModel):
+    """Seviye tespitinin tamamı. Kur SUNUCUDA hesaplanır."""
+    answers: Dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("answers", mode="before")
+    @classmethod
+    def sanitize_placement_answers(cls, v):
+        if not isinstance(v, dict):
+            raise ValueError("answers bir sözlük olmalı")
+        if len(v) > 60:
+            raise ValueError("Çok fazla cevap gönderildi")
+        temiz = {}
+        for q_id, ans in v.items():
+            if not isinstance(ans, str):
+                raise ValueError("Cevaplar metin olmalı")
+            temiz[sanitize_text(str(q_id), strip_tags=True, max_length=100)] = \
+                sanitize_text(ans, strip_tags=True, max_length=5)
+        return temiz
+
+
+@app.post("/api/placement/submit")
+def submit_placement_exam(req: PlacementSubmitRequest, request: Request,
+                          _=Depends(rate_limit_general)):
+    """Seviye tespitini SUNUCUDA puanlar ve önerilen kuru belirler.
+
+    Eskiden kuru tarayıcı hesaplıyor ve /api/placement/result'a istediği değeri
+    yazdırabiliyordu. Artık kur buradan çıkar; oturum varsa hesaba da yazılır.
+
+    Sıralamadan bağımsız hesaplanır: bir kurun geçilmesi yalnızca O KURDAKİ doğru
+    sayısına bağlı (PASS_MARK), soruların hangi sırayla sorulduğuna değil.
+    """
+    q_map = {q["id"]: q for q in questions_data}
+    per_level = {lvl: {"level": lvl, "answered": 0, "correct": 0, "passed": None}
+                 for lvl in PLACEMENT_LEVELS}
+
+    taninan = 0
+    for q_id, chosen in req.answers.items():
+        q = q_map.get(q_id)
+        if not q:
+            continue
+        lvl = (q.get("level") or "").upper()
+        if lvl not in per_level:
+            continue
+        taninan += 1
+        per_level[lvl]["answered"] += 1
+        if check_answer(q, chosen):
+            per_level[lvl]["correct"] += 1
+
+    if not taninan:
+        raise HTTPException(status_code=400, detail="Tanınan bir cevap gönderilmedi.")
+
+    gecme = min(3, PLACEMENT_PER_LEVEL)
+    mastered = None
+    for lvl in PLACEMENT_LEVELS:
+        d = per_level[lvl]
+        if d["answered"] == 0:
+            continue
+        d["passed"] = d["correct"] >= gecme
+        if d["passed"]:
+            mastered = lvl
+
+    if mastered:
+        i = PLACEMENT_LEVELS.index(mastered)
+        level = PLACEMENT_LEVELS[min(i + 1, len(PLACEMENT_LEVELS) - 1)]
+    else:
+        level = PLACEMENT_LEVELS[0]
+
+    kaydedildi = False
+    kullanici = get_current_user_from_request(request)
+    if kullanici:
+        try:
+            # user_id token yükünden geliyor ve metin olabilir; tamsayıya çevir.
+            save_placement_result(int(kullanici["user_id"]), level, mastered)
+            kaydedildi = True
+        except Exception as e:  # noqa: BLE001 - sonucu yine de döndürmek istiyoruz
+            print(f"Seviye tespiti kaydedilemedi: {e}")
+
+    return {
+        "level": level,
+        "mastered": mastered,
+        "pass_mark": gecme,
+        "per_level": [per_level[l] for l in PLACEMENT_LEVELS],
+        "saved": kaydedildi,
+    }
 
 
 @app.get("/api/vocabulary")
@@ -1255,7 +1526,12 @@ def get_listening_list(
             if a2_matches:
                 results = a2_matches
     # Kilitli üniversitelerin dinleme sınavları yalnız erişimi olanlara (eskiden herkese açıktı)
-    return _filter_accessible(get_current_user_from_request(request), results)
+    erisilebilir = _filter_accessible(get_current_user_from_request(request), results)
+    # Sürüm kapısı: tarayıcı puanı /api/listening/submit'ten alıyor, anahtara ihtiyacı yok.
+    # audio_script KALIR: o bir cevap anahtarı değil, sesin kaynağı.
+    if _anahtar_ayiklanmali(request):
+        return [_public_listening_track(t) for t in erisilebilir]
+    return erisilebilir
 
 @app.get("/api/listening/{item_id}")
 def get_listening_detail(item_id: str, request: Request):
@@ -1299,6 +1575,189 @@ def get_listening_notes_endpoint(track_id: str, request: Request):
     return {"track_id": track_id, "notes": get_listening_notes(uid, track_id)}
 
 
+# --- BUEPT okuma görevleri (kısa cevap ve eşleştirme) ---
+# Kendi uçları var: mevcut çoktan seçmeli uçların doğrulaması ZAYIFLAMASIN diye
+# oradaki ^[A-Ea-e]$ desenlerine dokunulmuyor. Mobil 2.3.1 bu uçları hiç çağırmıyor
+# ve bu görevler questions_data'ya katılmadığı için ona hiç ulaşmıyorlar.
+class ReadingTaskAnswerRequest(BaseModel):
+    question_id: str = Field(..., max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
+    chosen_answer: str = Field(..., min_length=1, max_length=200)
+
+    @field_validator("chosen_answer", mode="before")
+    @classmethod
+    def sanitize_chosen(cls, v):
+        return sanitize_text(v or "", strip_tags=True, max_length=200)
+
+
+@app.get("/api/reading-tasks")
+def get_reading_tasks(request: Request, university_id: Optional[str] = None,
+                      level: Optional[str] = None, task_type: Optional[str] = None):
+    results = list(reading_tasks_data)
+    if university_id:
+        results = [t for t in results if t.get("university_id") == university_id]
+    if level:
+        results = [t for t in results if (t.get("level") or "").upper() == level.upper()]
+    if task_type:
+        results = [t for t in results if t.get("task_type") == task_type]
+    erisilebilir = _filter_accessible(get_current_user_from_request(request), results)
+    return [_public_reading_task(t) for t in erisilebilir]
+
+
+@app.get("/api/reading-tasks/{task_id}")
+def get_reading_task_detail(task_id: str, request: Request):
+    for task in reading_tasks_data:
+        if task.get("id") == task_id:
+            _require_item_access(request, task)
+            return _public_reading_task(task)
+    raise HTTPException(status_code=404, detail="Okuma görevi bulunamadı.")
+
+
+@app.post("/api/reading-task/answer")
+def reading_task_answer_endpoint(req: ReadingTaskAnswerRequest, request: Request):
+    """Okuma görevinde tek bir alt sorunun cevabını işler.
+
+    Eşleştirmede her çift ayrı bir alt sorudur, bu yüzden kısmi puan kendiliğinden doğar.
+    """
+    uid = _current_user_id(request)
+    q = _reading_task_question_map().get(req.question_id)
+    if not q:
+        raise HTTPException(status_code=404, detail="Okuma görevi sorusu bulunamadı.")
+
+    chosen = req.chosen_answer.strip()
+    # Kelime sınırı DOĞRULAMANIN parçası: sessizce kırpmak yerine reddet, yoksa
+    # bütün adayları içeren uzun bir cevap puanlamayı kandırabilir.
+    azami = q.get("max_words")
+    if azami and len(chosen.split()) > int(azami):
+        raise HTTPException(status_code=422,
+                            detail=f"Cevap en fazla {azami} kelime olmalı.")
+
+    _record_study(request)
+    is_correct = check_answer(q, chosen)
+    record_question_answers(uid, [{"question_id": q["id"], "university_id": q.get("university_id"),
+                                   "level": q.get("level"), "category": q.get("category"),
+                                   "is_correct": is_correct}])
+    if is_correct:
+        resolve_mistake(uid, q["id"])
+    else:
+        record_mistake(
+            user_id=uid,
+            question_id=q["id"],
+            university_id=q.get("university_id", "general"),
+            level=q.get("level", "B2"),
+            category=q.get("category", "Reading Task"),
+            wrong_answer=chosen[:200],
+        )
+    return {
+        "question_id": q["id"],
+        "is_correct": is_correct,
+        "correct_answer": q.get("correct_answer"),
+        "explanation_tr": q.get("explanation_tr", ""),
+    }
+
+
+class ListeningSubmitRequest(BaseModel):
+    """Dinleme sınavının tamamı. Puan SUNUCUDA hesaplanır."""
+    track_id: str = Field(..., max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
+    answers: Dict[str, str] = Field(default_factory=dict)
+    duration_seconds: Optional[int] = Field(0, ge=0, le=86400)
+
+    @field_validator("answers", mode="before")
+    @classmethod
+    def sanitize_listening_answers(cls, v):
+        if not isinstance(v, dict):
+            raise ValueError("answers bir sözlük olmalı")
+        if len(v) > 100:
+            raise ValueError("Çok fazla cevap gönderildi")
+        temiz = {}
+        for q_id, ans in v.items():
+            if not isinstance(ans, str):
+                raise ValueError("Cevaplar metin olmalı")
+            temiz[sanitize_text(str(q_id), strip_tags=True, max_length=100)] = \
+                sanitize_text(ans, strip_tags=True, max_length=10)
+        return temiz
+
+
+@app.post("/api/listening/submit")
+def submit_listening_exam(req: ListeningSubmitRequest, request: Request):
+    """Dinleme sınavını SUNUCUDA puanlar, sonucu kaydeder ve çözümleri döndürür.
+
+    Eskiden puan tarayıcıda hesaplanıyordu ve HİÇBİR YERE kaydedilmiyordu; üstelik
+    sunucuya yalnızca YANLIŞ cevaplar bildiriliyordu, yani doğru sayısı ve boş
+    bırakılanlar hakkında sunucunun hiç bilgisi yoktu.
+    """
+    uid = _current_user_id(request)
+    track = next((t for t in listening_data if t.get("id") == req.track_id), None)
+    if not track:
+        raise HTTPException(status_code=404, detail="Dinleme parçası bulunamadı.")
+    _require_item_access(request, track)
+    _record_study(request)
+
+    sorular = track.get("questions", [])
+    if not sorular:
+        raise HTTPException(status_code=400, detail="Bu parçada soru yok.")
+
+    per_question = []
+    progress_rows = []
+    correct_count = 0
+    for q in sorular:
+        chosen = (req.answers.get(q["id"]) or "").strip()
+        is_correct = bool(chosen) and check_answer(q, chosen)
+        if is_correct:
+            correct_count += 1
+            resolve_mistake(uid, q["id"])
+        elif chosen:
+            # Boş bırakılan soru Hata Kasası'na yazılmaz: bilgi eksikliği değil, zaman sorunu olabilir.
+            record_mistake(
+                user_id=uid,
+                question_id=q["id"],
+                university_id=track.get("university_id", "general"),
+                level=track.get("level", "B2"),
+                category="Listening",
+                wrong_answer=chosen,
+            )
+        if chosen:
+            progress_rows.append({
+                "question_id": q["id"],
+                "university_id": track.get("university_id", "general"),
+                "level": track.get("level", "B2"),
+                "category": "Listening",
+                "is_correct": is_correct,
+            })
+        per_question.append({
+            "question_id": q["id"],
+            "chosen_answer": chosen,
+            "is_correct": is_correct,
+            "correct_answer": q.get("correct_answer"),
+            "explanation_tr": q.get("explanation_tr", ""),
+        })
+
+    if progress_rows:
+        record_question_answers(uid, progress_rows)
+
+    total = len(sorular)
+    score = round((correct_count / total) * 100, 1)
+    attempt_id = save_exam_attempt(
+        user_id=uid,
+        university_id=track.get("university_id", "general"),
+        level=track.get("level", "B2"),
+        score=score,
+        total_questions=total,
+        correct_count=correct_count,
+        duration_seconds=req.duration_seconds or 0,
+        answers=req.answers,
+    )
+
+    return {
+        "attempt_id": attempt_id,
+        "track_id": track.get("id"),
+        "score": score,
+        "total_questions": total,
+        "correct_count": correct_count,
+        "wrong_count": total - correct_count,
+        "per_question": per_question,
+    }
+
+
 @app.post("/api/listening/answer")
 def listening_answer_endpoint(req: ListeningAnswerRequest, request: Request):
     """
@@ -1324,7 +1783,8 @@ def listening_answer_endpoint(req: ListeningAnswerRequest, request: Request):
             category="Listening",
             wrong_answer=chosen,
         )
-    return {"question_id": q["id"], "is_correct": is_correct, "correct_answer": q["correct_answer"]}
+    return {"question_id": q["id"], "is_correct": is_correct, "correct_answer": q.get("correct_answer"),
+            "explanation_tr": q.get("explanation_tr", "")}
 
 
 WRITING_PDF_MAX_BYTES = 10 * 1024 * 1024
@@ -1582,18 +2042,25 @@ def submit_exam(req: ExamSubmitRequest, request: Request):
                 wrong_answer=chosen_key
             )
             
-        results_detail.append({
+        # Köşeli parantez YERİNE .get(): çoktan seçmeli olmayan soru tipleri (kısa cevap,
+        # eşleştirme) options taşımıyor. Tek bir KeyError bütün sınav gönderimini 500'e
+        # düşürür ve öğrenci sınavın tamamını kaybeder.
+        detay = {
             "question_id": q_id,
             "category": category,
             "level": q.get("level", req.level),
-            "question_text": q["question"],
+            "question_text": q.get("question", ""),
             "chosen_answer": chosen_key,
-            "correct_answer": q["correct_answer"],
+            "correct_answer": q.get("correct_answer"),
             "is_correct": is_correct,
             "time_spent": time_spent,
             "explanation_tr": q.get("explanation_tr", ""),
-            "options": q["options"]
-        })
+        }
+        # options yoksa anahtarı hiç koyma: istemcideki "options yok" koruması
+        # (app.js, exam.js) tam olarak bu koşula bakıyor.
+        if isinstance(q.get("options"), list):
+            detay["options"] = q["options"]
+        results_detail.append(detay)
     
     record_question_answers(uid, progress_rows)
     total_answered = len(presented)
@@ -1694,7 +2161,8 @@ def practice_answer_endpoint(req: PracticeAnswerRequest, request: Request):
             category=q.get("category", "Grammar"),
             wrong_answer=chosen,
         )
-    return {"question_id": q["id"], "is_correct": is_correct, "correct_answer": q["correct_answer"]}
+    return {"question_id": q["id"], "is_correct": is_correct, "correct_answer": q.get("correct_answer"),
+            "explanation_tr": q.get("explanation_tr", "")}
 
 @app.delete("/api/mistakes/{question_id}")
 def delete_mistake_endpoint(question_id: str, request: Request):
@@ -1907,10 +2375,157 @@ def path_review(request: Request, level: Optional[str] = None):
     return bundle
 
 
+# Alıştırmalar İSTEMCİDE üretiliyor (static/js/path.js buildExercises ve mobilde
+# lesson_engine.dart), bu yüzden sunucu bir dersin cevaplarını doğrulayamıyor: hiç
+# görmediği bir alıştırmayı puanlayamaz. Tam çözüm üretimin sunucuya taşınması.
+# O yapılana kadar en azından ÜST SINIR gerçekçi tutuluyor: her iki üretici de en çok
+# 17 alıştırma üretiyor (tek konu 13-14, ünite/tekrar 15-17). Eskiden 60'a kadar
+# serbestti, yani {correct: 60, total: 60} kabul ediliyordu.
+PATH_AZAMI_ALISTIRMA = 18
+
+
+# --- Konu Yolu: alıştırmalar SUNUCUDA üretilir ve puanlanır ---
+# Mobil 2.3.1 kendi üreticisini kullanmaya devam eder ve aşağıdaki eski
+# /api/path/result yolundan sonuç gönderir; bu uçları hiç çağırmaz.
+
+class PathLessonStartRequest(BaseModel):
+    node_id: str = Field(..., min_length=3, max_length=40, pattern=r"^[a-z0-9-]+$")
+    tts: bool = True
+
+
+class PathLessonAnswerRequest(BaseModel):
+    session_id: str = Field(..., min_length=8, max_length=64, pattern=r"^[a-f0-9-]+$")
+    key: int = Field(..., ge=0, le=PATH_AZAMI_ALISTIRMA)
+    chosen: Any = None
+
+
+class PathLessonFinishRequest(BaseModel):
+    session_id: str = Field(..., min_length=8, max_length=64, pattern=r"^[a-f0-9-]+$")
+
+
+def _path_bundle_for(uid: int, node_id: str) -> Dict[str, Any]:
+    """Düğümün ders paketini, kilit kontrolleriyle birlikte döndürür."""
+    kind = lesson_path.node_kind(node_id)
+    if not kind:
+        raise HTTPException(status_code=404, detail="Ders bulunamadı.")
+    progress = get_lesson_progress(uid)
+    start = _path_start_level(uid)
+    if kind == "topic":
+        t = lesson_path.topics.get(node_id)
+        if not lesson_path.topic_unlocked(progress, start, node_id):
+            raise HTTPException(status_code=403, detail="Bu konu henüz kilitli.")
+        unit = lesson_path.units[t["_unit"]]
+        return {"kind": "topic", "id": node_id, "level": t["_level"], "title_tr": t["title_tr"],
+                "unit_title": unit["title_tr"], "topics": [lesson_path.public_topic(t)]}
+    if kind == "unit":
+        if not lesson_path.unit_unlocked(progress, start, node_id):
+            raise HTTPException(status_code=403, detail="Ünite tekrarı henüz kilitli.")
+        return lesson_path.unit_bundle(node_id)
+    suffix = node_id[7:].upper()
+    bundle = lesson_path.review_bundle(progress, suffix if suffix in PATH_LEVELS else None)
+    if not bundle["topics"]:
+        raise HTTPException(status_code=404, detail="Tekrar için önce en az bir ders bitir.")
+    return bundle
+
+
+@app.post("/api/path/lesson/start")
+def path_lesson_start(req: PathLessonStartRequest, request: Request):
+    """Dersin alıştırmalarını SUNUCUDA üretir, oturumu saklar ve cevapsız kopyayı döner."""
+    uid = _current_user_id(request)
+    bundle = _path_bundle_for(uid, req.node_id)
+    alistirmalar = lesson_exercises.build_exercises(bundle, tts=req.tts)
+    if not alistirmalar:
+        raise HTTPException(status_code=422, detail="Bu ders için alıştırma üretilemedi.")
+
+    session_id = str(_uuid.uuid4())
+    create_path_session(session_id, uid, req.node_id, alistirmalar)
+    prune_path_sessions(uid)
+    _record_study(request)
+    return {
+        "session_id": session_id,
+        "node_id": req.node_id,
+        "kind": bundle.get("kind"),
+        "level": bundle.get("level"),
+        "title_tr": bundle.get("title_tr"),
+        "unit_title": bundle.get("unit_title"),
+        "topics": bundle.get("topics", []),
+        "total": len(alistirmalar),
+        "exercises": [lesson_exercises.public_exercise(e) for e in alistirmalar],
+    }
+
+
+@app.post("/api/path/lesson/answer")
+def path_lesson_answer(req: PathLessonAnswerRequest, request: Request):
+    """Tek bir alıştırmayı puanlar. İLK yanlış sunucuda işaretlenir."""
+    uid = _current_user_id(request)
+    oturum = get_path_session(req.session_id, uid)
+    if not oturum:
+        raise HTTPException(status_code=404, detail="Ders oturumu bulunamadı.")
+    if oturum["finished"]:
+        raise HTTPException(status_code=409, detail="Bu ders zaten tamamlandı.")
+
+    ex = next((e for e in oturum["exercises"] if e.get("key") == req.key), None)
+    if ex is None:
+        raise HTTPException(status_code=404, detail="Alıştırma bulunamadı.")
+
+    sonuc = lesson_exercises.grade(ex, req.chosen)
+    # Yalnızca İLK deneme puanı belirler (istemcideki firstWrong ile aynı kural).
+    if req.key not in oturum["answered_keys"]:
+        oturum["answered_keys"].add(req.key)
+        if not sonuc["is_correct"]:
+            oturum["wrong_keys"].add(req.key)
+    update_path_session(req.session_id, oturum["wrong_keys"], oturum["answered_keys"])
+    return sonuc
+
+
+@app.post("/api/path/lesson/finish")
+def path_lesson_finish(req: PathLessonFinishRequest, request: Request):
+    """Dersi SUNUCUNUN kendi tuttuğu sonuçla kapatır; yıldız ve XP burada hesaplanır."""
+    uid = _current_user_id(request)
+    oturum = get_path_session(req.session_id, uid)
+    if not oturum:
+        raise HTTPException(status_code=404, detail="Ders oturumu bulunamadı.")
+    if oturum["finished"]:
+        raise HTTPException(status_code=409, detail="Bu ders zaten tamamlandı.")
+
+    node_id = oturum["node_id"]
+    kind = lesson_path.node_kind(node_id)
+    total = len(oturum["exercises"])
+    # CEVAPLANMAYAN alıştırma DOĞRU SAYILMAZ. İstemcideki eski kural
+    # (correct = total - firstWrong) kalpler bitip ders erken kapandığında
+    # cevaplanmamış alıştırmaları da doğru sayıyordu; 14 soruluk derste ilk
+    # 3 soruda kalpleri bitiren öğrenci %79 ile iki yıldız alıyordu.
+    correct = len(oturum["answered_keys"] - oturum["wrong_keys"])
+
+    if kind == "topic":
+        level = lesson_path.topics[node_id]["_level"]
+    elif kind == "unit":
+        level = lesson_path.units[node_id]["_level"]
+    else:
+        suffix = node_id[7:].upper()
+        level = suffix if suffix in PATH_LEVELS else None
+
+    pct = round(correct * 100 / total) if total else 0
+    sonuc = record_lesson_result(uid, node_id, level, correct, total,
+                                 lesson_path.xp_for(kind, pct))
+    update_path_session(req.session_id, oturum["wrong_keys"], oturum["answered_keys"], finished=True)
+    after = get_lesson_progress(uid)
+    next_topic = None
+    if kind == "topic" and sonuc.get("best_stars"):
+        order = lesson_path.topic_order[level]
+        i = order.index(node_id)
+        if i + 1 < len(order):
+            next_topic = order[i + 1]
+    # Yanıt biçimi eski /api/path/result ile AYNI: istemcinin sonuç ekranı değişmeden çalışsın.
+    return {"status": "ok", **sonuc, "next_topic": next_topic,
+            "xp_total": sum(int(p.get("xp_total") or 0) for p in after.values()),
+            "correct": correct, "total": total, "percent": pct}
+
+
 class PathResultRequest(BaseModel):
     node_id: str = Field(..., min_length=3, max_length=40, pattern=r"^[a-z0-9-]+$")
-    correct: int = Field(..., ge=0, le=60)
-    total: int = Field(..., ge=1, le=60)
+    correct: int = Field(..., ge=0, le=PATH_AZAMI_ALISTIRMA)
+    total: int = Field(..., ge=1, le=PATH_AZAMI_ALISTIRMA)
 
 
 @app.post("/api/path/result")

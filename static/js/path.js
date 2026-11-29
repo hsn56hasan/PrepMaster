@@ -361,13 +361,16 @@
   }
 
   // ---------------- Ders akışı ----------------
+  // Alıştırmalar artık SUNUCUDA üretiliyor (backend/lesson_exercises.py). Tarayıcı
+  // yalnızca cevapsız kopyayı alıyor; doğru/yanlış kararı ve ders sonucu sunucuda.
   async function openLesson(kind, id) {
-    let url;
-    if (kind === "topic") url = `/api/path/topic/${encodeURIComponent(id)}`;
-    else if (kind === "unit") url = `/api/path/unit/${encodeURIComponent(id)}`;
-    else url = `/api/path/review${id ? `?level=${encodeURIComponent(id)}` : ""}`;
+    const nodeId = kind === "review" ? `review-${String(id || "all").toLowerCase()}` : id;
     try {
-      const res = await fetch(url);
+      const res = await fetch("/api/path/lesson/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ node_id: nodeId, tts: ttsOk() }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || "Ders açılamadı.");
       startLesson(kind, data);
@@ -390,9 +393,11 @@
   }
 
   function startLesson(kind, bundle) {
-    const queue = buildExercises(bundle);
+    // Sunucunun ürettiği alıştırmalar; cevap alanları YOK.
+    const queue = bundle.exercises || [];
     state.lesson = {
-      kind, bundle, nodeId: kind === "review" ? `review-${(bundle.level || "all").toLowerCase()}` : bundle.id,
+      kind, bundle, sessionId: bundle.session_id,
+      nodeId: bundle.node_id || (kind === "review" ? `review-${(bundle.level || "all").toLowerCase()}` : bundle.id),
       queue, total: queue.length, done: 0, firstWrong: new Set(), hearts: HEARTS,
       current: null, phase: "intro", selection: null, matchState: null, orderPicked: [],
     };
@@ -579,30 +584,43 @@
     return d[m][n];
   }
 
-  function checkAnswer() {
+  // Doğru/yanlış kararını SUNUCU verir. Alıştırmanın cevabı tarayıcıya hiç inmiyor;
+  // eskiden burada ex.answer ile karşılaştırma yapılıyordu.
+  async function checkAnswer() {
     const L = state.lesson;
-    const ex = L.current;
     if (!L || L.phase !== "exercise") return;
-    let ok = false, typo = false, correctText = "";
-    if (ex.type === "choice" || ex.type === "listen" || ex.type === "dialogue") {
-      ok = L.selection === ex.answer; correctText = ex.type === "dialogue" && ex.tr ? `${ex.answer} (${ex.tr})` : ex.answer;
-    } else if (ex.type === "quiz") {
-      ok = Number(L.selection) === ex.answer; correctText = ex.full;
-    } else if (ex.type === "order") {
-      const built = L.orderPicked.map((id) => ex.tokens.find((t) => t.id === id).w).join(" ");
-      ok = norm(built) === norm(ex.answer); correctText = ex.answer;
-    } else if (ex.type === "type") {
-      const a = stripArticle(norm(L.selection)), b = stripArticle(norm(ex.answer));
-      ok = a === b;
-      if (!ok && b.length >= 5 && lev(a, b) <= 1) { ok = true; typo = true; }
-      correctText = ex.answer;
+    const ex = L.current;
+
+    // Sunucuya gönderilecek cevap, tipe göre:
+    let chosen = L.selection;
+    if (ex.type === "order") chosen = L.orderPicked;
+
+    const btn = document.querySelector("[data-lesson-check]");
+    if (btn) btn.disabled = true;
+
+    let sonuc = null;
+    try {
+      const res = await fetch("/api/path/lesson/answer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: L.sessionId, key: ex.key, chosen }),
+      });
+      if (res.ok) sonuc = await res.json();
+    } catch (_) {}
+
+    if (!sonuc) {
+      if (btn) btn.disabled = false;
+      notify("Bağlantı sorunu: cevap kontrol edilemedi.", false);
+      return;
     }
-    showFeedback(ok, correctText, typo);
+    showFeedback(sonuc.is_correct, sonuc.correct_text || "", sonuc.typo, sonuc.explain || "");
   }
 
-  function showFeedback(ok, correctText, typo) {
+  function showFeedback(ok, correctText, typo, explain) {
     const L = state.lesson;
     const ex = L.current;
+    // Açıklama sunucudan gelir (cevap alanlarıyla birlikte ayıklandığı için ex'te yok).
+    if (explain) ex.explain = explain;
     L.phase = "feedback";
     if (!ok) {
       if (!L.firstWrong.has(ex.key)) L.firstWrong.add(ex.key);
@@ -686,9 +704,11 @@
     el.innerHTML = `<div class="lesson-shell"><div class="lesson-body"><div class="lesson-inner text-center pt-16 text-sm text-slate-500">Sonuç kaydediliyor…</div></div></div>`;
     let r = null, errMsg = "";
     try {
-      const res = await fetch("/api/path/result", {
+      // Sonuç SUNUCUNUN kendi tuttuğu ilk-yanlış kümesinden hesaplanır; aşağıdaki
+      // `correct` yalnızca bağlantı koparsa ekranda gösterilecek yedek değerdir.
+      const res = await fetch("/api/path/lesson/finish", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ node_id: L.nodeId, correct, total: L.total }),
+        body: JSON.stringify({ session_id: L.sessionId }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || "Sonuç kaydedilemedi.");
@@ -815,6 +835,11 @@
         // Eşleştirmede yanlış dokunuş kalp götürmez; 1'den fazla hata ilk deneme doğrusunu bozar
         L.phase = "exercise";
         if (m.misses > 1) L.firstWrong.add(L.current.key);
+        // Eşleştirmede gizli cevap yok; ıskalama sayısını sunucuya bildiriyoruz.
+        fetch("/api/path/lesson/answer", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session_id: L.sessionId, key: L.current.key, chosen: m.misses }),
+        }).catch(() => {});
         L.done += 1;
         L.phase = "feedback";
         const foot = $("lesson-foot");

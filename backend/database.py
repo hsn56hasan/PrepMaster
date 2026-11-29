@@ -300,6 +300,22 @@ def init_db():
         -- Not tutarak dinlemede öğrencinin aldığı notlar. Gerçek sınavda not kağıdı
         -- öğrencide kalır; burada da parçadan çıkıp dönünce notlar kaybolmasın diye
         -- kullanıcı + parça başına tek satır tutulur.
+        -- Konu Yolu ders oturumu: alıştırmalar artık SUNUCUDA üretildiği için
+        -- (backend/lesson_exercises.py) cevapları ve ilk-yanlışları burada tutuyoruz.
+        -- Eskiden puan tarayıcıda hesaplanıyor ve /api/path/result istemcinin
+        -- bildirdiği doğru sayısını sorgusuz kabul ediyordu.
+        CREATE TABLE IF NOT EXISTS path_sessions (
+            id TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            node_id TEXT NOT NULL,
+            exercises_json TEXT NOT NULL,
+            wrong_keys_json TEXT NOT NULL DEFAULT '[]',
+            answered_keys_json TEXT NOT NULL DEFAULT '[]',
+            finished INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_path_sessions_user ON path_sessions(user_id);
+
         CREATE TABLE IF NOT EXISTS listening_notes (
             user_id INTEGER NOT NULL,
             track_id TEXT NOT NULL,
@@ -1039,6 +1055,54 @@ def get_vocab_progress(user_id: int) -> Dict[str, str]:
     rows = conn.execute("SELECT word_id, status FROM vocab_progress WHERE user_id = ?", (user_id,)).fetchall()
     conn.close()
     return {r["word_id"]: r["status"] for r in rows}
+
+
+def create_path_session(session_id: str, user_id: int, node_id: str, exercises: Any) -> None:
+    conn = get_db()
+    with conn:
+        conn.execute("""
+            INSERT INTO path_sessions (id, user_id, node_id, exercises_json)
+            VALUES (?, ?, ?, ?)
+        """, (session_id, user_id, node_id, json.dumps(exercises, ensure_ascii=False)))
+
+
+def get_path_session(session_id: str, user_id: int) -> Optional[Dict[str, Any]]:
+    conn = get_db()
+    row = conn.execute(
+        "SELECT * FROM path_sessions WHERE id = ? AND user_id = ?", (session_id, user_id)
+    ).fetchone()
+    if not row:
+        return None
+    return {
+        "id": row["id"],
+        "user_id": row["user_id"],
+        "node_id": row["node_id"],
+        "exercises": json.loads(row["exercises_json"]),
+        "wrong_keys": set(json.loads(row["wrong_keys_json"])),
+        "answered_keys": set(json.loads(row["answered_keys_json"])),
+        "finished": bool(row["finished"]),
+    }
+
+
+def update_path_session(session_id: str, wrong_keys, answered_keys, finished: bool = False) -> None:
+    conn = get_db()
+    with conn:
+        conn.execute("""
+            UPDATE path_sessions SET wrong_keys_json = ?, answered_keys_json = ?, finished = ?
+            WHERE id = ?
+        """, (json.dumps(sorted(wrong_keys)), json.dumps(sorted(answered_keys)),
+              1 if finished else 0, session_id))
+
+
+def prune_path_sessions(user_id: int, keep: int = 20) -> None:
+    """Kullanıcı başına eski oturumları temizler; tablo sınırsız büyümesin."""
+    conn = get_db()
+    with conn:
+        conn.execute("""
+            DELETE FROM path_sessions WHERE user_id = ? AND id NOT IN (
+                SELECT id FROM path_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT ?
+            )
+        """, (user_id, user_id, keep))
 
 
 def save_listening_notes(user_id: int, track_id: str, notes: str) -> None:
