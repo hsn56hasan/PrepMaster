@@ -9,6 +9,7 @@
   <link rel="icon" type="image/png" sizes="48x48" href="/static/img/favicon-48x48.png?v=3" />
   <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=3" />
   <link rel="shortcut icon" href="/favicon.ico?v=3" />
+  <script src="/static/js/error_reporter.js?v=1.0"></script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="/static/js/theme_palette.js?v=1.1"></script>
   <script src="https://unpkg.com/lucide@1.81.0/dist/umd/lucide.min.js"></script>
@@ -100,6 +101,7 @@
         <button type="button" data-admin-nav="consents" onclick="adminShowTab('consents')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap text-slate-300 hover:bg-slate-800"><i data-lucide="shield-check" class="w-4 h-4"></i>KVKK &amp; İzinler</button>
         <button type="button" data-admin-nav="content" onclick="adminShowTab('content')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap text-slate-300 hover:bg-slate-800"><i data-lucide="book-open" class="w-4 h-4"></i>İçerik</button>
         <button type="button" data-admin-nav="announcement" onclick="adminShowTab('announcement')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap text-slate-300 hover:bg-slate-800"><i data-lucide="megaphone" class="w-4 h-4"></i>Duyuru</button>
+        <button type="button" data-admin-nav="errors" onclick="adminShowTab('errors')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap text-slate-300 hover:bg-slate-800"><i data-lucide="bug" class="w-4 h-4"></i>Hatalar <span id="errors-nav-badge" class="hidden ml-0.5 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black"></span></button>
         <button type="button" data-admin-nav="audit" onclick="adminShowTab('audit')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap text-slate-300 hover:bg-slate-800"><i data-lucide="history" class="w-4 h-4"></i>İşlem Kayıtları</button>
         <button type="button" data-admin-nav="system" onclick="adminShowTab('system')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap text-slate-300 hover:bg-slate-800"><i data-lucide="settings" class="w-4 h-4"></i>Sistem</button>
       </nav>
@@ -233,6 +235,25 @@
           <div><div class="text-[11px] text-slate-500 mb-1.5">Önizleme</div><div id="ann-preview"></div></div>
           <button type="button" onclick="saveAnnouncement()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black">Kaydet</button>
         </div>
+      </section>
+
+      <section data-admin-tab="errors" class="space-y-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-black text-white">Hatalar</h2>
+            <p class="text-[11px] text-slate-400">Sunucuda, öğrencinin tarayıcısında ve mobil uygulamada oluşan beklenmeyen hatalar. Aynı hata tek satırda toplanır; yeni bir hata görülünce destek adresine e-posta gider (günde en fazla 10). Kayıtlarda şifre, oturum belirteci ve e-posta adresi tutulmaz; 90 gün sonra silinir.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="errors-version" class="text-[11px] font-mono text-slate-400"></span>
+            <select id="errors-kind" onchange="loadErrors()" class="px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-slate-200 font-semibold">
+              <option value="">Tüm kaynaklar</option><option value="server">Sunucu</option><option value="web">Tarayıcı</option><option value="mobile">Mobil</option>
+            </select>
+            <select id="errors-status" onchange="loadErrors()" class="px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-slate-200 font-semibold">
+              <option value="open">Açık</option><option value="resolved">Çözüldü</option><option value="all">Hepsi</option>
+            </select>
+          </div>
+        </div>
+        <div id="errors-list" class="space-y-3"></div>
       </section>
 
       <section data-admin-tab="audit" class="space-y-4 hidden">
@@ -1231,6 +1252,6 @@
       }, 15000);
     });
   </script>
-  <script src="/static/js/admin_panel.js?v=1.1"></script>
+  <script src="/static/js/admin_panel.js?v=1.2"></script>
 </body>
 </html>

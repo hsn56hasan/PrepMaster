@@ -1,0 +1,68 @@
+# Canlı izleme: site ayakta mı, son gönderilen kod gerçekten yayına çıktı mı?
+# Bir adım başarısız olursa GitHub, depo sahibine e-posta gönderir (Ayarlar → Notifications → Actions).
+name: Canli izleme
+
+on:
+  schedule:
+    - cron: "*/30 * * * *" # 30 dakikada bir (GitHub yoğunlukta birkaç dakika geciktirebilir)
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SITE: https://prepkampus.com
+
+jobs:
+  ayakta-mi:
+    name: Site ayakta mi
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Saglik kontrolu (/api/health)
+        run: |
+          for deneme in 1 2 3; do
+            kod=$(curl -s -o yanit.json -w '%{http_code}' --max-time 20 "$SITE/api/health" || echo 000)
+            if [ "$kod" = "200" ]; then
+              echo "Site ayakta: $(cat yanit.json)"
+              exit 0
+            fi
+            echo "Deneme $deneme: HTTP $kod"
+            sleep 30
+          done
+          echo "::error::$SITE/api/health 3 denemede de yanit vermedi (son HTTP $kod)."
+          exit 1
+      - name: Ana sayfa
+        run: |
+          kod=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/" || echo 000)
+          [ "$kod" = "200" ] || { echo "::error::Ana sayfa HTTP $kod dondu."; exit 1; }
+          echo "Ana sayfa 200"
+
+  yayin-kontrolu:
+    name: Gonderilen kod yayinda mi
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Arka arkaya gönderimde yalnızca en son commit beklensin.
+    concurrency:
+      group: yayin-kontrolu
+      cancel-in-progress: true
+    steps:
+      - name: Yayindaki surumu bekle
+        run: |
+          beklenen="${GITHUB_SHA:0:7}"
+          echo "Beklenen surum: $beklenen"
+          for i in $(seq 1 40); do
+            surum=$(curl -s --max-time 15 "$SITE/api/health" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')
+            if [ "$surum" = "$beklenen" ]; then
+              echo "Yayinda: $surum"
+              exit 0
+            fi
+            echo "$(date -u +%H:%M) yayindaki surum: ${surum:-yanit yok}"
+            sleep 30
+          done
+          echo "::error::20 dakika gecti, yayindaki surum hala '${surum:-yanit yok}' (beklenen $beklenen). Railway Deployments ve GitHub uygulamasi baglantisini kontrol edin."
+          exit 1

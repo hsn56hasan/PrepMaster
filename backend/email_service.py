@@ -348,6 +348,13 @@ def send_verification_email(to: str, full_name: str, link: str, hours: int = 48,
     return send_email(to, subject, text, html, priority="kritik")
 
 
+def send_admin_alert_email(subject: str, text: str) -> bool:
+    """Yöneticiye (SUPPORT_NOTIFY_EMAIL) kısa durum bildirimi: yeni hata vb."""
+    to = _cfg()["support_notify_email"]
+    html = _wrap(_html.escape(subject), f'<pre style="white-space:pre-wrap;font-size:13px;color:#334155">{_html.escape(text)}</pre>')
+    return send_email(to, subject, text, html)
+
+
 def send_account_deleted_email(to: str, full_name: str) -> bool:
     name = full_name or "Öğrenci"
     text = (f"Merhaba {name},\n\nPrepKampüs hesabın ve çalışma verilerin isteğin üzerine silindi. "

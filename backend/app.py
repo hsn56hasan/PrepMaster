@@ -71,6 +71,11 @@ from email_service import (
     send_access_granted_email,
     send_verification_email,
     send_account_deleted_email,
+    send_admin_alert_email,
+)
+from monitoring import (
+    init_monitoring_tables, record_error, list_errors, resolve_error, error_summary, send_error_alert,
+    app_version, STARTED_AT, database_ok, scrub as _scrub,
 )
 from account import (
     create_email_verification, confirm_email_verification, delete_own_account, EMAIL_VERIFY_HOURS, user_exists,
@@ -458,6 +463,74 @@ async def canonical_host_redirect(request: Request, call_next):
 # DoS / flood koruması: en dışta çalışır, kötüye kullanan istek uygulamaya hiç ulaşmaz
 app.add_middleware(DoSProtectionMiddleware)
 
+# ---------------- Hata takibi ----------------
+import logging as _logging
+import traceback as _traceback
+
+_logging.basicConfig(level=_logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+_mon_log = _logging.getLogger("prepmaster.errors")
+
+
+class _ScrubLogFilter(_logging.Filter):
+    """Starlette hatayı işledikten sonra yeniden fırlatır ve uvicorn ham traceback'i loga yazar.
+    Bu filtre log satırını ve traceback'i şifre/belirteç/e-posta ayıklanmış metne çevirir."""
+
+    def filter(self, record: _logging.LogRecord) -> bool:
+        try:
+            if record.exc_info:
+                record.exc_text = _scrub(_logging.Formatter().formatException(record.exc_info), 20000)
+                record.exc_info = None
+            record.msg = _scrub(record.getMessage(), 5000)
+            record.args = ()
+        except Exception:
+            pass
+        return True
+
+
+for _name in ("uvicorn.error", "prepmaster.errors"):
+    _logging.getLogger(_name).addFilter(_ScrubLogFilter())
+
+
+def _alert_admin(subject: str, text: str) -> None:
+    if email_configured():
+        send_admin_alert_email(subject, text)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    """Beklenmeyen her sunucu hatası: kaydedilir, yeni hata ise yöneticiye bildirilir; öğrenciye ayrıntı gösterilmez."""
+    tb = "".join(_traceback.format_exception(type(exc), exc, exc.__traceback__))
+    frames = _traceback.extract_tb(exc.__traceback__)
+    location = ""
+    for fr in reversed(frames):
+        if "PrepMaster" in fr.filename or "backend" in fr.filename:
+            location = f"{Path(fr.filename).name}:{fr.lineno} {fr.name}"
+            break
+    message = f"{type(exc).__name__}: {exc}"
+    # Sunucu loguna (Railway) da yalnızca ayıklanmış mesaj yazılır: şifre, belirteç, e-posta sızmasın.
+    _mon_log.error("Beklenmeyen hata %s %s: %s", request.method, request.url.path, _scrub(message, 500))
+    error_id = None
+    try:
+        token_user = get_current_user_from_request(request)
+    except Exception:
+        token_user = None
+    try:
+        event = record_error(
+            "server", message, tb, location=location or request.url.path,
+            path=f"{request.method} {request.url.path}",
+            user_id=(token_user or {}).get("user_id"), user_agent=request.headers.get("user-agent", ""),
+            version=app_version(),
+        )
+        error_id = event["id"]
+        send_error_alert(event, "server", message, location, _alert_admin)
+    except Exception:
+        _mon_log.exception("Hata kaydı yazılamadı")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Beklenmeyen bir hata oluştu. Ekibimize bildirildi, lütfen biraz sonra tekrar deneyin.",
+                 "error_id": error_id},
+    )
+
 # Load JSON datasets
 def load_json(filename: str):
     file_path = DATA_DIR / filename
@@ -467,6 +540,7 @@ def load_json(filename: str):
         return json.load(f)
 
 init_admin_tables()
+init_monitoring_tables()
 # Silinen hesabın oturum belirteci her uçta reddedilsin (security.require_current_user bu kontrolü çağırır).
 set_user_exists_check(user_exists)
 
@@ -497,6 +571,7 @@ def startup_event():
     global reading_tasks_data
     init_db()
     init_admin_tables()
+    init_monitoring_tables()
     universities_data = load_json("universities.json")
     questions_raw = load_json("questions.json")
     rebuild_questions_data()
@@ -3073,7 +3148,7 @@ def get_mobile_app_info():
     return {
         "available": apk_path is not None,
         "app_name": "PrepKampüs Mobil (Android)",
-        "version": "2.3.2",
+        "version": "2.3.3",
         "build_type": "Release (ARM64)",
         "filename": "PrepKampus-v2.3-Android.apk",
         "size_mb": size_mb,
@@ -3537,6 +3612,8 @@ def _csv_response(rows: List[Dict[str, Any]], columns: List[str], filename: str)
 def admin_overview_endpoint(request: Request):
     _require_admin(request)
     data = admin_overview()
+    data["errors"] = error_summary()
+    data["version"] = app_version()
     data["content"] = {
         "questions": len(questions_raw),
         "questions_live": len(questions_data),
@@ -3723,6 +3800,92 @@ def admin_update_question_endpoint(question_id: str, req: AdminQuestionUpdateReq
 def admin_audit_log_endpoint(request: Request, limit: int = Query(200, ge=1, le=1000)):
     _require_admin(request)
     return {"entries": list_audit_log(limit)}
+
+
+# ---------------- İzleme: sağlık kontrolü, istemci hataları, yönetici hata listesi ----------------
+
+@app.get("/api/health")
+def health_endpoint():
+    """Dış izleme (GitHub Actions) ve Railway sağlık kontrolü için: sürüm (commit) + veritabanı durumu."""
+    db_ok = database_ok()
+    body = {
+        "status": "ok" if db_ok else "degraded",
+        "version": app_version(),
+        "started_at": STARTED_AT.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "uptime_seconds": int((datetime.now(timezone.utc) - STARTED_AT).total_seconds()),
+        "database": "ok" if db_ok else "error",
+    }
+    return JSONResponse(body, status_code=200 if db_ok else 503, headers={"Cache-Control": "no-store"})
+
+
+class ClientErrorReport(BaseModel):
+    kind: str = Field("web", max_length=10)
+    message: str = Field(..., min_length=1, max_length=1000)
+    source: str = Field("", max_length=500)
+    line: Optional[int] = Field(None, ge=0, le=10_000_000)
+    column: Optional[int] = Field(None, ge=0, le=10_000_000)
+    stack: str = Field("", max_length=8000)
+    page: str = Field("", max_length=500)
+    app_version: str = Field("", max_length=40)
+
+
+# Tarayıcı eklentileri ve dış betiklerden gelen, bizimle ilgisi olmayan gürültü
+_CLIENT_ERROR_NOISE = (
+    "script error", "resizeobserver loop", "chrome-extension://", "moz-extension://", "safari-extension://",
+    "non-error promise rejection captured", "load failed", "the operation was aborted",
+)
+
+
+@app.post("/api/client-errors")
+def client_error_endpoint(report: ClientErrorReport, request: Request):
+    """Tarayıcı ve mobil uygulamanın yakaladığı hatalar. Girişsiz de kabul edilir; IP başına sınırlı."""
+    enforce_rate_limit(request, scope="client_errors", max_requests=30, window_seconds=600)
+    kind = report.kind if report.kind in ("web", "mobile") else "web"
+    haystack = f"{report.message} {report.source} {report.stack[:300]}".lower()
+    if any(noise in haystack for noise in _CLIENT_ERROR_NOISE):
+        return {"ok": True, "ignored": True}
+    if kind == "web" and report.source and report.source.startswith("http"):
+        own = report.source.startswith(("https://prepkampus.com", "http://localhost", "http://127.0.0.1"))
+        if not own:
+            return {"ok": True, "ignored": True}
+    location = path_only_for_location(report.source, report.line, report.column)
+    token_user = get_current_user_from_request(request)
+    event = record_error(
+        kind, report.message, report.stack, location=location, path=report.page,
+        user_id=(token_user or {}).get("user_id"), user_agent=request.headers.get("user-agent", ""),
+        version=report.app_version or ("web" if kind == "web" else ""),
+    )
+    send_error_alert(event, kind, report.message, location, _alert_admin)
+    return {"ok": True, "id": event["id"]}
+
+
+def path_only_for_location(source: str, line: Optional[int], column: Optional[int]) -> str:
+    from monitoring import path_only
+    loc = path_only(source)
+    if line:
+        loc += f":{line}"
+        if column:
+            loc += f":{column}"
+    return loc
+
+
+@app.get("/api/admin/errors")
+def admin_errors_endpoint(request: Request, status: str = Query("open", max_length=10), kind: str = Query("", max_length=10)):
+    _require_admin(request)
+    return {"errors": list_errors(status=status, kind=kind), "summary": error_summary(), "version": app_version()}
+
+
+class AdminErrorResolveRequest(BaseModel):
+    resolved: bool = True
+
+
+@app.post("/api/admin/errors/{error_id}/resolve")
+def admin_resolve_error_endpoint(error_id: int, req: AdminErrorResolveRequest, request: Request):
+    _require_admin(request)
+    if not resolve_error(error_id, req.resolved):
+        raise HTTPException(status_code=404, detail="Hata kaydı bulunamadı.")
+    _admin_log(request, "error_resolve", error_id, "çözüldü" if req.resolved else "yeniden açıldı")
+    return {"success": True}
 
 
 @app.get("/kvkk")

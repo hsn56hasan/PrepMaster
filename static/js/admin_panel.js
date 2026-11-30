@@ -2,7 +2,7 @@
 // içerik (soru bankası), site duyurusu, yönetici kayıtları ve sistem.
 // admin.html içindeki esc(), adminFetch(), showAdminToast(), getUniLabel() fonksiyonlarını kullanır.
 (function () {
-  const TABS = ["overview", "students", "orders", "support", "consents", "content", "announcement", "audit", "system"];
+  const TABS = ["overview", "students", "orders", "support", "consents", "content", "announcement", "errors", "audit", "system"];
   const ORDER_STATUS = {
     success: ["Başarılı", "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"],
     pending: ["Bekliyor", "bg-amber-500/15 text-amber-300 border-amber-500/30"],
@@ -15,6 +15,7 @@
     student_password_reset: "Öğrenci şifresi değiştirildi",
     student_delete: "Öğrenci silindi",
     self_delete: "Öğrenci hesabını kendisi sildi",
+    error_resolve: "Hata kaydı çözüldü/yeniden açıldı",
     ticket_update: "Destek talebi güncellendi",
     announcement_update: "Site duyurusu güncellendi",
     question_update: "Soru düzeltildi/gizlendi",
@@ -85,7 +86,7 @@
     if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
     const loaders = {
       overview: loadOverview, orders: loadOrders, support: loadSupport, consents: loadConsents,
-      content: loadContent, announcement: loadAnnouncement, audit: loadAudit,
+      content: loadContent, announcement: loadAnnouncement, audit: loadAudit, errors: loadErrors,
     };
     if (loaders[name]) loaders[name]().catch((e) => showAdminToast("Hata: " + e.message, "rose"));
     if (window.lucide) window.lucide.createIcons();
@@ -95,6 +96,7 @@
   async function loadOverview() {
     const d = await getJson("/api/admin/overview");
     const u = d.users, r = d.revenue, o = d.orders, t = d.tickets, l = d.learning, c = d.content, s = d.system;
+    setErrorBadge((d.errors || {}).open || 0);
     $("ov-kpis").innerHTML = [
       card("Toplam öğrenci", u.total, `Son 7 gün +${u.new_7d} • Son 30 gün +${u.new_30d}`),
       card("Aktif öğrenci", u.active_today, `Bugün • Son 7 gün ${u.active_7d}`, "text-emerald-400"),
@@ -104,6 +106,7 @@
       card("Açık destek talebi", t.open + t.in_progress, `Cevaplanan ${t.answered} • kapanan ${t.closed}`, (t.open + t.in_progress) ? "text-amber-400" : "text-white"),
       card("Çözülen deneme", l.exams, `Son 7 günde ${l.questions_answered_7d} soru cevaplandı`),
       card("Ticari ileti onayı", u.marketing_consent, "Kampanya e-postası gönderilebilecek öğrenci", "text-fuchsia-300"),
+      card("Açık hata", (d.errors || {}).open ?? 0, `Son 24 saatte ${(d.errors || {}).active_last_24h ?? 0} hata görüldü • sürüm ${d.version || "-"}`, ((d.errors || {}).open ? "text-rose-400" : "text-white")),
     ].join("");
 
     const maxSign = Math.max(1, ...d.daily.map((x) => x.signups));
@@ -356,6 +359,54 @@
     }
   }
 
+  // ---------------- Hatalar ----------------
+  const ERROR_KIND = { server: ["Sunucu", "bg-rose-500/15 text-rose-300"], web: ["Tarayıcı", "bg-sky-500/15 text-sky-300"], mobile: ["Mobil", "bg-amber-500/15 text-amber-300"] };
+
+  function setErrorBadge(open) {
+    const b = $("errors-nav-badge");
+    if (!b) return;
+    b.textContent = open > 99 ? "99+" : String(open || "");
+    b.classList.toggle("hidden", !open);
+  }
+
+  async function loadErrors() {
+    const p = new URLSearchParams({ status: $("errors-status").value });
+    if ($("errors-kind").value) p.set("kind", $("errors-kind").value);
+    const d = await getJson("/api/admin/errors?" + p);
+    setErrorBadge((d.summary || {}).open || 0);
+    $("errors-version").textContent = "Yayındaki sürüm: " + (d.version || "-");
+    const rows = d.errors || [];
+    $("errors-list").innerHTML = rows.length ? rows.map((e) => {
+      const [label, cls] = ERROR_KIND[e.kind] || [e.kind, "bg-slate-800 text-slate-300"];
+      return `<div class="p-4 bg-slate-900 border ${e.resolved ? "border-slate-800 opacity-70" : "border-rose-900/60"} rounded-2xl space-y-2">
+        <div class="flex flex-wrap items-center gap-2 text-[11px]">
+          <span class="px-2 py-0.5 rounded-md font-bold ${cls}">${esc(label)}</span>
+          <span class="font-mono text-slate-400">#${esc(e.id)}</span>
+          <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 font-black">${esc(e.count)} kez</span>
+          <span class="text-slate-500">İlk: ${esc(fmtDate(e.first_seen))} • Son: ${esc(fmtDate(e.last_seen))}</span>
+          ${e.app_version ? `<span class="text-slate-500">Sürüm: ${esc(e.app_version)}</span>` : ""}
+          ${e.resolved ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 font-bold">Çözüldü</span>` : ""}
+        </div>
+        <div class="text-xs font-bold text-white break-words">${esc(e.message)}</div>
+        <div class="text-[11px] text-slate-400 font-mono break-all">${esc(e.location || "-")}${e.last_path ? " • " + esc(e.last_path) : ""}${e.last_user_id ? ` • öğrenci <button class="text-indigo-300 hover:underline" onclick="openStudentDetail(${Number(e.last_user_id)})">#${esc(e.last_user_id)}</button>` : ""}</div>
+        ${e.detail ? `<details class="text-[11px]"><summary class="cursor-pointer text-slate-400">Ayrıntı (yığın izi)</summary><pre class="mt-2 p-3 bg-slate-950 border border-slate-800 rounded-xl text-slate-300 whitespace-pre-wrap break-all max-h-80 overflow-auto">${esc(e.detail)}</pre></details>` : ""}
+        <div class="flex gap-2 pt-1">
+          <button onclick="resolveError(${Number(e.id)}, ${e.resolved ? "false" : "true"})" class="px-3 py-1.5 ${e.resolved ? "bg-slate-800 text-slate-200" : "bg-emerald-600 hover:bg-emerald-500 text-white"} rounded-xl text-[11px] font-black">${e.resolved ? "Yeniden aç" : "Çözüldü olarak işaretle"}</button>
+        </div>
+      </div>`;
+    }).join("") : `<div class="p-8 text-center text-xs text-slate-500 bg-slate-900 border border-slate-800 rounded-2xl">${$("errors-status").value === "open" ? "Açık hata yok." : "Kayıt yok."}</div>`;
+  }
+
+  async function resolveError(id, resolved) {
+    try {
+      await sendJson(`/api/admin/errors/${id}/resolve`, "POST", { resolved });
+      showAdminToast(resolved ? "✓ Hata çözüldü olarak işaretlendi." : "Hata yeniden açıldı.");
+      loadErrors();
+    } catch (err) {
+      showAdminToast("Hata: " + err.message, "rose");
+    }
+  }
+
   // ---------------- Yönetici kayıtları ----------------
   async function loadAudit() {
     const d = await getJson("/api/admin/audit-log?limit=300");
@@ -407,7 +458,7 @@
   }
 
   Object.assign(window, {
-    adminShowTab, saveTicket, loadOrders, loadSupport, loadContent, toggleQuestionHidden, openQuestionEditor,
+    adminShowTab, saveTicket, loadErrors, resolveError, loadOrders, loadSupport, loadContent, toggleQuestionHidden, openQuestionEditor,
     closeQuestionEditor, saveQuestionEdit, renderAnnouncementPreview, saveAnnouncement, openStudentDetail,
     closeStudentDetail, downloadAdminFile, adminCurrentTab: () => currentTab,
   });

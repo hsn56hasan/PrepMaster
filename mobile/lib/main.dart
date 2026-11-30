@@ -4,6 +4,7 @@ import 'screens/auth_screen.dart';
 import 'screens/home_navigation.dart';
 import 'services/api_service.dart';
 import 'services/auth_http.dart';
+import 'services/error_reporter.dart';
 import 'theme/app_theme.dart';
 
 // Global ValueNotifier for reactive theme switching
@@ -11,6 +12,8 @@ final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier(ThemeMode.light
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Yakalanmayan hatalar (yalnızca yayın sürümünde) yönetim paneli → Hatalar'a bildirilir.
+  ErrorReporter.install();
   try {
     final prefs = await SharedPreferences.getInstance();
     final savedTheme = prefs.getString('theme_mode');
