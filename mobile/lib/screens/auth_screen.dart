@@ -110,6 +110,13 @@ class _AuthScreenState extends State<AuthScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (res['success'] == true) {
+      final created = res['user'];
+      if (created is Map && created['verification_email_sent'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          duration: const Duration(seconds: 6),
+          content: Text('$email adresine bir doğrulama bağlantısı gönderdik. Gelen kutunu kontrol et.'),
+        ));
+      }
       widget.onAuthenticated();
     } else {
       setState(() => _error = res['message']?.toString() ?? 'Kayıt yapılamadı.');

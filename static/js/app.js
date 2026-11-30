@@ -97,6 +97,8 @@ async function initApp() {
     // 0. Initialize Theme & Auth
     initDarkMode();
     await checkCurrentUser();
+    handleAccountQueryParams();
+    if (window.appState.currentUser) refreshCurrentUserFromServer();
     loadPublicConfig();
 
     // 1. Fetch Universities
@@ -1925,6 +1927,11 @@ function openAuthModal(isMandatory = false) {
     if (email) email.innerText = user.email || "-";
     if (uniName) uniName.innerText = user.university ? user.university.name : (user.university_id ? user.university_id.toUpperCase() : "-");
     if (sNum) sNum.innerText = user.student_number || "-";
+    const mailVerEl = document.getElementById("profile-email-verified");
+    if (mailVerEl) {
+      mailVerEl.innerText = user.email_verified ? "✓ Doğrulandı" : "Doğrulanmadı";
+      mailVerEl.className = user.email_verified ? "text-xs font-extrabold text-emerald-600" : "text-xs font-bold text-amber-600";
+    }
 
     loadConsentState();
     const isVerified = user.is_verified_student === 1 || user.verification_status === "verified";
@@ -1976,6 +1983,126 @@ async function setMarketingConsent(granted) {
   }
 }
 window.setMarketingConsent = setMarketingConsent;
+
+// --- E-posta doğrulama ve hesabı silme ---
+function saveCurrentUser(user) {
+  window.appState.currentUser = user;
+  try { localStorage.setItem("auth_user", JSON.stringify(user)); } catch (_) {}
+}
+
+function renderEmailVerifyBanner() {
+  const bar = document.getElementById("email-verify-banner");
+  if (!bar) return;
+  const user = window.appState.currentUser;
+  // Eski kayıtlarda alan yoksa (sunucudan henüz tazelenmediyse) şerit gösterilmez.
+  bar.classList.toggle("hidden", !(user && user.email_verified === false));
+}
+
+async function refreshCurrentUserFromServer() {
+  try {
+    const res = await fetch("/api/auth/me");
+    if (!res.ok) return;
+    const fresh = await res.json();
+    if (!fresh || !fresh.id) return;
+    saveCurrentUser({ ...(window.appState.currentUser || {}), ...fresh });
+    renderEmailVerifyBanner();
+  } catch (_) { /* çevrimdışı: mevcut bilgi kalır */ }
+}
+
+async function resendVerificationEmail() {
+  const btn = document.getElementById("email-verify-resend-btn");
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch("/api/auth/verify-email/resend", { method: "POST" });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 429) throw new Error("Çok sık denendi. Biraz sonra tekrar dene.");
+    if (!res.ok) throw new Error(data.detail || "Bağlantı gönderilemedi.");
+    if (data.already_verified) {
+      saveCurrentUser({ ...window.appState.currentUser, email_verified: true });
+      renderEmailVerifyBanner();
+      showNotification("E-posta adresin zaten doğrulanmış.", "emerald");
+    } else {
+      showNotification(`Doğrulama bağlantısı ${data.email || "e-posta adresine"} gönderildi. Gelen kutunu (ve gereksiz klasörünü) kontrol et.`, "emerald");
+    }
+  } catch (err) {
+    showNotification(err.message, "rose");
+  } finally {
+    if (btn) setTimeout(() => { btn.disabled = false; }, 30000);
+  }
+}
+
+// E-postadaki bağlantı ve hesap silme sonrası ana sayfaya ?eposta=... / ?hesap=silindi ile dönülür.
+function handleAccountQueryParams() {
+  let qs;
+  try { qs = new URLSearchParams(window.location.search); } catch (_) { return; }
+  const eposta = qs.get("eposta");
+  const hesap = qs.get("hesap");
+  if (!eposta && !hesap) return;
+  const messages = {
+    dogrulandi: ["✓ E-posta adresin doğrulandı.", "emerald"],
+    "suresi-doldu": ["Doğrulama bağlantısının süresi dolmuş. Giriş yapıp yeni bağlantı isteyebilirsin.", "amber"],
+    gecersiz: ["Doğrulama bağlantısı geçersiz ya da daha önce kullanılmış.", "rose"],
+  };
+  if (eposta && messages[eposta]) {
+    if (eposta === "dogrulandi" && window.appState.currentUser) {
+      saveCurrentUser({ ...window.appState.currentUser, email_verified: true });
+    }
+    setTimeout(() => showNotification(...messages[eposta]), 600);
+  }
+  if (hesap === "silindi") {
+    setTimeout(() => showNotification("Hesabın ve çalışma verilerin silindi.", "emerald"), 600);
+  }
+  qs.delete("eposta");
+  qs.delete("hesap");
+  const rest = qs.toString();
+  history.replaceState(null, "", window.location.pathname + (rest ? "?" + rest : "") + window.location.hash);
+}
+
+function openDeleteAccountModal() {
+  const modal = document.getElementById("delete-account-modal");
+  if (!modal) return;
+  document.getElementById("delete-account-password").value = "";
+  document.getElementById("delete-account-confirm").checked = false;
+  document.getElementById("delete-account-error").classList.add("hidden");
+  modal.classList.remove("hidden");
+  setTimeout(() => document.getElementById("delete-account-password")?.focus(), 50);
+}
+
+function closeDeleteAccountModal() {
+  document.getElementById("delete-account-modal")?.classList.add("hidden");
+}
+
+async function submitDeleteAccount() {
+  const errEl = document.getElementById("delete-account-error");
+  const btn = document.getElementById("delete-account-submit");
+  const password = document.getElementById("delete-account-password").value;
+  const confirmed = document.getElementById("delete-account-confirm").checked;
+  const fail = (msg) => { errEl.textContent = msg; errEl.classList.remove("hidden"); };
+  errEl.classList.add("hidden");
+  if (!password) return fail("Şifreni gir.");
+  if (!confirmed) return fail("Silme işlemini onaylamak için kutuyu işaretle.");
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/account/delete", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password, confirm: true }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 429) throw new Error("Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar dene.");
+    if (!res.ok) throw new Error(data.detail || "Hesap silinemedi.");
+    localStorage.removeItem("auth_user");
+    localStorage.removeItem("prepmaster_token");
+    markPanelSession(false);
+    window.location.href = "/?hesap=silindi";
+  } catch (err) {
+    fail(err.message);
+    btn.disabled = false;
+  }
+}
+
+Object.assign(window, {
+  resendVerificationEmail, openDeleteAccountModal, closeDeleteAccountModal, submitDeleteAccount,
+});
 
 // --- Giriş yapmış öğrenci: önce tanıtım, sonra panel ---
 // Panele bu sekmede bir kez girildiyse (sayfa yenileme, ödeme dönüşü) doğrudan panel açılır.
@@ -2201,6 +2328,7 @@ async function submitLogin() {
     } else {
       setAppShellVisible(true);
       await reloadUserData();
+      renderEmailVerifyBanner();
       showNotification(`✓ Başarıyla giriş yapıldı. Hoş geldin, ${window.appState.currentUser.full_name}!`, "emerald");
     }
   } catch (err) {
@@ -2281,7 +2409,10 @@ async function submitRegister() {
     // Kayıt sonrası doğrudan tam ekran Belge Doğrulama Merkezine geç (arkada sistem gözükmez)
     setAppShellVisible(false);
     openDocScanModal(true);
-    showNotification(`✓ Hesabınız oluşturuldu! Şimdi öğrenci belgenizi doğrulayarak okulunuzu ücretsiz açın.`, "emerald");
+    renderEmailVerifyBanner();
+    showNotification(data.user && data.user.verification_email_sent
+      ? `✓ Hesabın oluşturuldu! ${data.user.email} adresine bir doğrulama bağlantısı gönderdik. Şimdi öğrenci belgeni doğrulayarak okulunu ücretsiz aç.`
+      : `✓ Hesabınız oluşturuldu! Şimdi öğrenci belgenizi doğrulayarak okulunuzu ücretsiz açın.`, "emerald");
   } catch (err) {
     if (errEl) {
       errEl.innerText = err.message;

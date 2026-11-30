@@ -69,6 +69,11 @@ from email_service import (
     send_support_ticket_notification,
     send_support_ticket_receipt,
     send_access_granted_email,
+    send_verification_email,
+    send_account_deleted_email,
+)
+from account import (
+    create_email_verification, confirm_email_verification, delete_own_account, EMAIL_VERIFY_HOURS, user_exists,
 )
 from paytr_service import (
     generate_paytr_iframe_token, verify_paytr_callback_hash, parse_merchant_oid,
@@ -106,6 +111,7 @@ from security import (
     verify_session_token,
     get_current_user_from_request,
     require_current_user,
+    set_user_exists_check,
     DEMO_MODE,
 )
 import os
@@ -461,6 +467,8 @@ def load_json(filename: str):
         return json.load(f)
 
 init_admin_tables()
+# Silinen hesabın oturum belirteci her uçta reddedilsin (security.require_current_user bu kontrolü çağırır).
+set_user_exists_check(user_exists)
 
 
 def rebuild_questions_data() -> None:
@@ -798,15 +806,11 @@ def register_endpoint(req: RegisterRequest, request: Request, background_tasks: 
         record_consents(user["id"], _registration_consents(req), get_client_ip(request),
                         request.headers.get("user-agent", ""))
         token, expires_in = create_session_token(user["id"], user["username"], user["email"])
-        if email_configured() and user.get("email"):
-            uni = next((u for u in universities_data if u["id"] == user.get("university_id")), None)
-            background_tasks.add_task(
-                send_welcome_email,
-                user["email"],
-                user.get("full_name") or user["username"],
-                user["username"],
-                uni["name"] if uni else (user.get("university_id") or "").upper(),
-            )
+        # Hoş geldin + e-posta doğrulama tek e-postada (Brevo günlük kotası boşa harcanmasın).
+        user["email_verified"] = False
+        user["verification_email_sent"] = _send_verification_link(
+            request, background_tasks, user["id"], user.get("full_name") or user["username"], welcome=True
+        )
         return {
             "status": "success",
             "user": user,
@@ -922,6 +926,79 @@ def reset_password_endpoint(req: ResetPasswordRequest, request: Request):
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("detail", "Şifre sıfırlama başarısız."))
     return res
+
+# ---------------- E-posta doğrulama ve öğrencinin hesabını silmesi ----------------
+
+def _email_link_base(request: Request) -> str:
+    """E-postadaki bağlantının kökü. İsteğin Host başlığına GÜVENİLMEZ (başlığı uyduran biri doğrulama
+    bağlantısını kendi sitesine yönlendirebilirdi); yalnızca SITE_URL ya da sabit alan adı. Yerel geliştirmede
+    istek localhost'tan geliyorsa o kullanılır."""
+    env_url = os.getenv("SITE_URL", "").strip().rstrip("/")
+    if env_url:
+        return env_url
+    host = (request.url.hostname or "").lower()
+    if host in ("localhost", "127.0.0.1", "testserver"):
+        return str(request.base_url).rstrip("/")
+    return DEFAULT_PUBLIC_URL.rstrip("/")
+
+
+def _send_verification_link(request: Request, background_tasks: BackgroundTasks, user_id: int,
+                            full_name: str, welcome: bool = False) -> bool:
+    if not email_configured():
+        return False
+    created = create_email_verification(user_id)
+    if not created:
+        return False
+    link = f"{_email_link_base(request)}/api/auth/verify-email?token={created['token']}"
+    background_tasks.add_task(send_verification_email, created["email"], full_name, link, EMAIL_VERIFY_HOURS, welcome)
+    return True
+
+
+class AccountDeleteRequest(BaseModel):
+    password: str = Field(..., min_length=1, max_length=128)
+    confirm: bool = False
+
+
+@app.get("/api/auth/verify-email")
+def verify_email_endpoint(request: Request, token: str = Query("", max_length=200)):
+    """E-postadaki bağlantı buraya gelir; sonuç ana sayfada bildirim olarak gösterilir."""
+    enforce_rate_limit(request, scope="email_verify_link", max_requests=20, window_seconds=600)
+    res = confirm_email_verification(token)
+    durum = {"ok": "dogrulandi", "already": "dogrulandi", "expired": "suresi-doldu"}.get(res["status"], "gecersiz")
+    return RedirectResponse(f"/?eposta={durum}", status_code=302)
+
+
+@app.post("/api/auth/verify-email/resend")
+def resend_verification_endpoint(request: Request, background_tasks: BackgroundTasks):
+    uid = _current_user_id(request)
+    enforce_rate_limit(request, scope="email_verify_resend", max_requests=3, window_seconds=3600, identifier=str(uid))
+    profile = get_profile(uid)
+    if profile.get("email_verified"):
+        return {"sent": False, "already_verified": True}
+    if not email_configured():
+        raise HTTPException(status_code=503, detail="E-posta gönderimi şu an kullanılamıyor. Lütfen daha sonra tekrar deneyin.")
+    sent = _send_verification_link(request, background_tasks, uid, profile.get("full_name") or profile.get("username") or "")
+    return {"sent": sent, "already_verified": False, "email": profile.get("email")}
+
+
+@app.post("/api/account/delete")
+def delete_own_account_endpoint(req: AccountDeleteRequest, request: Request, background_tasks: BackgroundTasks):
+    """Öğrenci, şifresini girerek hesabını ve tüm çalışma verilerini siler (KVKK md. 11, Google Play şartı)."""
+    uid = _current_user_id(request)
+    enforce_rate_limit(request, scope="account_delete", max_requests=5, window_seconds=600, identifier=str(uid))
+    if not req.confirm:
+        raise HTTPException(status_code=400, detail="Silme işlemini onaylamanız gerekir.")
+    res = delete_own_account(uid, req.password)
+    if not res.get("success"):
+        raise HTTPException(status_code=res.get("code", 400), detail=res.get("detail"))
+    try:
+        log_admin_action("self_delete", str(uid), "Öğrenci hesabını kendisi sildi", admin="ogrenci", ip=get_client_ip(request))
+    except Exception:
+        pass
+    if email_configured() and res.get("email"):
+        background_tasks.add_task(send_account_deleted_email, res["email"], res.get("full_name") or "")
+    return {"deleted": True}
+
 
 @app.get("/api/auth/me")
 def current_user_endpoint(request: Request):
@@ -2996,7 +3073,7 @@ def get_mobile_app_info():
     return {
         "available": apk_path is not None,
         "app_name": "PrepKampüs Mobil (Android)",
-        "version": "2.3.1",
+        "version": "2.3.2",
         "build_type": "Release (ARM64)",
         "filename": "PrepKampus-v2.3-Android.apk",
         "size_mb": size_mb,
@@ -3505,7 +3582,9 @@ def admin_ticket_update_endpoint(ticket_id: int, req: AdminTicketUpdateRequest, 
 def admin_consents_endpoint(request: Request):
     _require_admin(request)
     marketing = admin_marketing_consents()
-    return {**admin_consent_summary(), "marketing_count": len(marketing), "marketing": marketing[:200]}
+    unverified = len(admin_marketing_consents(verified_only=False)) - len(marketing)
+    return {**admin_consent_summary(), "marketing_count": len(marketing), "marketing_unverified_count": unverified,
+            "marketing": marketing[:200]}
 
 
 @app.get("/api/admin/export/students.csv")
@@ -3522,7 +3601,7 @@ def admin_export_marketing_endpoint(request: Request):
     _require_admin(request)
     rows = admin_marketing_consents()
     _admin_log(request, "export_marketing_consents", "", f"{len(rows)} satır")
-    return _csv_response(rows, ["id", "full_name", "email", "marketing_consent_at"],
+    return _csv_response(rows, ["id", "full_name", "email", "marketing_consent_at", "email_verified_at"],
                          f"prepkampus-ticari-ileti-onaylari-{datetime.now(timezone.utc):%Y%m%d}.csv")
 
 

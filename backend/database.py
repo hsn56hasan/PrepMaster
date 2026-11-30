@@ -507,6 +507,22 @@ def init_db():
     if "kvkk_accepted_at" not in cols:
         conn.execute("ALTER TABLE users ADD COLUMN kvkk_accepted_at TEXT")
         conn.execute("UPDATE users SET kvkk_accepted_at = COALESCE(created_at, CURRENT_TIMESTAMP) WHERE kvkk_accepted_at IS NULL")
+    # E-posta doğrulama: kayıtta gönderilen bağlantıya tıklanınca dolar. Eski hesaplar boş kalır
+    # (doğrulanmamış sayılır, uygulamada "e-postanı doğrula" uyarısı görür).
+    if "email_verified_at" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN email_verified_at TEXT")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS email_verifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            email TEXT NOT NULL,
+            token_hash TEXT NOT NULL UNIQUE,
+            expires_at TEXT NOT NULL,
+            used_at TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_email_verifications_user ON email_verifications(user_id)")
 
     conn.execute("""
         CREATE TABLE IF NOT EXISTS support_tickets (
@@ -534,7 +550,7 @@ def get_profile(user_id: int) -> Dict[str, Any]:
     cursor.execute("""
         SELECT id, email, username, full_name, university_id, current_level, target_score, streak_days, 
                is_verified_student, verification_status, student_number, last_active,
-               unlocked_universities, verified_university, last_study_date
+               unlocked_universities, verified_university, last_study_date, email_verified_at
         FROM users WHERE id = ?
     """, (user_id,))
     row = cursor.fetchone()
@@ -564,6 +580,7 @@ def get_profile(user_id: int) -> Dict[str, Any]:
         data["unlocked_universities"] = unlocked
         data["verified_university"] = verified_uni
         data["streak_days"] = _effective_streak(data.get("streak_days"), data.get("last_study_date"))
+        data["email_verified"] = bool(data.get("email_verified_at"))
         return data
 
     conn.close()

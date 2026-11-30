@@ -1,4 +1,5 @@
 // Site duyurusu: yönetici panelinden açılan şerit (metin yalnızca textContent ile basılır).
+// z-index 60: tanıtım katmanının (50) üstünde, açılan pencerelerin (70) altında kalır.
 // Kapatma tercihi yalnızca bu tarayıcı oturumunda (sessionStorage) tutulur.
 (function () {
   const TONES = {
@@ -33,7 +34,7 @@
     const cookieRect = cookie ? cookie.getBoundingClientRect() : null;
     const cookieH = cookieRect && cookieRect.height > 0 ? cookieRect.height + 12 : 0;
     bar.style.cssText = (TONES[a.tone] || TONES.info) +
-      `;position:fixed;left:50%;bottom:${16 + cookieH}px;transform:translateX(-50%);width:min(760px,calc(100% - 24px));z-index:80;` +
+      `;position:fixed;left:50%;bottom:${16 + cookieH}px;transform:translateX(-50%);width:min(760px,calc(100% - 24px));z-index:60;` +
       "display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px;padding:11px 44px 11px 18px;border-radius:14px;" +
       "box-shadow:0 12px 32px rgba(0,0,0,.28);font:600 13px/1.4 'Plus Jakarta Sans',sans-serif;text-align:center";
     const text = document.createElement("span");

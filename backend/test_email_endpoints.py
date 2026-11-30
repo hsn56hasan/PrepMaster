@@ -128,7 +128,7 @@ class TestEmailEndpoints(unittest.TestCase):
                 uid = reg.json()["user"]["id"]
                 ogr_h = {"Authorization": "Bearer " + reg.json()["token"]}
                 subjects = [c.kwargs["json"]["subject"] for c in post.call_args_list]
-                self.assertTrue(any("Hoş Geldin" in s for s in subjects), subjects)
+                self.assertTrue(any("hoş geldin" in s.lower() and "doğrula" in s.lower() for s in subjects), subjects)
 
                 post.reset_mock()
                 ticket = self.client.post("/api/support/ticket", json={

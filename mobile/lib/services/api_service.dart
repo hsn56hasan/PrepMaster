@@ -911,6 +911,46 @@ class ApiService {
     }
   }
 
+  /// Hesabı ve çalışma verilerini kalıcı olarak siler (şifre ve açık onay gerekir).
+  Future<Map<String, dynamic>> deleteAccount(String password) async {
+    try {
+      final res = await AuthHttp.instance.post(
+        Uri.parse('$baseUrl/api/account/delete'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'password': password, 'confirm': true}),
+      ).timeout(const Duration(seconds: 10));
+      if (res.statusCode == 200) return {'success': true};
+      String message = 'Hesap silinemedi.';
+      try {
+        final data = json.decode(utf8.decode(res.bodyBytes));
+        if (data is Map && data['detail'] is String) message = data['detail'];
+      } catch (_) {}
+      if (res.statusCode == 429) message = 'Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar dene.';
+      return {'success': false, 'message': message};
+    } catch (e) {
+      return {'success': false, 'message': 'Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.'};
+    }
+  }
+
+  /// E-posta doğrulama bağlantısını yeniden gönderir.
+  Future<Map<String, dynamic>> resendVerificationEmail() async {
+    try {
+      final res = await AuthHttp.instance.post(
+        Uri.parse('$baseUrl/api/auth/verify-email/resend'),
+      ).timeout(const Duration(seconds: 10));
+      final data = json.decode(utf8.decode(res.bodyBytes));
+      if (res.statusCode == 200) {
+        return {'success': true, 'already': data['already_verified'] == true, 'email': data['email']};
+      }
+      if (res.statusCode == 429) {
+        return {'success': false, 'message': 'Çok sık denendi. Biraz sonra tekrar dene.'};
+      }
+      return {'success': false, 'message': (data is Map && data['detail'] is String) ? data['detail'] : 'Bağlantı gönderilemedi.'};
+    } catch (e) {
+      return {'success': false, 'message': 'Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.'};
+    }
+  }
+
   Future<Map<String, dynamic>> register({
     required String email,
     required String username,

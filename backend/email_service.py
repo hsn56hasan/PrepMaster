@@ -321,6 +321,48 @@ def send_welcome_email(to: str, full_name: str, username: str, university_name: 
     return send_email(to, "PrepKampüs'e Hoş Geldin — Öğrenci Hesabın Hazır", text, html)
 
 
+def _link_button(url: str, label: str) -> str:
+    safe = _html.escape(url, quote=True)
+    return (f'<div style="text-align:center;margin:20px 0"><a href="{safe}" '
+            f'style="display:inline-block;background:#059669;color:#fff;text-decoration:none;font-weight:800;'
+            f'font-size:14px;padding:12px 22px;border-radius:12px">{_html.escape(label)}</a></div>'
+            f'<p style="color:#64748b;font-size:12px;word-break:break-all">Düğme çalışmazsa bu bağlantıyı tarayıcınıza yapıştırın:<br>{safe}</p>')
+
+
+def send_verification_email(to: str, full_name: str, link: str, hours: int = 48, welcome: bool = False) -> bool:
+    """Kayıtta (hoş geldin ile birleşik) ve 'tekrar gönder' isteğinde gönderilen e-posta doğrulama bağlantısı."""
+    name = full_name or "Öğrenci"
+    intro = ("PrepKampüs öğrenci hesabın oluşturuldu. " if welcome else "") + \
+        "E-posta adresinin sana ait olduğunu doğrulamak için aşağıdaki düğmeye tıkla."
+    text = (f"Merhaba {name},\n\n{intro}\n\n{link}\n\n"
+            f"Bağlantı {hours} saat geçerlidir. Bu hesabı sen oluşturmadıysan bu e-postayı yok sayabilirsin.")
+    html = _wrap(
+        "PrepKampüs'e hoş geldin!" if welcome else "E-posta adresini doğrula",
+        f'<p style="color:#334155;font-size:14px">Merhaba <b>{_html.escape(name)}</b>,</p>'
+        f'<p style="color:#334155;font-size:14px">{_html.escape(intro)}</p>'
+        f'{_link_button(link, "E-postamı doğrula")}'
+        f'<p style="color:#64748b;font-size:13px">Bağlantı {hours} saat geçerlidir. Bu hesabı sen oluşturmadıysan '
+        f'bu e-postayı yok sayabilirsin; adresin onaylanmamış olarak kalır.</p>',
+    )
+    subject = "PrepKampüs'e hoş geldin: E-posta adresini doğrula" if welcome else "PrepKampüs: E-posta adresini doğrula"
+    return send_email(to, subject, text, html, priority="kritik")
+
+
+def send_account_deleted_email(to: str, full_name: str) -> bool:
+    name = full_name or "Öğrenci"
+    text = (f"Merhaba {name},\n\nPrepKampüs hesabın ve çalışma verilerin isteğin üzerine silindi. "
+            f"Yasal saklama yükümlülüğü olan ödeme ve onay kayıtları KVKK Aydınlatma Metni'nde belirtilen süre boyunca saklanır.\n\n"
+            f"Bu işlemi sen yapmadıysan hemen destek@prepkampus.com adresine yaz.")
+    html = _wrap(
+        "Hesabın silindi",
+        f'<p style="color:#334155;font-size:14px">Merhaba <b>{_html.escape(name)}</b>,</p>'
+        f'<p style="color:#334155;font-size:14px">PrepKampüs hesabın ve çalışma verilerin isteğin üzerine silindi. '
+        f'Yasal saklama yükümlülüğü olan ödeme ve onay kayıtları KVKK Aydınlatma Metni\'nde belirtilen süre boyunca saklanır.</p>'
+        f'<p style="color:#b91c1c;font-size:13px">Bu işlemi sen yapmadıysan hemen <b>destek@prepkampus.com</b> adresine yaz.</p>',
+    )
+    return send_email(to, "PrepKampüs hesabın silindi", text, html, priority="kritik")
+
+
 def send_support_ticket_notification(
     ticket_id: int,
     category: str,

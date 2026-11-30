@@ -481,7 +481,9 @@ class DoSProtectionMiddleware:
         # Sayaç anahtarı: giriş yapmış öğrenci İMZALI token'daki kimliğiyle, diğerleri IP ile sayılır.
         # Eskiden herkes IP ile sayılıyordu; aynı yurt/kampüs/mobil operatör IP'sini paylaşan
         # öğrenciler ortak kotayı tüketip birlikte 10 dakika yasaklanabiliyordu.
-        token_user = get_current_user_from_request(request)
+        # Yalnızca imza kontrolü (veritabanına sorulmaz): her isteğe sorgu eklememek için. Silinmiş hesabın
+        # belirteci burada kendi kotasını kullanır ama asıl uçlar (require_current_user) onu reddeder.
+        token_user = _signed_token_payload(request)
         ip = f"u{token_user.get('user_id')}" if token_user and token_user.get("user_id") is not None else ip
 
         # Konteynerin kendi sağlık kontrolü (127.0.0.1, vekil başlığı yok) sınırlanmaz
@@ -806,6 +808,17 @@ def verify_session_token(token: str) -> Dict[str, Any]:
     return payload
 
 
+def _signed_token_payload(request: Request) -> Optional[Dict[str, Any]]:
+    """Belirtecin yalnızca imzasını ve süresini doğrular (hesabın varlığına bakmaz)."""
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return None
+    try:
+        return verify_session_token(auth_header.split(" ", 1)[1].strip())
+    except HTTPException:
+        return None
+
+
 def get_current_user_from_request(request: Request) -> Optional[Dict[str, Any]]:
     """
     Extracts authenticated user payload from 'Authorization: Bearer <token>' header
@@ -817,9 +830,30 @@ def get_current_user_from_request(request: Request) -> Optional[Dict[str, Any]]:
 
     token = auth_header.split(" ", 1)[1].strip()
     try:
-        return verify_session_token(token)
+        payload = verify_session_token(token)
     except HTTPException:
         return None
+    return payload if _session_owner_exists(payload) else None
+
+
+# Oturum belirteci imzalı ve süreli ama sunucuda tutulmuyor; hesap silinince belirteç süresi dolana kadar
+# geçerli kalırdı. app.py açılışta set_user_exists_check() ile veritabanı kontrolünü bağlar:
+# silinen hesabın belirteci her uçta reddedilir. Yönetici belirteçleri (role=admin) bu kontrolden muaftır.
+_user_exists_check = None
+
+
+def set_user_exists_check(fn) -> None:
+    global _user_exists_check
+    _user_exists_check = fn
+
+
+def _session_owner_exists(payload: Dict[str, Any]) -> bool:
+    if _user_exists_check is None or payload.get("role") == "admin":
+        return True
+    try:
+        return bool(_user_exists_check(int(payload.get("user_id"))))
+    except (TypeError, ValueError):
+        return False
 
 
 def require_current_user(request: Request) -> Dict[str, Any]:
@@ -839,6 +873,12 @@ def require_current_user(request: Request) -> Dict[str, Any]:
         payload["user_id"] = int(payload.get("user_id"))
     except (TypeError, ValueError):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Geçersiz oturum.")
+    if not _session_owner_exists(payload):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Hesap bulunamadı. Lütfen tekrar giriş yapın.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return payload
 
 # Synchronize sys.modules so both 'security' and 'backend.security' point to this identical module singleton

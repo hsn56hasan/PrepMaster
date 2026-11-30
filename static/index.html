@@ -275,6 +275,12 @@
     <!-- SAĞ İÇERİK PENCERESİ -->
     <main class="flex-1 overflow-y-auto pr-1">
 
+      <!-- E-posta doğrulanmamışsa gösterilir (app.js renderEmailVerifyBanner) -->
+      <div id="email-verify-banner" class="hidden mb-4 p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2" role="status">
+        <span><strong>E-posta adresini doğrula.</strong> <span id="email-verify-banner-text">Kayıtta gönderdiğimiz bağlantıya tıkla. Şifreni unutursan sıfırlama kodu bu adrese gider; kampanya e-postaları yalnızca doğrulanmış adrese gönderilir.</span></span>
+        <button type="button" id="email-verify-resend-btn" onclick="resendVerificationEmail()" class="shrink-0 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold">Bağlantıyı tekrar gönder</button>
+      </div>
+
       <!-- ================= 1. TAB: PANEL ================= -->
       <section id="tab-content-dashboard" class="space-y-5">
         <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-5 items-start">
@@ -747,6 +753,28 @@
       <span>Analiz</span>
     </button>
   </nav>
+
+  <!-- ================= HESABI SİLME ================= -->
+  <div id="delete-account-modal" class="hidden fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-sm p-4 flex items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">
+    <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div>
+        <h3 id="delete-account-title" class="font-black text-slate-800 dark:text-white text-base">Hesabını sil</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-300 mt-1 leading-relaxed">Hesabın, denemelerin, Hata Kasası, kelime ve Konu Yolu ilerlemen kalıcı olarak silinir. Satın aldığın paketler de kapanır. Yasal saklama yükümlülüğü olan ödeme ve onay kayıtları <a href="/kvkk#kvkk-aydinlatma" target="_blank" rel="noopener" class="underline">Aydınlatma Metni</a>'ndeki süre boyunca saklanır. <strong>Bu işlem geri alınamaz.</strong></p>
+      </div>
+      <label class="block text-xs font-bold text-slate-600 dark:text-slate-300">Şifren
+        <input type="password" id="delete-account-password" autocomplete="current-password" class="mt-1 w-full p-2.5 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500">
+      </label>
+      <label class="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+        <input type="checkbox" id="delete-account-confirm" class="mt-0.5 w-4 h-4 accent-rose-600 shrink-0">
+        <span>Hesabımın ve verilerimin kalıcı olarak silineceğini anlıyorum.</span>
+      </label>
+      <div id="delete-account-error" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"></div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeDeleteAccountModal()" class="px-4 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold">Vazgeç</button>
+        <button type="button" id="delete-account-submit" onclick="submitDeleteAccount()" class="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black">Hesabımı kalıcı olarak sil</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ================= SINAV SİMÜLASYON EKRANI (FULL FOCUS MODAL) ================= -->
   <div id="exam-simulation-area" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm overflow-y-auto p-4 sm:p-6 flex flex-col justify-center items-center">
@@ -1278,6 +1306,10 @@
             <span class="text-xs font-semibold text-slate-700" id="profile-email">-</span>
           </div>
           <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-500">E-posta onayı:</span>
+            <span class="text-xs font-bold" id="profile-email-verified">-</span>
+          </div>
+          <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-slate-500">Üniversite:</span>
             <span class="text-xs font-extrabold text-blue-800" id="profile-uni-name">-</span>
           </div>
@@ -1302,7 +1334,7 @@
           </label>
           <div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] pl-6">
             <a href="/kvkk#kvkk-basvuru" target="_blank" rel="noopener" class="font-bold text-blue-700 underline">Verilerim hakkında başvuru</a>
-            <button type="button" onclick="openSupportKvkkModal('support')" class="font-bold text-blue-700 underline">Hesabımı silmek istiyorum</button>
+            <button type="button" onclick="openDeleteAccountModal()" class="font-bold text-rose-700 underline">Hesabımı sil</button>
           </div>
         </div>
 
@@ -2416,8 +2448,8 @@
   <script src="/static/js/reading_tasks.js?v=1.1"></script>
   <script src="/static/js/speaking.js?v=2.0"></script>
   <script src="/static/js/writing_ai.js?v=2.1"></script>
-  <script src="/static/js/announcement.js?v=1.0"></script>
-  <script src="/static/js/app.js?v=4.6"></script>
+  <script src="/static/js/announcement.js?v=1.1"></script>
+  <script src="/static/js/app.js?v=4.7"></script>
   <script src="/static/js/placement.js?v=1.4"></script>
   <script src="/static/js/path.js?v=2.0"></script>
   <script src="/static/js/landing.js?v=1.3"></script>

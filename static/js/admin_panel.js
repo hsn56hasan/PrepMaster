@@ -14,6 +14,7 @@
     student_access: "Öğrenci erişimi güncellendi",
     student_password_reset: "Öğrenci şifresi değiştirildi",
     student_delete: "Öğrenci silindi",
+    self_delete: "Öğrenci hesabını kendisi sildi",
     ticket_update: "Destek talebi güncellendi",
     announcement_update: "Site duyurusu güncellendi",
     question_update: "Soru düzeltildi/gizlendi",
@@ -203,6 +204,8 @@
   async function loadConsents() {
     const d = await getJson("/api/admin/consents");
     $("consents-marketing-count").textContent = d.marketing_count;
+    const unv = $("consents-marketing-unverified");
+    if (unv) unv.textContent = d.marketing_unverified_count ? `${d.marketing_unverified_count} öğrenci onay verdi ama e-postasını doğrulamadı; listeye girmez.` : "";
     $("consents-summary").innerHTML = (d.by_document || []).length ? d.by_document.map((x) => `
       <tr class="hover:bg-slate-800/40"><td class="py-2.5 px-4 font-bold text-slate-200">${esc(DOC_LABELS[x.doc_key] || x.doc_key)}</td>
       <td class="py-2.5 px-4 text-slate-300">${esc(ACTION_LABELS[x.action] || x.action)}</td>

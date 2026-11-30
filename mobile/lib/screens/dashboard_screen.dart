@@ -17,6 +17,7 @@ import 'student_document_scan_sheet.dart';
 import 'placement_test_screen.dart';
 import '../widgets/panel_widgets.dart';
 import '../services/sync_service.dart';
+import '../widgets/delete_account_dialog.dart';
 
 class DashboardScreen extends StatefulWidget {
   final University currentUniversity;
@@ -991,6 +992,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() {});
   }
 
+  /// Şifre + açık onayla hesabı kalıcı olarak siler; başarıda oturum kapanır.
+  Future<void> _confirmDeleteAccount() async {
+    final deleted = await showDeleteAccountDialog(context, onDelete: ApiService().deleteAccount);
+    if (!deleted || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Hesabın ve çalışma verilerin silindi.')),
+    );
+    await AuthGate.signOut(context);
+  }
+
   void _openAccountDialog() async {
     final user = await ApiService().loadSavedUser();
     if (!mounted) return;
@@ -1034,6 +1045,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _profileRow('Kullanıcı Adı', user['username'] ?? '-'),
               _profileRow('E-Posta', user['email'] ?? '-'),
               _profileRow(
+                'E-posta onayı',
+                user['email_verified'] == true
+                    ? '✓ Doğrulandı'
+                    : (user['email_verified'] == false ? 'Doğrulanmadı' : '-'),
+              ),
+              _profileRow(
                 'Üniversite',
                 (user['university_id'] ?? '').toString().toUpperCase(),
               ),
@@ -1074,6 +1091,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             : Colors.amber.shade900,
                       ),
                     ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 4,
+                children: [
+                  if (user['email_verified'] == false)
+                    TextButton(
+                      key: const Key('resend_verification_button'),
+                      onPressed: () async {
+                        final res = await ApiService().resendVerificationEmail();
+                        if (!mounted) return;
+                        messenger.showSnackBar(SnackBar(
+                          content: Text(res['success'] == true
+                              ? (res['already'] == true
+                                  ? 'E-posta adresin zaten doğrulanmış.'
+                                  : 'Doğrulama bağlantısı ${res['email'] ?? 'e-posta adresine'} gönderildi.')
+                              : (res['message'] ?? 'Bağlantı gönderilemedi.').toString()),
+                        ));
+                      },
+                      child: const Text('Doğrulama bağlantısı gönder'),
+                    ),
+                  TextButton.icon(
+                    key: const Key('delete_account_button'),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _confirmDeleteAccount();
+                    },
+                    icon: const Icon(Icons.delete_outline, size: 16),
+                    label: const Text('Hesabımı sil'),
+                    style: TextButton.styleFrom(foregroundColor: AppTheme.accentRose),
                   ),
                 ],
               ),

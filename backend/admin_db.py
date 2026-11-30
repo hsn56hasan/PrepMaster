@@ -285,12 +285,15 @@ def admin_students_export_rows() -> List[Dict[str, Any]]:
     return rows
 
 
-def admin_marketing_consents() -> List[Dict[str, Any]]:
-    """Ticari ileti onayı veren öğrenciler (İYS'ye yüklemek ve e-posta listesi için)."""
+def admin_marketing_consents(verified_only: bool = True) -> List[Dict[str, Any]]:
+    """Ticari ileti onayı veren öğrenciler (İYS'ye yüklemek ve e-posta listesi için).
+    Varsayılan olarak YALNIZCA e-postası doğrulanmış olanlar: doğrulanmamış adres başkasına ait olabilir,
+    onay da o kişiye ait sayılamaz."""
     conn = get_db()
+    extra = " AND email_verified_at IS NOT NULL" if verified_only else ""
     rows = [dict(r) for r in conn.execute(
-        """SELECT id, full_name, email, marketing_consent_at FROM users
-           WHERE marketing_consent = 1 AND email IS NOT NULL ORDER BY marketing_consent_at DESC"""
+        f"""SELECT id, full_name, email, marketing_consent_at, email_verified_at FROM users
+           WHERE marketing_consent = 1 AND email IS NOT NULL{extra} ORDER BY marketing_consent_at DESC"""
     ).fetchall()]
     conn.close()
     return rows

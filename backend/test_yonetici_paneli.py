@@ -108,13 +108,19 @@ class TestAdminPanel(unittest.TestCase):
         self.assertEqual(self.client.patch("/api/admin/tickets/999999", json={"status": "closed"}, headers=h).status_code, 404)
 
     def test_csv_exports_escape_formulas(self):
-        self.student("csv")
+        uid, _ = self.student("csv")
         h = self.admin()
         r = self.client.get("/api/admin/export/students.csv", headers=h)
         self.assertEqual(r.status_code, 200)
         self.assertIn("text/csv", r.headers["content-type"])
         self.assertIn("'=Formül Deneme", r.text)
         self.assertNotIn("password_hash", r.text)
+        m = self.client.get("/api/admin/export/marketing-consents.csv", headers=h)
+        self.assertNotIn(f"csv_{self.suffix}@example.com", m.text)  # e-postası doğrulanmadı
+        conn = db.get_db()
+        conn.execute("UPDATE users SET email_verified_at = CURRENT_TIMESTAMP WHERE id = ?", (uid,))
+        conn.commit()
+        conn.close()
         m = self.client.get("/api/admin/export/marketing-consents.csv", headers=h)
         self.assertIn(f"csv_{self.suffix}@example.com", m.text)
         self.assertGreaterEqual(self.client.get("/api/admin/consents", headers=h).json()["marketing_count"], 1)
