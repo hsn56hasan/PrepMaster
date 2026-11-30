@@ -363,12 +363,12 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         is_payment_result = request.url.path == "/odeme-sonuc"
 
         # 1. Content-Security-Policy
-        # Permissive enough for embedded Tailwind CDN, Lucide, Google Fonts, and audio Blobs
+        # Lucide (unpkg), Google Fonts ve ses blob'larına yetecek kadar açık. Tailwind artık derlenmiş CSS (static/css/tailwind.css).
         # Strict enough to block unauthorized script injection and framing
         csp_directives = [
             "default-src 'self'",
             # cdn.jsdelivr.net: Writing'de fotoğraftan yazı okuyan Tesseract.js (tarayıcıda çalışır)
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://unpkg.com https://www.paytr.com https://cdn.jsdelivr.net",
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://www.paytr.com https://cdn.jsdelivr.net",
             "worker-src 'self' blob:",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
             "font-src 'self' https://fonts.gstatic.com data:",

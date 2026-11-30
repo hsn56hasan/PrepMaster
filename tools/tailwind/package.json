@@ -1,0 +1,11 @@
+{
+  "name": "prepkampus-tailwind",
+  "private": true,
+  "description": "Site CSS'ini derler: static/css/tailwind.css (Tailwind CDN yerine).",
+  "scripts": {
+    "build": "tailwindcss -c tailwind.config.js -i input.css -o ../../static/css/tailwind.css --minify"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}

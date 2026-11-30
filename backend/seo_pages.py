@@ -14,6 +14,24 @@ from fastapi import Request
 
 DEFAULT_PUBLIC_URL = "https://prepkampus.com"
 
+# Google arama sonucunda açıklamanın ~155-160 karakterden sonrasını kırpar.
+META_DESCRIPTION_MAX = 160
+
+
+def sigdir_aciklama(*adaylar: str, limit: int = META_DESCRIPTION_MAX) -> str:
+    """Sınıra sığan ilk adayı döndürür (adaylar en bilgiliden en kısaya sıralı verilir).
+
+    Hiçbiri sığmazsa sonuncusu sözcük sınırında kesilip "…" eklenir; böylece cümle
+    kelime ortasında bölünmez.
+    """
+    temiz = [" ".join(a.split()) for a in adaylar if a and a.strip()]
+    for aday in temiz:
+        if len(aday) <= limit:
+            return aday
+    son = temiz[-1] if temiz else ""
+    kesik = son[: limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:.–-")
+    return kesik + "…"
+
 # Kısaltılmış kurum adları: "Ankara Üni" ile "Ankara Üniversitesi" aynı adı yazar.
 _AD_ESANLAMLARI = {"üni": "üniversitesi", "üniv": "üniversitesi", "univ": "üniversitesi"}
 _SOZCUK_KIRPMA = ".,;:–—-()"
@@ -306,9 +324,11 @@ def render_exams_hub_html(
         )
 
     title = "26 Üniversite İngilizce Muafiyet Sınavı Rehberi | PrepKampüs"
-    description = (
-        f"İTÜ Proficiency, Boğaziçi BUEPT, ODTÜ EPE, Bilkent PAE, YTÜ İYS, Koç KUEPE, Sabancı ELAE ve "
-        f"26 üniversite hazırlık muafiyet sınavları için {total_q} soru, {total_l} listening ve {total_s} speaking denemesi."
+    description = sigdir_aciklama(
+        f"İTÜ, ODTÜ, Boğaziçi, Bilkent ve 26 üniversitenin hazırlık muafiyet sınavı rehberi: "
+        f"{total_q} soru, {total_l} listening ve {total_s} speaking denemesi.",
+        f"26 üniversitenin hazırlık muafiyet sınavı rehberi: {total_q} soru, "
+        f"{total_l} listening ve {total_s} speaking denemesi.",
     )
     verif = get_google_verification_meta()
 
@@ -409,9 +429,13 @@ def render_university_seo_html(
     # Hazırlık, Geçme Notu & Denemeler | PrepKampüs" = 107 karakter).
     kisa_sinav = sinav_etiketi(short, uni.get("exam_short") or exam)
     title = f"{short} {kisa_sinav} Hazırlık ve Deneme | PrepKampüs"
-    meta_desc = (
-        f"{name} ({short}) {exam}: geçme notu {passing}, sınav süresi {duration} dk. "
-        f"PrepKampüs'te {q_cnt} soru, {l_cnt} listening ve {s_cnt} speaking denemesiyle ücretsiz hazırlan."
+    # Uzundan kısaya adaylar: tam resmi sınav adı en uzun parça olduğu için önce o bırakılır.
+    deneme = f"{q_cnt} soru, {l_cnt} listening ve {s_cnt} speaking denemesi"
+    meta_desc = sigdir_aciklama(
+        f"{name} {exam}: Geçme notu {passing}, süre {duration} dk. {deneme} ile ücretsiz hazırlan.",
+        f"{short} {exam} hazırlığı: Geçme notu {passing}, süre {duration} dk. {deneme} ile ücretsiz çalış.",
+        f"{short} {kisa_sinav} hazırlığı: Geçme notu {passing}, süre {duration} dk. {deneme} ile ücretsiz çalış.",
+        f"{short} {kisa_sinav}: Geçme notu {passing}, {duration} dk. {deneme}.",
     )
 
     sections = uni.get("sections", [])

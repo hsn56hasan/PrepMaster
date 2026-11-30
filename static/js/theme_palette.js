@@ -1,7 +1,7 @@
 // PrepKampüs renk paleti: mavi tonlar yerine zümrüt ve adaçayı (#6FA287).
 // Tailwind'in "blue", "sky" ve "indigo" paletleri burada yeniden tanımlanır; böylece sayfalardaki
 // bg-blue-600, text-indigo-600 gibi tüm sınıflar kendiliğinden yeni renklere geçer.
-// Tailwind CDN betiğinden ve (varsa) sayfanın kendi tailwind.config'inden SONRA yüklenmelidir.
+// Site CSS'i derlenirken (tools/tailwind/tailwind.config.js) bu dosyadaki palet okunur; değiştirirseniz CSS'i yeniden derleyin.
 (function () {
   var emerald = {
     50: "#effaf4", 100: "#d9f2e5", 200: "#b6e3cc", 300: "#8fcdb0", 400: "#6FA287",

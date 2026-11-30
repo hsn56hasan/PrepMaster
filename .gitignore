@@ -57,3 +57,6 @@ static/audio/*.*.mp3
 # Ses uretim/yukleme calisma kayitlari (gecici)
 .audio-build-log.txt
 .audio-upload-log.txt
+
+# Tailwind derleme aracı (tools/tailwind): bağımlılıklar depoya girmez
+node_modules/
