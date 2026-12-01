@@ -675,6 +675,8 @@ async function loadDashboardStats() {
   renderDashboardSide();
   renderRecentExams(data ? data.recent_exams : []);
   if (window.lucide) window.lucide.createIcons();
+  // Lig kartı en son: genel bakış çağrısı tamamlanan görevlerin XP'sini deftere yazıyor.
+  if (window.loadLeagueCard) window.loadLeagueCard();
 }
 
 document.addEventListener("click", (ev) => {

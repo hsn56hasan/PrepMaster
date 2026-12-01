@@ -18,6 +18,7 @@ import 'placement_test_screen.dart';
 import '../widgets/panel_widgets.dart';
 import '../services/sync_service.dart';
 import '../widgets/delete_account_dialog.dart';
+import 'league_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   final University currentUniversity;
@@ -1822,6 +1823,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         .cast<Map<String, dynamic>>(),
                     onAction: _runPlanAction,
                   ),
+                const SizedBox(height: 12),
+                // Haftalık XP ligi (ayrı ekran: league_screen.dart)
+                PanelCard(
+                  key: const Key('league_entry_card'),
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: const Icon(Icons.emoji_events, color: AppTheme.accentAmber),
+                    title: const Text('Haftalık Lig', style: TextStyle(fontWeight: FontWeight.w900)),
+                    subtitle: const Text("Haftanın ilk 3'üne ücretsiz üniversite paketi"),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      await LeagueScreen.open(context);
+                      if (mounted) _loadData();
+                    },
+                  ),
+                ),
                 const SizedBox(height: 12),
                 ProgressTabsCard(
                   overview: _overview!,

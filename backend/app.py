@@ -73,6 +73,12 @@ from email_service import (
     send_account_deleted_email,
     send_admin_alert_email,
 )
+import league as league_mod
+from league import (
+    award_lesson_xp,
+    award_xp,
+    init_league_tables,
+)
 from ai_quota import (
     consume as consume_ai_quota,
     get_usage as get_ai_usage,
@@ -548,6 +554,7 @@ def load_json(filename: str):
 init_admin_tables()
 init_monitoring_tables()
 init_quota_tables()
+init_league_tables()
 # Silinen hesabın oturum belirteci her uçta reddedilsin (security.require_current_user bu kontrolü çağırır).
 set_user_exists_check(user_exists)
 
@@ -580,6 +587,7 @@ def startup_event():
     init_admin_tables()
     init_monitoring_tables()
     init_quota_tables()
+    init_league_tables()
     universities_data = load_json("universities.json")
     questions_raw = load_json("questions.json")
     rebuild_questions_data()
@@ -2458,6 +2466,12 @@ def _build_daily(uid, lvl, sections, by_cat, progress, levels, unresolved) -> Di
 
     tasks_done = sum(1 for t in tasks if t["done"] >= t["target"])
     xp_today = sum(t["xp"] for t in tasks if t["done"] >= t["target"]) + (20 if tasks_done == len(tasks) else 0)
+    # Tamamlanan görevlerin XP'si deftere (gün + görev başına bir kez; tekrar çağrı yeniden yazmaz).
+    for t in tasks:
+        if t["done"] >= t["target"]:
+            award_xp(uid, "task", f"{today.isoformat()}:{t['id']}", t["xp"])
+    if tasks and tasks_done == len(tasks):
+        award_xp(uid, "task_bonus", today.isoformat(), 20)
 
     # Görev serisi: hedefleri tutturulan ardışık günler (bugün henüz tamamlanmadıysa dünden geriye)
     day = today if _day_completed(row) else today - timedelta(days=1)
@@ -2703,6 +2717,9 @@ def path_lesson_finish(req: PathLessonFinishRequest, request: Request):
     pct = round(correct * 100 / total) if total else 0
     sonuc = record_lesson_result(uid, node_id, level, correct, total,
                                  lesson_path.xp_for(kind, pct))
+    # Lig XP'si yalnız burada (sunucunun puanladığı ders) yazılır; ilk bitiş tam, tekrar günde bir kez az.
+    sonuc["league_xp"] = award_lesson_xp(uid, node_id, lesson_path.xp_for(kind, pct),
+                                         sonuc.get("first_completion", False), sonuc.get("stars", 0))
     update_path_session(req.session_id, oturum["wrong_keys"], oturum["answered_keys"], finished=True)
     after = get_lesson_progress(uid)
     next_topic = None
@@ -3202,7 +3219,7 @@ def get_mobile_app_info():
     return {
         "available": apk_path is not None,
         "app_name": "PrepKampüs Mobil (Android)",
-        "version": "2.3.4",
+        "version": "2.3.6",
         "build_type": "Release (ARM64)",
         "filename": "PrepKampus-v2.3-Android.apk",
         "size_mb": size_mb,
@@ -3940,6 +3957,105 @@ def admin_resolve_error_endpoint(error_id: int, req: AdminErrorResolveRequest, r
         raise HTTPException(status_code=404, detail="Hata kaydı bulunamadı.")
     _admin_log(request, "error_resolve", error_id, "çözüldü" if req.resolved else "yeniden açıldı")
     return {"success": True}
+
+
+# ---------------- Haftalık XP ligi ----------------
+
+def _uni_name(uid_: str) -> str:
+    u = next((x for x in universities_data if x.get("id") == uid_), None)
+    return (u or {}).get("short_name") or (u or {}).get("name") or uid_
+
+
+@app.get("/api/league")
+def league_status(request: Request):
+    uid = _current_user_id(request)
+    league_mod.settle_due_weeks()
+    view = league_mod.league_view(uid, league_mod.league_for_user(get_profile(uid) or {}))
+    view["league_name"] = "Genel" if view["league"] == "general" else _uni_name(view["league"])
+    view["rewards"] = [{**r, **{f"week_{k}": v for k, v in league_mod.week_bounds(r["week"]).items()},
+                        "league_name": _uni_name(r["league"]),
+                        "reward_university_name": _uni_name(r["reward_university"]) if r.get("reward_university") else None}
+                       for r in league_mod.user_rewards(uid)]
+    return view
+
+
+class LeagueJoinRequest(BaseModel):
+    nickname: str = Field(..., min_length=1, max_length=40)
+    accept_terms: bool = False
+
+
+@app.post("/api/league/join")
+def league_join(req: LeagueJoinRequest, request: Request):
+    uid = _current_user_id(request)
+    if not req.accept_terms:
+        raise HTTPException(status_code=400, detail="Lige katılmak için katılım koşullarını kabul etmelisin.")
+    res = league_mod.join_league(uid, req.nickname, league_mod.league_for_user(get_profile(uid) or {}))
+    if not res["ok"]:
+        raise HTTPException(status_code=400, detail=res["detail"])
+    record_consents(uid, [{"doc_key": "lig_kosullari", "doc_version": league_mod.TERMS_VERSION,
+                           "action": "accepted", "channel": "web"}],
+                    get_client_ip(request), request.headers.get("user-agent", ""))
+    return league_status(request)
+
+
+@app.post("/api/league/leave")
+def league_leave(request: Request):
+    uid = _current_user_id(request)
+    league_mod.leave_league(uid)
+    return league_status(request)
+
+
+class LeagueRedeemRequest(BaseModel):
+    university_id: str = Field(..., min_length=2, max_length=50, pattern=r"^[a-zA-Z0-9_-]+$")
+
+
+@app.post("/api/league/rewards/{result_id}/redeem")
+def league_redeem(result_id: int, req: LeagueRedeemRequest, request: Request):
+    uid = _current_user_id(request)
+    if req.university_id == "general" or not any(u.get("id") == req.university_id for u in universities_data):
+        raise HTTPException(status_code=400, detail="Geçerli bir üniversite seç.")
+    if check_university_access(uid, req.university_id):
+        raise HTTPException(status_code=409, detail="Bu üniversitenin paketi zaten açık; başka bir üniversite seç.")
+    res = league_mod.redeem_reward(uid, result_id, req.university_id)
+    if not res["ok"]:
+        raise HTTPException(status_code=res["code"], detail=res["detail"])
+    return {"success": True, "university_id": req.university_id, "university_name": _uni_name(req.university_id),
+            "unlocked_universities": res["unlocked_universities"]}
+
+
+@app.get("/api/admin/league")
+def admin_league(request: Request, status: str = Query("pending", max_length=10)):
+    _require_admin(request)
+    league_mod.settle_due_weeks()
+    rows = league_mod.list_results(status)
+    profiles: Dict[int, Dict[str, Any]] = {}
+    for r in rows:
+        if r["user_id"] not in profiles:
+            profiles[r["user_id"]] = get_profile(r["user_id"]) or {}
+        p = profiles[r["user_id"]]
+        r["full_name"] = p.get("full_name") or ""
+        r["email"] = p.get("email") or ""
+        r["league_name"] = "Genel" if r["league"] == "general" else _uni_name(r["league"])
+        if r.get("reward_university"):
+            r["reward_university_name"] = _uni_name(r["reward_university"])
+    return {"results": rows, "winners_per_league": league_mod.LEAGUE_WINNERS,
+            "min_players": league_mod.LEAGUE_MIN_PLAYERS, "reward": league_mod.REWARD_LABEL}
+
+
+class AdminLeagueDecisionRequest(BaseModel):
+    approve: bool
+    note: str = Field("", max_length=300)
+
+
+@app.post("/api/admin/league/results/{result_id}")
+def admin_league_decide(result_id: int, req: AdminLeagueDecisionRequest, request: Request):
+    _require_admin(request)
+    row = league_mod.decide_result(result_id, req.approve, req.note)
+    if not row:
+        raise HTTPException(status_code=404, detail="Sonuç bulunamadı ya da ödül zaten kullanılmış.")
+    _admin_log(request, "league_decision", result_id,
+               f"{row['week']} {row['league']} {row['rank']}. sıra: {'onaylandı' if req.approve else 'reddedildi'}")
+    return {"success": True, "result": row}
 
 
 @app.get("/kvkk")

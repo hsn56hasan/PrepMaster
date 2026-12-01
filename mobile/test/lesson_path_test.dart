@@ -28,6 +28,14 @@ Map<String, dynamic> _topic(String id) {
   throw StateError(id);
 }
 
+/// Bu dosya dersin ÇEVRİMDIŞI yolunu dener: sunucu oturumu hiç açılamaz, alıştırmalar telefonda
+/// üretilip puanlanır (sunucu puanlamalı yol: lesson_server_mode_test.dart).
+final _offlineServer = LessonServer(
+  start: (_) async => const PathResponse(0, null, 'Sunucuya bağlanılamadı.'),
+  answer: (a, b, c) async => const PathResponse(0, null, 'Sunucuya bağlanılamadı.'),
+  finish: (_) async => const PathResponse(0, null, 'Sunucuya bağlanılamadı.'),
+);
+
 Map<String, dynamic> _topicBundle(String id, String level) =>
     {'kind': 'topic', 'id': id, 'level': level, 'title_tr': _topic(id)['title_tr'], 'unit_title': 'Ünite', 'topics': [_topic(id)]};
 
@@ -231,6 +239,7 @@ void main() {
     await pumpApp(
       t,
       LessonScreen(
+        server: _offlineServer,
         kind: 'topic',
         id: 'a1-03',
         random: Random(7),
@@ -266,6 +275,7 @@ void main() {
     await pumpApp(
       t,
       LessonScreen(
+        server: _offlineServer,
         kind: 'topic',
         id: 'b1-01',
         random: Random(4),
@@ -296,6 +306,7 @@ void main() {
     await pumpApp(
       t,
       LessonScreen(
+        server: _offlineServer,
         kind: 'topic',
         id: 'c2-01',
         loader: (kind, id) async => const PathResponse(403, null, 'Bu konu henüz kilitli. Önceki dersi tamamla.'),
@@ -346,6 +357,7 @@ void main() {
           await pumpApp(
             t,
             LessonScreen(
+              server: _offlineServer,
               kind: 'topic',
               id: 'c1-13',
               random: Random(9),
@@ -367,6 +379,7 @@ void main() {
           await pumpApp(
             t,
             LessonScreen(
+              server: _offlineServer,
               kind: 'unit',
               id: 'b2-u2',
               loader: (k, i) async => PathResponse(200, _unitBundle('B2', 1), null),

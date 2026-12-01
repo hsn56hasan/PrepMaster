@@ -28,6 +28,9 @@ class Exercise {
   final String? full; // boşluk doldurmanın tam cümlesi
   final List<DialogueLine> context; // konuşmayı tamamla: önceki satırlar
   final String? translation; // doğru cevabın Türkçesi
+  // Sunucu puanlamasında seçeneklerin/kelimelerin sunucudaki kimlikleri ([options]/[tokens] ile aynı sırada).
+  final List<int> optionIds;
+  final List<int> tokenIds;
 
   const Exercise({
     required this.key,
@@ -45,26 +48,112 @@ class Exercise {
     this.full,
     this.context = const [],
     this.translation,
+    this.optionIds = const [],
+    this.tokenIds = const [],
   });
 
-  /// Yanlış yapılıp dersin sonuna geri gelen kopya: seçenekler/kelimeler yeniden karışır.
-  Exercise reshuffled(Random rnd) => Exercise(
+  Exercise _copy({
+    List<String>? options,
+    List<int>? optionIds,
+    List<String>? tokens,
+    List<int>? tokenIds,
+    String? answer,
+    String? explain,
+    String? full,
+    String? translation,
+  }) =>
+      Exercise(
         key: key,
         type: type,
         prompt: prompt,
         display: display,
         speak: speak,
-        options: _shuffle(options, rnd),
-        answer: answer,
+        options: options ?? this.options,
+        answer: answer ?? this.answer,
         speakAnswer: speakAnswer,
         long: long,
         pairs: pairs,
-        tokens: _shuffle(tokens, rnd),
-        explain: explain,
-        full: full,
+        tokens: tokens ?? this.tokens,
+        explain: explain ?? this.explain,
+        full: full ?? this.full,
         context: context,
-        translation: translation,
+        translation: translation ?? this.translation,
+        optionIds: optionIds ?? this.optionIds,
+        tokenIds: tokenIds ?? this.tokenIds,
       );
+
+  /// Yanlış yapılıp dersin sonuna geri gelen kopya: seçenekler/kelimeler yeniden karışır.
+  /// Sunucu kimlikleri seçeneklerle birlikte karışır (yerleri birbirinden kopmaz).
+  Exercise reshuffled(Random rnd) {
+    final o = List<int>.generate(options.length, (i) => i)..shuffle(rnd);
+    final t = List<int>.generate(tokens.length, (i) => i)..shuffle(rnd);
+    return _copy(
+      options: [for (final i in o) options[i]],
+      optionIds: optionIds.length == options.length ? [for (final i in o) optionIds[i]] : optionIds,
+      tokens: [for (final i in t) tokens[i]],
+      tokenIds: tokenIds.length == tokens.length ? [for (final i in t) tokenIds[i]] : tokenIds,
+    );
+  }
+
+  /// Sunucunun gönderdiği cevapsız alıştırma (backend/lesson_exercises.py public_exercise).
+  /// Doğru cevap ekranda ancak sunucu puanladıktan sonra [revealed] ile görünür.
+  factory Exercise.fromServer(Map<String, dynamic> m) {
+    final type = ExerciseType.values.firstWhere((t) => t.name == m['type'], orElse: () => ExerciseType.choice);
+    final rawOptions = (m['options'] as List?) ?? const [];
+    final options = <String>[];
+    final optionIds = <int>[];
+    for (final o in rawOptions) {
+      if (o is Map) {
+        options.add('${o['t']}');
+        optionIds.add((o['i'] as num).toInt());
+      } else {
+        options.add('$o');
+      }
+    }
+    final rawTokens = (m['tokens'] as List?) ?? const [];
+    return Exercise(
+      key: (m['key'] as num).toInt(),
+      type: type,
+      prompt: '${m['prompt'] ?? ''}',
+      display: (m['q'] ?? m['display']) as String?,
+      speak: m['speak'] as String?,
+      options: options,
+      optionIds: optionIds,
+      speakAnswer: m['speakAnswer'] == true,
+      long: m['long'] == true || type == ExerciseType.quiz || type == ExerciseType.dialogue,
+      pairs: [
+        for (final p in (m['pairs'] as List?) ?? const [])
+          if (p is Map) MapEntry('${p['en']}', '${p['tr']}'),
+      ],
+      tokens: [for (final t in rawTokens) if (t is Map) '${t['w']}'],
+      tokenIds: [for (final t in rawTokens) if (t is Map) (t['id'] as num).toInt()],
+      context: [
+        for (final l in (m['context'] as List?) ?? const [])
+          if (l is Map) DialogueLine('${l['who']}', '${l['en']}', '${l['tr'] ?? ''}'),
+      ],
+    );
+  }
+
+  /// Sunucunun puanlama yanıtıyla doğru cevabı ekrana açar (correct_text, explain).
+  Exercise revealed({required String correctText, String? explain}) {
+    switch (type) {
+      case ExerciseType.quiz:
+        final opt = options.firstWhere((o) => (display ?? '').replaceFirst('___', o) == correctText,
+            orElse: () => '');
+        return _copy(answer: opt, full: correctText, explain: explain);
+      case ExerciseType.dialogue:
+        final opt = options.firstWhere((o) => correctText == o || correctText.startsWith('$o ('),
+            orElse: () => correctText);
+        final rest = correctText.length > opt.length + 2 && correctText.startsWith('$opt (')
+            ? correctText.substring(opt.length + 2, correctText.length - 1)
+            : null;
+        return _copy(answer: opt, translation: rest);
+      case ExerciseType.match:
+        return this;
+      default:
+        return _copy(answer: correctText);
+    }
+  }
 
   /// Ekranda gösterilecek doğru cevap.
   String get answerText {

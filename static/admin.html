@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=3" />
   <link rel="shortcut icon" href="/favicon.ico?v=3" />
   <script src="/static/js/error_reporter.js?v=1.0"></script>
-  <link rel="stylesheet" href="/static/css/tailwind.css?v=1.0">
+  <link rel="stylesheet" href="/static/css/tailwind.css?v=1.1">
   <script src="/static/js/theme_palette.js?v=1.1"></script>
   <script src="https://unpkg.com/lucide@1.81.0/dist/umd/lucide.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -101,6 +101,7 @@
         <button type="button" data-admin-nav="consents" onclick="adminShowTab('consents')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap text-slate-300 hover:bg-slate-800"><i data-lucide="shield-check" class="w-4 h-4"></i>KVKK &amp; İzinler</button>
         <button type="button" data-admin-nav="content" onclick="adminShowTab('content')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap text-slate-300 hover:bg-slate-800"><i data-lucide="book-open" class="w-4 h-4"></i>İçerik</button>
         <button type="button" data-admin-nav="announcement" onclick="adminShowTab('announcement')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap text-slate-300 hover:bg-slate-800"><i data-lucide="megaphone" class="w-4 h-4"></i>Duyuru</button>
+        <button type="button" data-admin-nav="league" onclick="adminShowTab('league')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap text-slate-300 hover:bg-slate-800"><i data-lucide="trophy" class="w-4 h-4"></i>Lig <span id="league-nav-badge" class="hidden ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-black"></span></button>
         <button type="button" data-admin-nav="errors" onclick="adminShowTab('errors')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap text-slate-300 hover:bg-slate-800"><i data-lucide="bug" class="w-4 h-4"></i>Hatalar <span id="errors-nav-badge" class="hidden ml-0.5 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black"></span></button>
         <button type="button" data-admin-nav="audit" onclick="adminShowTab('audit')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap text-slate-300 hover:bg-slate-800"><i data-lucide="history" class="w-4 h-4"></i>İşlem Kayıtları</button>
         <button type="button" data-admin-nav="system" onclick="adminShowTab('system')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap text-slate-300 hover:bg-slate-800"><i data-lucide="settings" class="w-4 h-4"></i>Sistem</button>
@@ -235,6 +236,19 @@
           <div><div class="text-[11px] text-slate-500 mb-1.5">Önizleme</div><div id="ann-preview"></div></div>
           <button type="button" onclick="saveAnnouncement()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black">Kaydet</button>
         </div>
+      </section>
+
+      <section data-admin-tab="league" class="space-y-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-black text-white">Haftalık Lig Kazananları</h2>
+            <p class="text-[11px] text-slate-400" id="league-admin-info">Her hafta bitince her üniversite liginin ilk sıraları buraya düşer. Onayladığın öğrenci, ödül olarak istediği bir üniversitenin paketini ücretsiz açabilir. Şüpheli bir XP artışı görürsen reddet (gerekçe yazılabilir).</p>
+          </div>
+          <select id="league-admin-status" onchange="loadLeagueAdmin()" class="px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-slate-200 font-semibold">
+            <option value="pending">Onay bekleyen</option><option value="approved">Onaylanan</option><option value="redeemed">Kullanılan</option><option value="rejected">Reddedilen</option><option value="all">Hepsi</option>
+          </select>
+        </div>
+        <div id="league-admin-list" class="space-y-3"></div>
       </section>
 
       <section data-admin-tab="errors" class="space-y-4 hidden">
@@ -1252,6 +1266,6 @@
       }, 15000);
     });
   </script>
-  <script src="/static/js/admin_panel.js?v=1.2"></script>
+  <script src="/static/js/admin_panel.js?v=1.3"></script>
 </body>
 </html>

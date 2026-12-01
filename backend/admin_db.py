@@ -21,6 +21,7 @@ QUESTION_PATCH_FIELDS = ("question", "options", "correct_answer", "explanation_t
 USER_DATA_TABLES = (
     "student_verifications", "exam_attempts", "vocab_progress", "question_bookmarks", "mistake_vault",
     "question_progress", "daily_activity", "lesson_progress", "ai_usage",
+    "xp_events", "league_members", "league_results",
 )
 
 

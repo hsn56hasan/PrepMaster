@@ -419,6 +419,30 @@ class ApiService {
     }
   }
 
+  // --- Haftalık XP ligi (sunucu: backend/league.py) ---
+  // Yanıtlar _pathRequest kalıbında: status (0 = bağlantı yok), data, error (sunucunun Türkçe açıklaması).
+  Future<PathResponse> getLeague() =>
+      _pathRequest(() => AuthHttp.instance.get(Uri.parse('$baseUrl/api/league')));
+
+  Future<PathResponse> joinLeague(String nickname, {required bool acceptTerms}) => _pathRequest(
+        () => AuthHttp.instance.post(
+          Uri.parse('$baseUrl/api/league/join'),
+          headers: {'Content-Type': 'application/json'},
+          body: json.encode({'nickname': nickname, 'accept_terms': acceptTerms}),
+        ),
+      );
+
+  Future<PathResponse> leaveLeague() =>
+      _pathRequest(() => AuthHttp.instance.post(Uri.parse('$baseUrl/api/league/leave')));
+
+  Future<PathResponse> redeemLeagueReward(int resultId, String universityId) => _pathRequest(
+        () => AuthHttp.instance.post(
+          Uri.parse('$baseUrl/api/league/rewards/$resultId/redeem'),
+          headers: {'Content-Type': 'application/json'},
+          body: json.encode({'university_id': universityId}),
+        ),
+      );
+
   // --- Konu Yolu (seviyeye göre ilerleyen alıştırmalı dersler) ---
   // Yanıt: status (0 = bağlantı yok), data (200 ise gövde), error (sunucunun Türkçe açıklaması).
   Future<PathResponse> _pathRequest(Future<dynamic> Function() send) async {
@@ -457,6 +481,29 @@ class ApiService {
     return _pathRequest(() => AuthHttp.instance.get(uri));
   }
 
+  // Sunucu puanlamalı ders (web ile aynı uçlar): alıştırmalar sunucuda üretilir, cevaplar sunucuda
+  // puanlanır, sonuç ve lig XP'si sunucuda yazılır.
+  Future<PathResponse> startPathLesson(String nodeId) => _pathRequest(() => AuthHttp.instance.post(
+        Uri.parse('$baseUrl/api/path/lesson/start'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'node_id': nodeId, 'tts': true}),
+      ));
+
+  Future<PathResponse> answerPathLesson(String sessionId, int key, Object? chosen) =>
+      _pathRequest(() => AuthHttp.instance.post(
+            Uri.parse('$baseUrl/api/path/lesson/answer'),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode({'session_id': sessionId, 'key': key, 'chosen': chosen}),
+          ));
+
+  Future<PathResponse> finishPathLesson(String sessionId) => _pathRequest(() => AuthHttp.instance.post(
+        Uri.parse('$baseUrl/api/path/lesson/finish'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'session_id': sessionId}),
+      ));
+
+  /// ESKİ uç: sonucu telefon hesaplar. Yalnızca bağlantı yokken açılan derslerde kullanılır;
+  /// sunucu bu yoldan lig XP'si yazmaz.
   Future<PathResponse> postPathResult({required String nodeId, required int correct, required int total}) {
     return _pathRequest(() => AuthHttp.instance.post(
           Uri.parse('$baseUrl/api/path/result'),

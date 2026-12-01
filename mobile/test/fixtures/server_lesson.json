@@ -1,0 +1,724 @@
+{
+ "node_id": "a1-03",
+ "bundle": {
+  "kind": "topic",
+  "id": "a1-03",
+  "level": "A1",
+  "title_tr": "Ailem",
+  "unit_title": "Ünite",
+  "topics": [
+   {
+    "id": "a1-03",
+    "title_tr": "Ailem",
+    "title_en": "My family",
+    "icon": "users",
+    "intro_tr": "Bu derste aile üyelerinin adlarını ve ailen hakkında basit cümleler kurmayı öğreneceksin.",
+    "tip_tr": "Sahiplik için 's eki kullanılır: my mother's name (annemin adı). He ve she ile 'have' yerine 'has' gelir: She has two brothers.",
+    "tip_example": {
+     "en": "My father's name is Murat.",
+     "tr": "Babamın adı Murat."
+    },
+    "vocab": [
+     {
+      "en": "mother",
+      "tr": "anne"
+     },
+     {
+      "en": "father",
+      "tr": "baba"
+     },
+     {
+      "en": "sister",
+      "tr": "kız kardeş"
+     },
+     {
+      "en": "brother",
+      "tr": "erkek kardeş"
+     },
+     {
+      "en": "grandmother",
+      "tr": "büyükanne"
+     },
+     {
+      "en": "grandfather",
+      "tr": "büyükbaba"
+     },
+     {
+      "en": "aunt",
+      "tr": "teyze / hala"
+     },
+     {
+      "en": "uncle",
+      "tr": "amca / dayı"
+     }
+    ],
+    "phrases": [
+     {
+      "en": "This is my mother.",
+      "tr": "Bu benim annem."
+     },
+     {
+      "en": "Do you have any brothers?",
+      "tr": "Erkek kardeşin var mı?"
+     },
+     {
+      "en": "I have one older sister.",
+      "tr": "Bir ablam var."
+     },
+     {
+      "en": "My parents live in Bursa.",
+      "tr": "Annemle babam Bursa'da yaşıyor."
+     },
+     {
+      "en": "My uncle is a teacher.",
+      "tr": "Amcam öğretmen."
+     }
+    ],
+    "quiz": [
+     {
+      "q": "She ___ two brothers and one sister.",
+      "options": [
+       "have",
+       "has",
+       "is",
+       "are"
+      ],
+      "answer": 1,
+      "explain_tr": "He, she ve it ile 'have' yerine 'has' kullanılır."
+     },
+     {
+      "q": "My mother's sister is my ___.",
+      "options": [
+       "uncle",
+       "cousin",
+       "aunt",
+       "grandmother"
+      ],
+      "answer": 2,
+      "explain_tr": "Annenin kız kardeşi teyzedir: aunt."
+     },
+     {
+      "q": "This is ___ father. His name is Ahmet.",
+      "options": [
+       "I",
+       "me",
+       "mine",
+       "my"
+      ],
+      "answer": 3,
+      "explain_tr": "İsimden önce iyelik sıfatı 'my' gelir."
+     },
+     {
+      "q": "My father's father is my ___.",
+      "options": [
+       "grandfather",
+       "brother",
+       "uncle",
+       "son"
+      ],
+      "answer": 0,
+      "explain_tr": "Babanın babası büyükbabadır: grandfather."
+     }
+    ],
+    "speaking": {
+     "dialogue": [
+      {
+       "who": "A",
+       "en": "Who is this in the photo?",
+       "tr": "Fotoğraftaki bu kim?"
+      },
+      {
+       "who": "B",
+       "en": "This is my mother. Her name is Sevgi.",
+       "tr": "Bu benim annem. Adı Sevgi."
+      },
+      {
+       "who": "A",
+       "en": "And who is the tall man?",
+       "tr": "Peki uzun boylu adam kim?"
+      },
+      {
+       "who": "B",
+       "en": "That's my uncle. He is a teacher.",
+       "tr": "O benim amcam. Öğretmen."
+      },
+      {
+       "who": "A",
+       "en": "Do you have any brothers?",
+       "tr": "Erkek kardeşin var mı?"
+      },
+      {
+       "who": "B",
+       "en": "No, but I have one older sister.",
+       "tr": "Hayır ama bir ablam var."
+      }
+     ],
+     "prompts": [
+      {
+       "q_en": "Talk about your family.",
+       "q_tr": "Aileni anlat.",
+       "model": "There are five people in my family. My father's name is Murat. I have two sisters.",
+       "useful": [
+        "There are ... people in my family.",
+        "My father's name is ...",
+        "I have ..."
+       ]
+      },
+      {
+       "q_en": "Talk about a family member you love.",
+       "q_tr": "Sevdiğin bir aile üyeni anlat.",
+       "model": "This is my grandmother. She is seventy years old. She lives in Bursa.",
+       "useful": [
+        "This is my ...",
+        "She is ... years old.",
+        "She lives in ..."
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "start": {
+  "session_id": "0123abcd-0000-4000-8000-0123456789ab",
+  "node_id": "a1-03",
+  "total": 14,
+  "exercises": [
+   {
+    "type": "choice",
+    "prompt": "Bu kelimenin anlamı ne?",
+    "display": "mother",
+    "speak": "mother",
+    "options": [
+     "teyze / hala",
+     "anne",
+     "kız kardeş",
+     "büyükanne"
+    ],
+    "key": 0
+   },
+   {
+    "type": "choice",
+    "prompt": "Bu kelimenin anlamı ne?",
+    "display": "grandfather",
+    "speak": "grandfather",
+    "options": [
+     "baba",
+     "büyükbaba",
+     "teyze / hala",
+     "amca / dayı"
+    ],
+    "key": 1
+   },
+   {
+    "type": "choice",
+    "prompt": "Bunun İngilizcesi hangisi?",
+    "display": "amca / dayı",
+    "options": [
+     "mother",
+     "father",
+     "grandfather",
+     "uncle"
+    ],
+    "speakAnswer": true,
+    "key": 2
+   },
+   {
+    "type": "match",
+    "prompt": "Eşleri bul",
+    "pairs": [
+     {
+      "en": "sister",
+      "tr": "kız kardeş"
+     },
+     {
+      "en": "father",
+      "tr": "baba"
+     },
+     {
+      "en": "aunt",
+      "tr": "teyze / hala"
+     },
+     {
+      "en": "grandmother",
+      "tr": "büyükanne"
+     },
+     {
+      "en": "brother",
+      "tr": "erkek kardeş"
+     }
+    ],
+    "key": 3
+   },
+   {
+    "type": "listen",
+    "prompt": "Duyduğun kelimeyi seç",
+    "speak": "father",
+    "options": [
+     "father",
+     "uncle",
+     "brother",
+     "grandmother"
+    ],
+    "key": 4
+   },
+   {
+    "type": "order",
+    "prompt": "Cümleyi İngilizce kur",
+    "display": "Erkek kardeşin var mı?",
+    "tokens": [
+     {
+      "id": 0,
+      "w": "have"
+     },
+     {
+      "id": 1,
+      "w": "you"
+     },
+     {
+      "id": 2,
+      "w": "Do"
+     },
+     {
+      "id": 3,
+      "w": "brothers?"
+     },
+     {
+      "id": 4,
+      "w": "any"
+     }
+    ],
+    "speak": "Do you have any brothers?",
+    "key": 5
+   },
+   {
+    "type": "quiz",
+    "prompt": "Boşluğu doldur",
+    "q": "This is ___ father. His name is Ahmet.",
+    "options": [
+     {
+      "t": "me",
+      "i": 1
+     },
+     {
+      "t": "mine",
+      "i": 2
+     },
+     {
+      "t": "my",
+      "i": 3
+     },
+     {
+      "t": "I",
+      "i": 0
+     }
+    ],
+    "key": 6
+   },
+   {
+    "type": "quiz",
+    "prompt": "Boşluğu doldur",
+    "q": "She ___ two brothers and one sister.",
+    "options": [
+     {
+      "t": "is",
+      "i": 2
+     },
+     {
+      "t": "has",
+      "i": 1
+     },
+     {
+      "t": "have",
+      "i": 0
+     },
+     {
+      "t": "are",
+      "i": 3
+     }
+    ],
+    "key": 7
+   },
+   {
+    "type": "choice",
+    "prompt": "Bu cümle ne anlama geliyor?",
+    "display": "My parents live in Bursa.",
+    "speak": "My parents live in Bursa.",
+    "long": true,
+    "options": [
+     "Annemle babam Bursa'da yaşıyor.",
+     "Amcam öğretmen.",
+     "Bir ablam var.",
+     "Erkek kardeşin var mı?"
+    ],
+    "key": 8
+   },
+   {
+    "type": "dialogue",
+    "prompt": "Konuşmayı tamamla",
+    "context": [
+     {
+      "who": "A",
+      "en": "And who is the tall man?",
+      "tr": "Peki uzun boylu adam kim?"
+     },
+     {
+      "who": "B",
+      "en": "That's my uncle. He is a teacher.",
+      "tr": "O benim amcam. Öğretmen."
+     },
+     {
+      "who": "A",
+      "en": "Do you have any brothers?",
+      "tr": "Erkek kardeşin var mı?"
+     }
+    ],
+    "options": [
+     "This is my mother.",
+     "No, but I have one older sister.",
+     "I have one older sister.",
+     "My parents live in Bursa."
+    ],
+    "speak": "No, but I have one older sister.",
+    "tr": "Hayır ama bir ablam var.",
+    "key": 9
+   },
+   {
+    "type": "type",
+    "prompt": "İngilizcesini yaz",
+    "display": "teyze / hala",
+    "speak": "aunt",
+    "key": 10
+   },
+   {
+    "type": "order",
+    "prompt": "Cümleyi İngilizce kur",
+    "display": "Bir ablam var.",
+    "tokens": [
+     {
+      "id": 0,
+      "w": "sister."
+     },
+     {
+      "id": 1,
+      "w": "older"
+     },
+     {
+      "id": 2,
+      "w": "have"
+     },
+     {
+      "id": 3,
+      "w": "I"
+     },
+     {
+      "id": 4,
+      "w": "one"
+     }
+    ],
+    "speak": "I have one older sister.",
+    "key": 11
+   },
+   {
+    "type": "quiz",
+    "prompt": "Boşluğu doldur",
+    "q": "My mother's sister is my ___.",
+    "options": [
+     {
+      "t": "cousin",
+      "i": 1
+     },
+     {
+      "t": "uncle",
+      "i": 0
+     },
+     {
+      "t": "grandmother",
+      "i": 3
+     },
+     {
+      "t": "aunt",
+      "i": 2
+     }
+    ],
+    "key": 12
+   },
+   {
+    "type": "quiz",
+    "prompt": "Boşluğu doldur",
+    "q": "My father's father is my ___.",
+    "options": [
+     {
+      "t": "grandfather",
+      "i": 0
+     },
+     {
+      "t": "son",
+      "i": 3
+     },
+     {
+      "t": "uncle",
+      "i": 2
+     },
+     {
+      "t": "brother",
+      "i": 1
+     }
+    ],
+    "key": 13
+   }
+  ]
+ },
+ "cases": [
+  {
+   "key": 0,
+   "type": "choice",
+   "correct_chosen": "anne",
+   "graded_correct": {
+    "is_correct": true,
+    "typo": false,
+    "correct_text": "anne",
+    "explain": ""
+   },
+   "graded_wrong": {
+    "is_correct": false,
+    "typo": false,
+    "correct_text": "anne",
+    "explain": ""
+   }
+  },
+  {
+   "key": 1,
+   "type": "choice",
+   "correct_chosen": "büyükbaba",
+   "graded_correct": {
+    "is_correct": true,
+    "typo": false,
+    "correct_text": "büyükbaba",
+    "explain": ""
+   },
+   "graded_wrong": {
+    "is_correct": false,
+    "typo": false,
+    "correct_text": "büyükbaba",
+    "explain": ""
+   }
+  },
+  {
+   "key": 2,
+   "type": "choice",
+   "correct_chosen": "uncle",
+   "graded_correct": {
+    "is_correct": true,
+    "typo": false,
+    "correct_text": "uncle",
+    "explain": ""
+   },
+   "graded_wrong": {
+    "is_correct": false,
+    "typo": false,
+    "correct_text": "uncle",
+    "explain": ""
+   }
+  },
+  {
+   "key": 3,
+   "type": "match",
+   "correct_chosen": 0,
+   "graded_correct": {
+    "is_correct": true,
+    "typo": false,
+    "correct_text": "",
+    "explain": ""
+   },
+   "graded_wrong": {
+    "is_correct": false,
+    "typo": false,
+    "correct_text": "",
+    "explain": ""
+   }
+  },
+  {
+   "key": 4,
+   "type": "listen",
+   "correct_chosen": "father",
+   "graded_correct": {
+    "is_correct": true,
+    "typo": false,
+    "correct_text": "father",
+    "explain": ""
+   },
+   "graded_wrong": {
+    "is_correct": false,
+    "typo": false,
+    "correct_text": "father",
+    "explain": ""
+   }
+  },
+  {
+   "key": 5,
+   "type": "order",
+   "correct_chosen": [
+    2,
+    1,
+    0,
+    4,
+    3
+   ],
+   "graded_correct": {
+    "is_correct": true,
+    "typo": false,
+    "correct_text": "Do you have any brothers?",
+    "explain": ""
+   },
+   "graded_wrong": {
+    "is_correct": false,
+    "typo": false,
+    "correct_text": "Do you have any brothers?",
+    "explain": ""
+   }
+  },
+  {
+   "key": 6,
+   "type": "quiz",
+   "correct_chosen": 3,
+   "graded_correct": {
+    "is_correct": true,
+    "typo": false,
+    "correct_text": "This is my father. His name is Ahmet.",
+    "explain": "İsimden önce iyelik sıfatı 'my' gelir."
+   },
+   "graded_wrong": {
+    "is_correct": false,
+    "typo": false,
+    "correct_text": "This is my father. His name is Ahmet.",
+    "explain": "İsimden önce iyelik sıfatı 'my' gelir."
+   }
+  },
+  {
+   "key": 7,
+   "type": "quiz",
+   "correct_chosen": 1,
+   "graded_correct": {
+    "is_correct": true,
+    "typo": false,
+    "correct_text": "She has two brothers and one sister.",
+    "explain": "He, she ve it ile 'have' yerine 'has' kullanılır."
+   },
+   "graded_wrong": {
+    "is_correct": false,
+    "typo": false,
+    "correct_text": "She has two brothers and one sister.",
+    "explain": "He, she ve it ile 'have' yerine 'has' kullanılır."
+   }
+  },
+  {
+   "key": 8,
+   "type": "choice",
+   "correct_chosen": "Annemle babam Bursa'da yaşıyor.",
+   "graded_correct": {
+    "is_correct": true,
+    "typo": false,
+    "correct_text": "Annemle babam Bursa'da yaşıyor.",
+    "explain": ""
+   },
+   "graded_wrong": {
+    "is_correct": false,
+    "typo": false,
+    "correct_text": "Annemle babam Bursa'da yaşıyor.",
+    "explain": ""
+   }
+  },
+  {
+   "key": 9,
+   "type": "dialogue",
+   "correct_chosen": "No, but I have one older sister.",
+   "graded_correct": {
+    "is_correct": true,
+    "typo": false,
+    "correct_text": "No, but I have one older sister. (Hayır ama bir ablam var.)",
+    "explain": ""
+   },
+   "graded_wrong": {
+    "is_correct": false,
+    "typo": false,
+    "correct_text": "No, but I have one older sister. (Hayır ama bir ablam var.)",
+    "explain": ""
+   }
+  },
+  {
+   "key": 10,
+   "type": "type",
+   "correct_chosen": "aunt",
+   "graded_correct": {
+    "is_correct": true,
+    "typo": false,
+    "correct_text": "aunt",
+    "explain": ""
+   },
+   "graded_wrong": {
+    "is_correct": false,
+    "typo": false,
+    "correct_text": "aunt",
+    "explain": ""
+   }
+  },
+  {
+   "key": 11,
+   "type": "order",
+   "correct_chosen": [
+    3,
+    2,
+    4,
+    1,
+    0
+   ],
+   "graded_correct": {
+    "is_correct": true,
+    "typo": false,
+    "correct_text": "I have one older sister.",
+    "explain": ""
+   },
+   "graded_wrong": {
+    "is_correct": false,
+    "typo": false,
+    "correct_text": "I have one older sister.",
+    "explain": ""
+   }
+  },
+  {
+   "key": 12,
+   "type": "quiz",
+   "correct_chosen": 2,
+   "graded_correct": {
+    "is_correct": true,
+    "typo": false,
+    "correct_text": "My mother's sister is my aunt.",
+    "explain": "Annenin kız kardeşi teyzedir: aunt."
+   },
+   "graded_wrong": {
+    "is_correct": false,
+    "typo": false,
+    "correct_text": "My mother's sister is my aunt.",
+    "explain": "Annenin kız kardeşi teyzedir: aunt."
+   }
+  },
+  {
+   "key": 13,
+   "type": "quiz",
+   "correct_chosen": 0,
+   "graded_correct": {
+    "is_correct": true,
+    "typo": false,
+    "correct_text": "My father's father is my grandfather.",
+    "explain": "Babanın babası büyükbabadır: grandfather."
+   },
+   "graded_wrong": {
+    "is_correct": false,
+    "typo": false,
+    "correct_text": "My father's father is my grandfather.",
+    "explain": "Babanın babası büyükbabadır: grandfather."
+   }
+  }
+ ]
+}

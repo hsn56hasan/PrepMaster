@@ -2,7 +2,7 @@
 // içerik (soru bankası), site duyurusu, yönetici kayıtları ve sistem.
 // admin.html içindeki esc(), adminFetch(), showAdminToast(), getUniLabel() fonksiyonlarını kullanır.
 (function () {
-  const TABS = ["overview", "students", "orders", "support", "consents", "content", "announcement", "errors", "audit", "system"];
+  const TABS = ["overview", "students", "orders", "support", "consents", "content", "announcement", "league", "errors", "audit", "system"];
   const ORDER_STATUS = {
     success: ["Başarılı", "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"],
     pending: ["Bekliyor", "bg-amber-500/15 text-amber-300 border-amber-500/30"],
@@ -16,6 +16,7 @@
     student_delete: "Öğrenci silindi",
     self_delete: "Öğrenci hesabını kendisi sildi",
     error_resolve: "Hata kaydı çözüldü/yeniden açıldı",
+    league_decision: "Lig ödülü onaylandı/reddedildi",
     ticket_update: "Destek talebi güncellendi",
     announcement_update: "Site duyurusu güncellendi",
     question_update: "Soru düzeltildi/gizlendi",
@@ -86,7 +87,7 @@
     if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
     const loaders = {
       overview: loadOverview, orders: loadOrders, support: loadSupport, consents: loadConsents,
-      content: loadContent, announcement: loadAnnouncement, audit: loadAudit, errors: loadErrors,
+      content: loadContent, announcement: loadAnnouncement, audit: loadAudit, errors: loadErrors, league: loadLeagueAdmin,
     };
     if (loaders[name]) loaders[name]().catch((e) => showAdminToast("Hata: " + e.message, "rose"));
     if (window.lucide) window.lucide.createIcons();
@@ -359,6 +360,56 @@
     }
   }
 
+  // ---------------- Haftalık lig ----------------
+  const LEAGUE_STATUS = {
+    pending: ["Onay bekliyor", "bg-amber-500/15 text-amber-300"],
+    approved: ["Onaylandı (öğrenci paketi seçmedi)", "bg-emerald-500/15 text-emerald-300"],
+    redeemed: ["Ödül kullanıldı", "bg-sky-500/15 text-sky-300"],
+    rejected: ["Reddedildi", "bg-rose-500/15 text-rose-300"],
+  };
+
+  async function loadLeagueAdmin() {
+    const status = $("league-admin-status").value;
+    const d = await getJson("/api/admin/league?status=" + encodeURIComponent(status));
+    if (status === "pending") {
+      const b = $("league-nav-badge");
+      const n = (d.results || []).length;
+      if (b) { b.textContent = String(n || ""); b.classList.toggle("hidden", !n); }
+    }
+    const rows = d.results || [];
+    $("league-admin-list").innerHTML = rows.length ? rows.map((r) => {
+      const [label, cls] = LEAGUE_STATUS[r.status] || [r.status, "bg-slate-800 text-slate-300"];
+      return `<div class="p-4 bg-slate-900 border border-slate-800 rounded-2xl space-y-2">
+        <div class="flex flex-wrap items-center gap-2 text-[11px]">
+          <span class="px-2 py-0.5 rounded-md font-black bg-amber-500/20 text-amber-200">${esc(r.rank)}. sıra</span>
+          <span class="font-bold text-white">${esc(r.league_name)} ligi</span>
+          <span class="text-slate-400">${esc(r.week)}</span>
+          <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 font-black">${esc(r.xp)} XP</span>
+          <span class="px-2 py-0.5 rounded-md font-bold ${cls}">${esc(label)}</span>
+        </div>
+        <div class="text-xs text-slate-300">Takma ad: <strong class="text-white">${esc(r.nickname)}</strong> • ${esc(r.full_name || "-")} • ${esc(r.email || "-")} • <button class="text-indigo-300 hover:underline" onclick="openStudentDetail(${Number(r.user_id)})">öğrenci #${esc(r.user_id)}</button></div>
+        ${r.reward_university_name ? `<div class="text-[11px] text-sky-300">Açılan paket: ${esc(r.reward_university_name)}</div>` : ""}
+        ${r.note ? `<div class="text-[11px] text-slate-400">Not: ${esc(r.note)}</div>` : ""}
+        ${r.status === "redeemed" ? "" : `<div class="flex flex-wrap gap-2 pt-1">
+          <input id="league-note-${Number(r.id)}" maxlength="300" placeholder="Not (isteğe bağlı)" class="flex-1 min-w-[180px] px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-[11px] text-slate-200">
+          ${r.status !== "approved" ? `<button onclick="decideLeague(${Number(r.id)}, true)" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-[11px] font-black">Onayla</button>` : ""}
+          ${r.status !== "rejected" ? `<button onclick="decideLeague(${Number(r.id)}, false)" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-[11px] font-black">Reddet</button>` : ""}
+        </div>`}
+      </div>`;
+    }).join("") : `<div class="p-8 text-center text-xs text-slate-500 bg-slate-900 border border-slate-800 rounded-2xl">Kayıt yok. Kazananlar hafta bittikten sonra (pazartesi) burada görünür; ligde en az ${esc(d.min_players)} katılımcı olmalı.</div>`;
+  }
+
+  async function decideLeague(id, approve) {
+    try {
+      const note = ($("league-note-" + id) || {}).value || "";
+      await sendJson(`/api/admin/league/results/${id}`, "POST", { approve, note });
+      showAdminToast(approve ? "✓ Ödül onaylandı; öğrenci paketini panelinden seçebilir." : "Ödül reddedildi.");
+      loadLeagueAdmin();
+    } catch (err) {
+      showAdminToast("Hata: " + err.message, "rose");
+    }
+  }
+
   // ---------------- Hatalar ----------------
   const ERROR_KIND = { server: ["Sunucu", "bg-rose-500/15 text-rose-300"], web: ["Tarayıcı", "bg-sky-500/15 text-sky-300"], mobile: ["Mobil", "bg-amber-500/15 text-amber-300"] };
 
@@ -458,7 +509,7 @@
   }
 
   Object.assign(window, {
-    adminShowTab, saveTicket, loadErrors, resolveError, loadOrders, loadSupport, loadContent, toggleQuestionHidden, openQuestionEditor,
+    adminShowTab, saveTicket, loadErrors, resolveError, loadLeagueAdmin, decideLeague, loadOrders, loadSupport, loadContent, toggleQuestionHidden, openQuestionEditor,
     closeQuestionEditor, saveQuestionEdit, renderAnnouncementPreview, saveAnnouncement, openStudentDetail,
     closeStudentDetail, downloadAdminFile, adminCurrentTab: () => currentTab,
   });

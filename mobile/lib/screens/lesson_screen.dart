@@ -14,6 +14,19 @@ import 'path_screen.dart' show pathIcon;
 typedef BundleLoader = Future<PathResponse> Function(String kind, String? id);
 typedef ResultSender = Future<PathResponse> Function({required String nodeId, required int correct, required int total});
 
+/// Sunucu puanlamalı ders uçları (testlerde sahtesi verilir).
+class LessonServer {
+  final Future<PathResponse> Function(String nodeId) start;
+  final Future<PathResponse> Function(String sessionId, int key, Object? chosen) answer;
+  final Future<PathResponse> Function(String sessionId) finish;
+  const LessonServer({required this.start, required this.answer, required this.finish});
+
+  factory LessonServer.live() {
+    final api = ApiService();
+    return LessonServer(start: api.startPathLesson, answer: api.answerPathLesson, finish: api.finishPathLesson);
+  }
+}
+
 enum _Phase { loading, error, intro, exercise, feedback, outOfHearts, saving, end }
 
 /// Tek ders / ünite tekrarı / karışık tekrar: tanıtım, 13–15 alıştırma, 5 kalp, sonuç.
@@ -22,10 +35,11 @@ class LessonScreen extends StatefulWidget {
   final String kind; // topic | unit | review
   final String? id;
   final BundleLoader? loader; // testler için
-  final ResultSender? sender; // testler için
+  final ResultSender? sender; // testler için (yalnız çevrimdışı ders)
+  final LessonServer? server; // testler için
   final Random? random;
 
-  const LessonScreen({super.key, required this.kind, this.id, this.loader, this.sender, this.random});
+  const LessonScreen({super.key, required this.kind, this.id, this.loader, this.sender, this.server, this.random});
 
   @override
   State<LessonScreen> createState() => _LessonScreenState();
@@ -63,6 +77,13 @@ class _LessonScreenState extends State<LessonScreen> {
   Map<String, dynamic>? _result;
   String? _saveError;
 
+  // Sunucu puanlaması: oturum varsa alıştırmalar ve doğru/yanlış kararı sunucudan gelir.
+  // Bağlantı yoksa ders telefonda üretilip puanlanır (eski yol; lig XP'si yazılmaz).
+  late final LessonServer _server = widget.server ?? LessonServer.live();
+  String? _sessionId;
+  bool _checking = false;
+  bool get _serverMode => _sessionId != null;
+
   @override
   void initState() {
     super.initState();
@@ -97,11 +118,24 @@ class _LessonScreenState extends State<LessonScreen> {
       return;
     }
     _bundle = res.data;
-    _restart();
+    await _restart();
   }
 
-  void _restart() {
-    final list = LessonEngine.build(_bundle!, random: _rnd);
+  Future<void> _restart() async {
+    List<Exercise> list;
+    if (_phase != _Phase.loading) setState(() => _phase = _Phase.loading);
+    final start = await _server.start(_nodeId);
+    if (!mounted) return;
+    if (start.ok && start.data!['session_id'] is String) {
+      _sessionId = start.data!['session_id'] as String;
+      list = [
+        for (final e in (start.data!['exercises'] as List? ?? const []))
+          if (e is Map) Exercise.fromServer(e.cast<String, dynamic>()),
+      ];
+    } else {
+      _sessionId = null;
+      list = LessonEngine.build(_bundle!, random: _rnd);
+    }
     setState(() {
       _queue
         ..clear()
@@ -153,7 +187,7 @@ class _LessonScreenState extends State<LessonScreen> {
 
   bool get _canCheck {
     final ex = _ex;
-    if (ex == null || _phase != _Phase.exercise) return false;
+    if (ex == null || _phase != _Phase.exercise || _checking) return false;
     switch (ex.type) {
       case ExerciseType.choice:
       case ExerciseType.listen:
@@ -169,9 +203,77 @@ class _LessonScreenState extends State<LessonScreen> {
     }
   }
 
+  /// Sunucuya giden cevap: seçenekli türlerde metin, boşluk doldurmada şık kimliği,
+  /// cümle kurmada kelime kimlikleri, eşleştirmede ıskalama sayısı.
+  Object? _chosenFor(Exercise ex) {
+    switch (ex.type) {
+      case ExerciseType.choice:
+      case ExerciseType.listen:
+      case ExerciseType.dialogue:
+        return _selection;
+      case ExerciseType.quiz:
+        final i = ex.options.indexOf(_selection ?? '');
+        return i >= 0 && i < ex.optionIds.length ? ex.optionIds[i] : null;
+      case ExerciseType.order:
+        return [for (final i in _picked) if (i < ex.tokenIds.length) ex.tokenIds[i]];
+      case ExerciseType.type:
+        return _typed.text;
+      case ExerciseType.match:
+        return _misses;
+    }
+  }
+
+  /// Cevabı sunucuya puanlatır; doğru cevap yanıtla açılır. Bağlantı koparsa alıştırma yerinde kalır.
+  /// Atlanan alıştırma için sunucuya gönderilen, hiçbir zaman doğru sayılmayan cevap.
+  Object? _skipChosen(Exercise ex) {
+    switch (ex.type) {
+      case ExerciseType.quiz:
+        return -1;
+      case ExerciseType.order:
+        return const <int>[];
+      case ExerciseType.match:
+        return 99;
+      default:
+        return '';
+    }
+  }
+
+  Future<bool> _gradeOnServer(Exercise ex, {bool skip = false, void Function(bool ok, bool typo)? onGraded}) async {
+    setState(() => _checking = true);
+    final res = await _server.answer(_sessionId!, ex.key, skip ? _skipChosen(ex) : _chosenFor(ex));
+    if (!mounted) return false;
+    setState(() => _checking = false);
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.error ?? 'Cevap gönderilemedi. Bağlantını kontrol edip tekrar dene.')),
+      );
+      return false;
+    }
+    final d = res.data!;
+    _ex = ex.revealed(correctText: '${d['correct_text'] ?? ''}', explain: d['explain'] as String?);
+    onGraded?.call(d['is_correct'] == true, d['typo'] == true);
+    return true;
+  }
+
+  /// "Atla": yanlış sayılır. Sunucu modunda sunucuya da yanlış olarak bildirilir ve doğru cevap açılır;
+  /// yoksa sunucu, sonradan doğru çözülen atlanmış alıştırmayı ilk denemede doğru sayardı.
+  void _skip() {
+    final ex = _ex;
+    if (ex == null || _checking || _phase != _Phase.exercise) return;
+    if (_serverMode) {
+      _gradeOnServer(ex, skip: true, onGraded: (ok, typo) => _feedback(false));
+      return;
+    }
+    _feedback(false);
+  }
+
   void _check() {
     final ex = _ex;
     if (ex == null || !_canCheck) return;
+    if (_serverMode) {
+      _gradeOnServer(ex, onGraded: (ok, typo) => _feedback(ok, typo: typo));
+      return;
+    }
     var ok = false, typo = false;
     switch (ex.type) {
       case ExerciseType.choice:
@@ -250,13 +352,24 @@ class _LessonScreenState extends State<LessonScreen> {
       });
       if (_matched.length == _ex!.pairs.length) {
         // Eşleştirmede yanlış dokunuş kalp götürmez; birden fazla hata ilk deneme doğrusunu bozar
-        if (_misses > 1) _firstWrong.add(_ex!.key);
-        setState(() {
-          _done += 1;
-          _ok = true;
-          _typo = false;
-          _phase = _Phase.feedback;
-        });
+        void tamam() {
+          if (_misses > 1) _firstWrong.add(_ex!.key);
+          setState(() {
+            _done += 1;
+            _ok = true;
+            _typo = false;
+            _phase = _Phase.feedback;
+          });
+        }
+
+        if (_serverMode) {
+          // Iskalama sayısı sunucuya bildirilir (ders sonucunu sunucu hesaplar).
+          _gradeOnServer(_ex!).then((sent) {
+            if (sent && mounted) tamam();
+          });
+        } else {
+          tamam();
+        }
       }
     } else {
       setState(() {
@@ -271,8 +384,14 @@ class _LessonScreenState extends State<LessonScreen> {
   Future<void> _finish() async {
     setState(() => _phase = _Phase.saving);
     final correct = _total - _firstWrong.length;
-    final sender = widget.sender ?? ApiService().postPathResult;
-    final res = await sender(nodeId: _nodeId, correct: correct, total: _total);
+    final PathResponse res;
+    if (_serverMode) {
+      // Sonucu sunucu kendi tuttuğu cevaplardan hesaplar; yıldız, XP ve lig XP'si orada yazılır.
+      res = await _server.finish(_sessionId!);
+    } else {
+      final sender = widget.sender ?? ApiService().postPathResult;
+      res = await sender(nodeId: _nodeId, correct: correct, total: _total);
+    }
     if (!mounted) return;
     setState(() {
       _phase = _Phase.end;
@@ -1036,7 +1155,7 @@ class _LessonScreenState extends State<LessonScreen> {
         break;
       case _Phase.exercise:
         child = Row(children: [
-          _secondary('Atla', () => _feedback(false), key: const Key('lesson_skip')),
+          _secondary('Atla', _skip, key: const Key('lesson_skip')),
           const SizedBox(width: 10),
           if (_ex?.type != ExerciseType.match)
             Expanded(child: _primary('Kontrol et', _canCheck ? _check : null, key: const Key('lesson_check')))
