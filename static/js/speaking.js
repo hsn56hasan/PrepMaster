@@ -281,7 +281,14 @@ async function evaluateSpeakingTranscript() {
       })
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (resultsContainer && window.aiEvalErrorHtml) {
+        resultsContainer.innerHTML = window.aiEvalErrorHtml(res.status, data.detail);
+        if (window.lucide) window.lucide.createIcons();
+      }
+      return;
+    }
     renderSpeakingEvaluationResult(data);
   } catch (err) {
     console.error("Speaking evaluation error:", err);
@@ -458,7 +465,7 @@ function renderSpeakingEvaluationResult(data) {
           <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Yeniden Dene
         </button>
       </div>
-
+      ${window.aiQuotaLineHtml ? window.aiQuotaLineHtml(data.daily_quota) : ""}
     </div>
   `;
 

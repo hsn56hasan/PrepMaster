@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../models/listening_track.dart';
 import '../services/api_service.dart';
+import '../services/lecture_audio.dart';
+import '../services/speech_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/level_selector.dart';
 
@@ -381,17 +383,83 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
   bool _isSubmitted = false;
   int _score = 0;
 
+  // Gerçek MP3 oynatıcı (yoksa ya da yüklenemezse metin telefonun sesiyle okunur).
+  LectureAudioBackend? _audio;
+  bool _audioReady = false;
+  bool _audioLoading = false;
+  String? _audioError;
+  int _durationMs = 0;
+  int _positionMs = 0;
+  bool _seeking = false;
+
+  bool get _realAudio => _audio != null && _audioError == null;
+
   @override
   void initState() {
     super.initState();
     _questionsRevealed = widget.track.type != 'note_taking';
+    final url = allowedAudioUrl(widget.track.audioUrl);
+    if (url != null) {
+      final audio = createLectureAudioBackend();
+      _audio = audio;
+      _audioLoading = true;
+      audio.setListeners(
+        onPrepared: (durationMs) {
+          if (!mounted) return;
+          setState(() {
+            _audioReady = true;
+            _audioLoading = false;
+            _durationMs = durationMs;
+          });
+        },
+        onCompleted: _onAudioCompleted,
+        onError: (_) => _onAudioFailed(),
+      );
+      audio.load(url).catchError((Object _) => _onAudioFailed());
+    }
   }
 
   @override
   void dispose() {
     _audioTimer?.cancel();
+    _audio?.release();
+    if (!_realAudio) SpeechService.instance.stop();
     _notesController.dispose();
     super.dispose();
+  }
+
+  void _onAudioFailed() {
+    if (!mounted) return;
+    _audioTimer?.cancel();
+    setState(() {
+      _audioError = 'Ses kaydı yüklenemedi (internet bağlantını kontrol et). Metin şimdilik telefonun sesiyle okunacak.';
+      _audioLoading = false;
+      _isPlaying = false;
+    });
+  }
+
+  void _onAudioCompleted() {
+    if (!mounted) return;
+    _audioTimer?.cancel();
+    setState(() {
+      _isPlaying = false;
+      _playbackProgress = 1.0;
+      _positionMs = _durationMs;
+    });
+  }
+
+  Future<void> _pollAudio() async {
+    final audio = _audio;
+    if (audio == null) return;
+    try {
+      final st = await audio.state();
+      if (!mounted || _seeking) return;
+      setState(() {
+        _positionMs = st.positionMs;
+        if (st.durationMs > 0) _durationMs = st.durationMs;
+        if (_durationMs > 0) _playbackProgress = (_positionMs / _durationMs).clamp(0.0, 1.0);
+      });
+    } catch (_) {}
   }
 
   void _toggleAudio() {
@@ -402,7 +470,28 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
     }
   }
 
-  void _startAudio() {
+  Future<void> _startAudio() async {
+    final audio = _audio;
+    if (_realAudio && audio != null) {
+      if (!_audioReady) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ses kaydı yükleniyor, birkaç saniye sonra tekrar dokunun.')),
+        );
+        return;
+      }
+      if (_playbackProgress >= 1.0) await audio.seek(0);
+      await audio.setSpeed(_playbackRate);
+      final started = await audio.play();
+      if (!started || !mounted) return;
+      setState(() => _isPlaying = true);
+      _audioTimer?.cancel();
+      _audioTimer = Timer.periodic(const Duration(milliseconds: 300), (_) => _pollAudio());
+      return;
+    }
+
+    // Yedek: kayıt yok ya da yüklenemedi; metin telefonun konuşma motoruyla okunur.
+    if (_playbackProgress >= 1.0) _playbackProgress = 0.0;
+    SpeechService.instance.speak(widget.track.audioScript, slow: _playbackRate < 1.0);
     setState(() => _isPlaying = true);
     _audioTimer?.cancel();
     _audioTimer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
@@ -421,6 +510,11 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
 
   void _pauseAudio() {
     _audioTimer?.cancel();
+    if (_realAudio) {
+      _audio?.pause();
+    } else if (_isPlaying) {
+      SpeechService.instance.stop();
+    }
     setState(() => _isPlaying = false);
   }
 
@@ -550,7 +644,9 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
                                 ? '▶ Dinleniyor... Notlarınızı alın'
                                 : (_playbackProgress >= 1.0
                                       ? '✓ Dinleme Bitti'
-                                      : 'Oynatmak için dokunun'),
+                                      : (_audioLoading
+                                            ? 'Ses kaydı yükleniyor...'
+                                            : 'Oynatmak için dokunun')),
                             style: TextStyle(
                               fontSize: 11,
                               color: _isPlaying
@@ -582,8 +678,14 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
                     value: _playbackProgress.clamp(0.0, 1.0),
                     onChanged: (val) {
                       setState(() {
+                        _seeking = true;
                         _playbackProgress = val;
+                        if (_realAudio) _positionMs = (val * _durationMs).round();
                       });
+                    },
+                    onChangeEnd: (val) {
+                      _seeking = false;
+                      if (_realAudio && _audioReady) _audio?.seek((val * _durationMs).round());
                     },
                   ),
                 ),
@@ -592,7 +694,9 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      '${(t.lectureDurationSeconds * _playbackProgress).round()}s / ${t.lectureDurationSeconds}s',
+                      _realAudio && _durationMs > 0
+                          ? '${formatAudioTime(_positionMs)} / ${formatAudioTime(_durationMs)}'
+                          : '${(t.lectureDurationSeconds * _playbackProgress).round()}s / ${t.lectureDurationSeconds}s',
                       style: const TextStyle(
                         fontSize: 11,
                         color: Colors.white60,
@@ -613,6 +717,20 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
                     ),
                   ],
                 ),
+                if (_audioError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _audioError!,
+                    key: const Key('listening-audio-error'),
+                    style: const TextStyle(fontSize: 11, color: Colors.amberAccent),
+                  ),
+                ] else if (_audio == null) ...[
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Bu parçanın ses kaydı yok; metin telefonun sesiyle okunur.',
+                    style: TextStyle(fontSize: 11, color: Colors.white60),
+                  ),
+                ],
               ],
             ),
           ),
@@ -948,6 +1066,7 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
     return InkWell(
       onTap: () {
         setState(() => _playbackRate = rate);
+        if (_realAudio) _audio?.setSpeed(rate);
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

@@ -6,7 +6,7 @@ import 'api_service.dart';
 import 'auth_http.dart';
 
 /// Uygulama sürümü: pubspec.yaml'daki `version` ile aynı tutulmalı (hata kayıtlarında görünür).
-const String kAppVersion = '2.3.3';
+const String kAppVersion = '2.3.4';
 
 /// Mobil uygulamada yakalanmayan hataları sunucuya bildirir (/api/client-errors, tür "mobile").
 /// Oturum başına en fazla [maxReports] bildirim, aynı hata bir kez. Bildirim başarısız olursa sessizce geçer.

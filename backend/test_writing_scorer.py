@@ -27,6 +27,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from backend.app import app  # noqa: E402
 import backend.database as db  # noqa: E402
 import backend.security as sec  # noqa: E402
+import ai_quota  # noqa: E402
 
 KISA = "This is a short text."
 
@@ -55,17 +56,28 @@ class TestYazmaPuanlayici(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db.init_db()
-        cls.client = TestClient(app)
+        ai_quota.init_quota_tables()
+        # Uç giriş istiyor (01.12.2026); varsayılan öğrenci hesabı (ID 1) ile puanlanır.
+        token = sec.create_session_token(1, "ituhazirlik", "ogrenci@itu.edu.tr")[0]
+        cls.client = TestClient(app, headers={"Authorization": "Bearer " + token})
 
     def setUp(self):
         sec.rate_limiter.reset()
+        conn = db.get_db()
+        with conn:
+            conn.execute("DELETE FROM ai_usage WHERE user_id = 1")
+        conn.close()
 
     def _puanla(self, metin, **ek):
         govde = {"essay": metin}
         govde.update(ek)
         res = self.client.post("/api/writing/evaluate", json=govde)
         self.assertEqual(res.status_code, 200, res.text)
-        return res.json()
+        d = res.json()
+        # Günlük hak bilgisi puanlamanın parçası değil (test_ai_quota.py ayrıca denetliyor).
+        self.assertIn("daily_quota", d)
+        d.pop("daily_quota")
+        return d
 
     # ------------------------------------------------------------ sabit çıktılar
     def test_cok_kisa_metin_sabit_yanit_doner(self):
@@ -151,15 +163,10 @@ class TestYazmaPuanlayici(unittest.TestCase):
         b = self._puanla(ORTA, university_id="boun", level="A1", prompt="Konu B")
         self.assertEqual(a, b, "Artık üniversiteye göre puanlanıyorsa bu testi güncelleyin.")
 
-    def test_uc_SU_AN_giris_istemiyor(self):
-        """BİLİNEN EKSİK: kimlik doğrulaması yok, tek koruma hız sınırı.
-
-        Ücretli bir model (EVREN) bağlanmadan önce giriş zorunlu hale getirilmeli;
-        o yapıldığında bu test bilerek güncellenecek.
-        """
-        res = self.client.post("/api/writing/evaluate", json={"essay": ORTA})
-        self.assertEqual(res.status_code, 200,
-                         "Uç artık giriş istiyorsa bu testi güncelleyin.")
+    def test_uc_giris_istiyor(self):
+        """Girişsiz istek puanlanmaz (01.12.2026'dan beri; önceden tek koruma hız sınırıydı)."""
+        res = TestClient(app).post("/api/writing/evaluate", json={"essay": ORTA})
+        self.assertEqual(res.status_code, 401)
 
 
 if __name__ == "__main__":

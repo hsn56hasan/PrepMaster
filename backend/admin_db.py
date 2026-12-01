@@ -20,7 +20,7 @@ QUESTION_PATCH_FIELDS = ("question", "options", "correct_answer", "explanation_t
 # (vergi mevzuatı ve KVKK ispat yükü nedeniyle) saklanır; Aydınlatma Metni'ndeki saklama sürelerine bakın.
 USER_DATA_TABLES = (
     "student_verifications", "exam_attempts", "vocab_progress", "question_bookmarks", "mistake_vault",
-    "question_progress", "daily_activity", "lesson_progress",
+    "question_progress", "daily_activity", "lesson_progress", "ai_usage",
 )
 
 

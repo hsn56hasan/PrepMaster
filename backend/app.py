@@ -73,6 +73,12 @@ from email_service import (
     send_account_deleted_email,
     send_admin_alert_email,
 )
+from ai_quota import (
+    consume as consume_ai_quota,
+    get_usage as get_ai_usage,
+    init_quota_tables,
+    limit_message as ai_limit_message,
+)
 from monitoring import (
     init_monitoring_tables, record_error, list_errors, resolve_error, error_summary, send_error_alert,
     app_version, STARTED_AT, database_ok, scrub as _scrub,
@@ -541,6 +547,7 @@ def load_json(filename: str):
 
 init_admin_tables()
 init_monitoring_tables()
+init_quota_tables()
 # Silinen hesabın oturum belirteci her uçta reddedilsin (security.require_current_user bu kontrolü çağırır).
 set_user_exists_check(user_exists)
 
@@ -572,6 +579,7 @@ def startup_event():
     init_db()
     init_admin_tables()
     init_monitoring_tables()
+    init_quota_tables()
     universities_data = load_json("universities.json")
     questions_raw = load_json("questions.json")
     rebuild_questions_data()
@@ -1945,6 +1953,7 @@ WRITING_PDF_MAX_PAGES = 10
 
 @app.post("/api/writing/extract-pdf")
 async def writing_extract_pdf_endpoint(request: Request, file: UploadFile = File(...), _=Depends(rate_limit_ai_writing)):
+    _current_user_id(request)
     """Writing için yüklenen PDF'ten metni çıkarır. Yalnızca PDF kabul edilir; fotoğraflar tarayıcıda okunur.
     Dosya diske yazılmaz ve saklanmaz."""
     require_current_user(request)
@@ -1977,8 +1986,42 @@ async def writing_extract_pdf_endpoint(request: Request, file: UploadFile = File
     return {"text": cleaned, "pages": len(pages), "word_count": len(re.findall(r"\b[A-Za-z0-9'-]+\b", cleaned))}
 
 
+# Değerlendirme hakkı harcanması için gereken en az kelime: daha kısa metin modele gönderilmez
+# (sabit "çok kısa" geri bildirimi döner), öğrencinin günlük hakkı da gitmez.
+WRITING_MIN_WORDS_FOR_QUOTA = 30
+SPEAKING_MIN_WORDS_FOR_QUOTA = 10
+
+
+def _ai_quota(uid: int, kind: str) -> Dict[str, Any]:
+    """Günlük yapay zeka hakkından bir tane harcar; hak dolmuşsa 429 döner."""
+    status_ = consume_ai_quota(uid, kind)
+    if not status_["allowed"]:
+        raise HTTPException(status_code=429, detail=ai_limit_message(kind, status_["limit"]))
+    status_.pop("allowed", None)
+    return status_
+
+
+@app.get("/api/ai/quota")
+def ai_quota_status(request: Request):
+    """Öğrencinin bugünkü writing/speaking değerlendirme hakları."""
+    uid = _current_user_id(request)
+    return {"writing": get_ai_usage(uid, "writing"), "speaking": get_ai_usage(uid, "speaking")}
+
+
 @app.post("/api/writing/evaluate")
 def evaluate_essay_endpoint(req: EssayEvaluateRequest, request: Request, _=Depends(rate_limit_ai_writing)):
+    # Giriş zorunlu: değerlendirme dış dil modeline bağlandığında her istek ücretli olacak.
+    uid = _current_user_id(request)
+    if len(re.findall(r"\b[A-Za-z0-9'-]+\b", req.essay)) >= WRITING_MIN_WORDS_FOR_QUOTA:
+        quota = _ai_quota(uid, "writing")
+    else:
+        quota = get_ai_usage(uid, "writing")
+    result = _evaluate_essay(req, request)
+    result["daily_quota"] = quota
+    return result
+
+
+def _evaluate_essay(req: EssayEvaluateRequest, request: Request) -> Dict[str, Any]:
     _record_study(request)
     import re
     text = req.essay.strip()
@@ -2825,6 +2868,17 @@ def get_speaking_task(task_id: str, request: Request):
 
 @app.post("/api/speaking/evaluate")
 def evaluate_speaking(req: SpeakingEvaluateRequest, request: Request, _=Depends(rate_limit_ai_speaking)):
+    uid = _current_user_id(request)
+    if len(re.findall(r"\b[A-Za-z']+\b", req.transcript or "")) >= SPEAKING_MIN_WORDS_FOR_QUOTA:
+        quota = _ai_quota(uid, "speaking")
+    else:
+        quota = get_ai_usage(uid, "speaking")
+    result = _evaluate_speaking(req, request)
+    result["daily_quota"] = quota
+    return result
+
+
+def _evaluate_speaking(req: SpeakingEvaluateRequest, request: Request) -> Dict[str, Any]:
     _record_study(request)
     text = (req.transcript or "").strip()
     words = re.findall(r"\b[A-Za-z']+\b", text)
@@ -3148,7 +3202,7 @@ def get_mobile_app_info():
     return {
         "available": apk_path is not None,
         "app_name": "PrepKampüs Mobil (Android)",
-        "version": "2.3.3",
+        "version": "2.3.4",
         "build_type": "Release (ARM64)",
         "filename": "PrepKampus-v2.3-Android.apk",
         "size_mb": size_mb,

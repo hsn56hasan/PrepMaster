@@ -139,6 +139,26 @@ function setEssayUploadStatus(kind, html) {
   el.classList.remove("hidden");
 }
 
+// ---- Yapay zeka değerlendirmesi: hata kutusu ve günlük hak satırı (speaking.js de kullanır) ----
+// Sunucu girişsiz isteğe 401, günlük hak dolunca 429 döner; bu yanıtlar sonuç gibi çizilmemeli.
+function aiEvalErrorHtml(status, detail) {
+  let msg = detail || "Değerlendirme şu an yapılamadı. Biraz sonra tekrar dene.";
+  if (status === 401) msg = "Oturumun sona ermiş. Değerlendirme için tekrar giriş yap.";
+  const title = status === 429 ? "Bugünkü hakkın doldu" : "Değerlendirme yapılamadı";
+  return `<div class="p-5 bg-amber-50 border border-amber-200 rounded-2xl flex items-start gap-3">
+      <i data-lucide="${status === 429 ? "clock" : "alert-triangle"}" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+      <div><div class="text-sm font-black text-amber-800">${title}</div>
+      <p class="text-xs text-amber-800 mt-1">${escapeEssayHtml(msg)}</p></div>
+    </div>`;
+}
+
+function aiQuotaLineHtml(q) {
+  if (!q || typeof q.remaining !== "number") return "";
+  return `<p class="text-[11px] text-slate-500 text-center">Bugün kalan değerlendirme hakkın: <strong>${q.remaining} / ${q.limit}</strong>. Haklar gece yarısı yenilenir.</p>`;
+}
+window.aiEvalErrorHtml = aiEvalErrorHtml;
+window.aiQuotaLineHtml = aiQuotaLineHtml;
+
 function escapeEssayHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
@@ -288,7 +308,15 @@ async function submitEssayForEvaluation() {
       })
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (resultsContainer) {
+        resultsContainer.classList.remove("hidden");
+        resultsContainer.innerHTML = aiEvalErrorHtml(res.status, data.detail);
+        if (window.lucide) window.lucide.createIcons();
+      }
+      return;
+    }
     renderAIEvaluationResults(data);
   } catch (err) {
     console.error("Evaluation error:", err);
@@ -403,6 +431,7 @@ function renderAIEvaluationResults(data) {
         </ul>
       </div>
     </div>
+    ${aiQuotaLineHtml(data.daily_quota)}
   `;
 
   if (window.lucide) window.lucide.createIcons();

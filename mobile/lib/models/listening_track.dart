@@ -54,6 +54,9 @@ class ListeningTrack {
   final List<String> suggestedNotesTr;
   final List<ListeningQuestion> questions;
 
+  /// Gerçek MP3 adresi (ses.prepkampus.com); yoksa boş.
+  final String audioUrl;
+
   ListeningTrack({
     required this.id,
     required this.universityId,
@@ -68,6 +71,7 @@ class ListeningTrack {
     required this.audioScript,
     required this.suggestedNotesTr,
     required this.questions,
+    this.audioUrl = '',
   });
 
   factory ListeningTrack.fromJson(Map<String, dynamic> json) {
@@ -88,6 +92,7 @@ class ListeningTrack {
       audioScript: json['audio_script'] ?? '',
       suggestedNotesTr: rawNotes.map((n) => n.toString()).toList(),
       questions: rawQuestions.map((q) => ListeningQuestion.fromJson(q)).toList(),
+      audioUrl: (json['audio_url'] ?? '').toString(),
     );
   }
 }
