@@ -207,7 +207,9 @@ class _PathScreenState extends State<PathScreen> with SingleTickerProviderStateM
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: PanelColors.text(context))),
       ),
-      pill(Icons.bolt_rounded, AppTheme.accentAmber, '${stats['xp_total'] ?? 0}', 'Toplam XP'),
+      // "Toplam XP" DEĞİL: bu sayı yoldaki ders XP'si ve lig XP'siyle aynı kurallarla işlemiyor
+      // (tekrar çözülen ders yola tam, lige az yazar). Lig XP'si Lig ekranında gösteriliyor.
+      pill(Icons.bolt_rounded, AppTheme.accentAmber, '${stats['xp_total'] ?? 0}', 'Ders XP\'si'),
       const SizedBox(width: 6),
       pill(Icons.check_circle_rounded, AppTheme.brandBlue, '${stats['completed'] ?? 0}/${stats['total'] ?? 0}',
           'Biten ders'),

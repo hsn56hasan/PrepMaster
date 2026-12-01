@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=3" />
   <link rel="shortcut icon" href="/favicon.ico?v=3" />
   <script src="/static/js/error_reporter.js?v=1.0"></script>
-  <link rel="stylesheet" href="/static/css/tailwind.css?v=1.1">
+  <link rel="stylesheet" href="/static/css/tailwind.css?v=1.3">
   <script src="/static/js/theme_palette.js?v=1.1"></script>
   <script src="https://unpkg.com/lucide@1.81.0/dist/umd/lucide.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -205,6 +205,21 @@
       </section>
 
       <section data-admin-tab="content" class="space-y-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-3 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-black text-white">Panelden eklenen içerik</h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Buradan eklediğiniz içerik veritabanında saklanır, yayından sonra da kalır ve web sitesine hemen çıkar. Mobil uygulamanın çevrimdışı havuzu bir sonraki sürümle güncellenir.</p>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" onclick="openNewQuestion()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-black">+ Yeni soru</button>
+              <button type="button" onclick="openNewReadingTask()" class="px-4 py-2 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-black">+ Yeni okuma görevi</button>
+            </div>
+          </div>
+          <div id="added-stats" class="text-[11px] text-slate-400"></div>
+          <div id="added-list" class="space-y-2"></div>
+        </div>
+
         <details class="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-xl" open>
           <summary class="px-6 py-4 cursor-pointer text-sm font-black text-white">Soru bankası dağılımı (kategori × kur)</summary>
           <div class="overflow-x-auto px-4 pb-4"><table id="content-matrix" class="w-full text-xs"></table></div>
@@ -651,6 +666,64 @@
           <button type="button" onclick="closeQuestionEditor()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold">Vazgeç</button>
           <button type="button" onclick="saveQuestionEdit()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black">Kaydet ve yayınla</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Yeni soru ekleme -->
+  <div id="new-question-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-3xl w-full mx-auto my-6 p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <div><h3 class="font-black text-white text-base" id="nq-baslik">Yeni soru</h3><p class="text-[11px] text-slate-400">Kaydedince öğrencilere hemen açılır.</p></div>
+        <button type="button" onclick="closeNewQuestion()" class="p-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-300" aria-label="Kapat"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="grid sm:grid-cols-3 gap-2">
+        <label class="block text-xs font-bold text-slate-300">Havuz<select id="nq-uni" class="mt-1 w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-slate-200 font-semibold"></select></label>
+        <label class="block text-xs font-bold text-slate-300">Kur<select id="nq-level" class="mt-1 w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-slate-200 font-semibold"><option>A1</option><option>A2</option><option>B1</option><option selected>B2</option><option>C1</option><option>C2</option></select></label>
+        <label class="block text-xs font-bold text-slate-300">Kategori<input id="nq-category" list="nq-categories" placeholder="Örn: Reading" class="mt-1 w-full p-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white font-normal"><datalist id="nq-categories"></datalist></label>
+      </div>
+      <label class="block text-xs font-bold text-slate-300">Soru metni<textarea id="nq-question" rows="4" class="mt-1 w-full p-3 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white font-normal"></textarea></label>
+      <div class="space-y-1.5"><div class="text-xs font-bold text-slate-300">Şıklar <span class="text-slate-500 font-normal">(boş bırakılan şık eklenmez)</span></div><div id="nq-options" class="space-y-1.5"></div></div>
+      <label class="block text-xs font-bold text-slate-300">Doğru cevap <select id="nq-answer" class="ml-2 px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-slate-200 font-semibold"></select></label>
+      <label class="block text-xs font-bold text-slate-300">Türkçe çözüm<textarea id="nq-exp-tr" rows="3" class="mt-1 w-full p-3 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white font-normal"></textarea></label>
+      <label class="block text-xs font-bold text-slate-300">Not (yalnızca panelde görünür)<input id="nq-note" maxlength="300" class="mt-1 w-full p-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white font-normal"></label>
+      <div id="nq-msg" class="hidden p-3 rounded-xl text-xs font-bold bg-rose-950/70 border border-rose-700 text-rose-200"></div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+        <button type="button" onclick="closeNewQuestion()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold">Vazgeç</button>
+        <button type="button" onclick="saveNewQuestion()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black">Kaydet ve yayınla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Yeni okuma görevi -->
+  <div id="new-task-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-4xl w-full mx-auto my-6 p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <div><h3 class="font-black text-white text-base" id="nt-baslik">Yeni okuma görevi</h3><p class="text-[11px] text-slate-400">BUEPT tarzı kısa cevap ve eşleştirme görevleri.</p></div>
+        <button type="button" onclick="closeNewReadingTask()" class="p-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-300" aria-label="Kapat"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="grid sm:grid-cols-3 gap-2">
+        <label class="block text-xs font-bold text-slate-300">Havuz<select id="nt-uni" class="mt-1 w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-slate-200 font-semibold"></select></label>
+        <label class="block text-xs font-bold text-slate-300">Kur<select id="nt-level" class="mt-1 w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-slate-200 font-semibold"><option>A1</option><option>A2</option><option>B1</option><option selected>B2</option><option>C1</option><option>C2</option></select></label>
+        <label class="block text-xs font-bold text-slate-300">Görev tipi<select id="nt-type" onchange="renderTaskForm()" class="mt-1 w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-slate-200 font-semibold"><option value="short_answer">Kısa cevap</option><option value="matching">Eşleştirme</option></select></label>
+      </div>
+      <label class="block text-xs font-bold text-slate-300">Başlık<input id="nt-title" placeholder="Örn: Careful Reading: The Return of the Beaver" class="mt-1 w-full p-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white font-normal"></label>
+      <label class="block text-xs font-bold text-slate-300">Yönerge (öğrenciye Türkçe)<textarea id="nt-instruction" rows="2" class="mt-1 w-full p-3 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white font-normal"></textarea></label>
+      <label class="block text-xs font-bold text-slate-300">Metin (İngilizce)<textarea id="nt-passage" rows="8" class="mt-1 w-full p-3 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white font-normal"></textarea></label>
+      <div id="nt-choices-block" class="hidden space-y-1.5">
+        <div class="text-xs font-bold text-slate-300">Seçenekler <span class="text-slate-500 font-normal">(her satır: anahtar | metin — örn "i | A safer method")</span></div>
+        <textarea id="nt-choices" rows="5" oninput="renderTaskQuestions()" class="w-full p-3 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white font-mono"></textarea>
+      </div>
+      <div class="space-y-2">
+        <div class="flex items-center justify-between"><div class="text-xs font-bold text-slate-300">Sorular</div>
+          <button type="button" onclick="addTaskQuestion()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-[11px] font-bold">+ Soru ekle</button></div>
+        <div id="nt-questions" class="space-y-2"></div>
+      </div>
+      <label class="block text-xs font-bold text-slate-300">Not (yalnızca panelde görünür)<input id="nt-note" maxlength="300" class="mt-1 w-full p-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white font-normal"></label>
+      <div id="nt-msg" class="hidden p-3 rounded-xl text-xs font-bold bg-rose-950/70 border border-rose-700 text-rose-200"></div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+        <button type="button" onclick="closeNewReadingTask()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold">Vazgeç</button>
+        <button type="button" onclick="saveNewReadingTask()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black">Kaydet ve yayınla</button>
       </div>
     </div>
   </div>
@@ -1266,6 +1339,6 @@
       }, 15000);
     });
   </script>
-  <script src="/static/js/admin_panel.js?v=1.3"></script>
+  <script src="/static/js/admin_panel.js?v=1.4"></script>
 </body>
 </html>

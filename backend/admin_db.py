@@ -54,6 +54,17 @@ def init_admin_tables() -> None:
                 note TEXT,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP
             );
+            CREATE TABLE IF NOT EXISTS content_items (
+                item_id TEXT PRIMARY KEY,
+                kind TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                hidden INTEGER DEFAULT 0,
+                note TEXT,
+                created_by TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX IF NOT EXISTS idx_content_items_kind ON content_items(kind);
         """)
         cols = _cols(conn, "support_tickets")
         if cols and "admin_note" not in cols:
@@ -402,4 +413,104 @@ def apply_question_overrides(questions: Iterable[Dict[str, Any]], overrides: Dic
         if ov.get("hidden"):
             continue
         out.append({**q, **ov.get("patch", {})})
+    return out
+
+
+# ---------------- Yöneticinin eklediği içerik ----------------
+# NEDEN VERİTABANI, NEDEN data/*.json DEĞİL: Railway'de dosya sistemi her yayında sıfırlanıyor,
+# yalnızca bağlı disk (veritabanı) kalıcı. Panelden eklenen bir soruyu questions.json'a yazsaydık
+# ilk yeniden yayında kaybolurdu. Ayrıca data/*.json dosyalarını doğrudan okuyan testler
+# (ör. test_university_questions "her üniversitede tam 204 soru") bozulmaz: oraya hiç dokunmuyoruz.
+
+CONTENT_KINDS = ("question", "reading_task")
+
+
+def list_content_items(kind: str = "", include_hidden: bool = True) -> List[Dict[str, Any]]:
+    """Yöneticinin eklediği içerikleri döner (en yeni önce)."""
+    conn = get_db()
+    sql = "SELECT item_id, kind, payload_json, hidden, note, created_by, created_at, updated_at FROM content_items"
+    args: List[Any] = []
+    kosullar = []
+    if kind:
+        kosullar.append("kind = ?")
+        args.append(kind)
+    if not include_hidden:
+        kosullar.append("hidden = 0")
+    if kosullar:
+        sql += " WHERE " + " AND ".join(kosullar)
+    sql += " ORDER BY created_at DESC, item_id DESC"
+    rows = conn.execute(sql, args).fetchall()
+    conn.close()
+    out = []
+    for r in rows:
+        try:
+            payload = json.loads(r["payload_json"])
+        except Exception:
+            continue  # bozuk kayıt tüm listeyi düşürmesin
+        out.append({
+            "item_id": r["item_id"], "kind": r["kind"], "payload": payload,
+            "hidden": bool(r["hidden"]), "note": r["note"], "created_by": r["created_by"],
+            "created_at": r["created_at"], "updated_at": r["updated_at"],
+        })
+    return out
+
+
+def get_content_item(item_id: str) -> Optional[Dict[str, Any]]:
+    conn = get_db()
+    r = conn.execute(
+        "SELECT item_id, kind, payload_json, hidden, note, created_by, created_at, updated_at"
+        " FROM content_items WHERE item_id = ?", (item_id,)).fetchone()
+    conn.close()
+    if not r:
+        return None
+    try:
+        payload = json.loads(r["payload_json"])
+    except Exception:
+        return None
+    return {
+        "item_id": r["item_id"], "kind": r["kind"], "payload": payload, "hidden": bool(r["hidden"]),
+        "note": r["note"], "created_by": r["created_by"], "created_at": r["created_at"], "updated_at": r["updated_at"],
+    }
+
+
+def save_content_item(item_id: str, kind: str, payload: Dict[str, Any], hidden: bool = False,
+                      note: str = "", created_by: str = "") -> None:
+    """Ekler ya da günceller. created_at ve created_by ilk kayıtta ne ise o kalır."""
+    if kind not in CONTENT_KINDS:
+        raise ValueError(f"bilinmeyen içerik türü: {kind}")
+    conn = get_db()
+    with conn:
+        conn.execute(
+            """INSERT INTO content_items (item_id, kind, payload_json, hidden, note, created_by)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(item_id) DO UPDATE SET payload_json = excluded.payload_json,
+                   hidden = excluded.hidden, note = excluded.note, updated_at = CURRENT_TIMESTAMP""",
+            (item_id, kind, json.dumps(payload, ensure_ascii=False), 1 if hidden else 0,
+             (note or "")[:300], (created_by or "")[:80]),
+        )
+    conn.close()
+
+
+def delete_content_item(item_id: str) -> bool:
+    conn = get_db()
+    with conn:
+        cur = conn.execute("DELETE FROM content_items WHERE item_id = ?", (item_id,))
+        silindi = cur.rowcount > 0
+    conn.close()
+    return silindi
+
+
+def merge_content_items(base: Iterable[Dict[str, Any]], kind: str) -> List[Dict[str, Any]]:
+    """Dosyadan gelen listeye yöneticinin eklediklerini katar; gizlenenler katılmaz.
+
+    Kimlik çakışırsa dosyadaki kayıt kazanır: `_all_question_map` dict.update kullandığı için
+    çakışan kimlik sessizce birbirini eziyordu, burada ekleme sırasında da engellenir.
+    """
+    out = list(base)
+    mevcut = {x.get("id") for x in out}
+    for kayit in list_content_items(kind, include_hidden=False):
+        gövde = kayit["payload"]
+        if gövde.get("id") in mevcut:
+            continue
+        out.append(gövde)
     return out

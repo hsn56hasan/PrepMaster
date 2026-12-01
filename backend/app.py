@@ -52,6 +52,7 @@ from admin_db import (
     admin_list_tickets, admin_update_ticket, admin_student_detail, admin_students_export_rows,
     admin_marketing_consents, admin_consent_summary, admin_delete_user_everywhere,
     get_setting, set_setting, list_question_overrides, save_question_override, apply_question_overrides,
+    list_content_items, get_content_item, save_content_item, delete_content_item, merge_content_items,
     TICKET_STATUSES,
 )
 from lesson_path import LessonPath, LEVELS as PATH_LEVELS
@@ -560,9 +561,16 @@ set_user_exists_check(user_exists)
 
 
 def rebuild_questions_data() -> None:
-    """Öğrencilere sunulan soru listesi = ham soru bankası + yöneticinin gizleme/düzeltmeleri."""
+    """Öğrencilere sunulan soru listesi = ham soru bankası + yöneticinin gizleme/düzeltmeleri + panelden eklenenler."""
     global questions_data
-    questions_data = apply_question_overrides(questions_raw, list_question_overrides())
+    questions_data = merge_content_items(
+        apply_question_overrides(questions_raw, list_question_overrides()), "question")
+
+
+def rebuild_reading_tasks_data() -> None:
+    """Okuma görevleri = data/reading_tasks.json + panelden eklenenler."""
+    global reading_tasks_data
+    reading_tasks_data = merge_content_items(reading_tasks_raw, "reading_task")
 
 
 universities_data = load_json("universities.json")
@@ -576,13 +584,15 @@ speaking_data = load_json("speaking.json")
 # BUEPT tarzı okuma görevleri (kısa cevap ve eşleştirme). Çoktan seçmeli olmadıkları için
 # questions.json'a KONMAZ: o dosyayı okuyan deneme paketi, yönetici paneli ve mobil 2.3.1
 # her kaydın options taşıdığını varsayıyor.
-reading_tasks_data = load_json("reading_tasks.json")
+reading_tasks_raw = load_json("reading_tasks.json")
+reading_tasks_data = []
+rebuild_reading_tasks_data()
 lesson_path = LessonPath.load(DATA_DIR / "lessons.json")
 
 @app.on_event("startup")
 def startup_event():
     global universities_data, questions_raw, vocabulary_data, writing_guides_data, listening_data, speaking_data
-    global reading_tasks_data
+    global reading_tasks_raw
     init_db()
     init_admin_tables()
     init_monitoring_tables()
@@ -595,7 +605,8 @@ def startup_event():
     writing_guides_data = load_json("writing_guides.json")
     listening_data = load_json("listening.json")
     speaking_data = load_json("speaking.json")
-    reading_tasks_data = load_json("reading_tasks.json")
+    reading_tasks_raw = load_json("reading_tasks.json")
+    rebuild_reading_tasks_data()
     global lesson_path
     lesson_path = LessonPath.load(DATA_DIR / "lessons.json")
     init_db()
@@ -2543,7 +2554,13 @@ def path_overview(request: Request, level: Optional[str] = None):
     uid = _current_user_id(request)
     progress = get_lesson_progress(uid)
     sel = level.upper() if level else None
-    return lesson_path.overview(progress, _path_start_level(uid), sel)
+    ov = lesson_path.overview(progress, _path_start_level(uid), sel)
+    # Konu Yolu'ndaki "Toplam XP" (lesson_progress) ile lig XP'si (xp_events) AYNI sayı değil:
+    # tekrar çözülen ders yola tam XP yazar ama lige günde bir kez az yazar, ayrıca günlük
+    # tavan var ve telefonun kendi bildirdiği sonuç lige hiç girmez. İki sayı ekranda
+    # karşılaştırılabilsin diye lig özeti de buradan gidiyor; ayrı istek gerekmiyor.
+    ov["xp"] = league_mod.xp_summary(uid)
+    return ov
 
 
 @app.get("/api/path/topic/{topic_id}")
@@ -3654,6 +3671,82 @@ class AdminQuestionUpdateRequest(BaseModel):
     note: str = Field("", max_length=300)
 
 
+# ---------------- Panelden içerik ekleme ----------------
+# Doğrulamalar data dosyalarındaki değişmezlerin aynısı. Panelden eklenen içerik
+# öğrencilere dosyadakiyle AYNI yoldan gidiyor; burada gevşek davranırsak bozuk kayıt
+# doğrudan sınava düşer.
+
+ICERIK_KURLARI = ("A1", "A2", "B1", "B2", "C1", "C2")
+
+
+class AdminYeniSoruRequest(BaseModel):
+    university_id: str = Field(..., min_length=1, max_length=50)
+    level: str = Field(..., min_length=2, max_length=2)
+    category: str = Field(..., min_length=2, max_length=60)
+    question: str = Field(..., min_length=5, max_length=6000)
+    options: List[AdminQuestionOption] = Field(..., min_length=2, max_length=6)
+    correct_answer: str = Field(..., min_length=1, max_length=2)
+    explanation_tr: str = Field("", max_length=3000)
+    explanation_en: str = Field("", max_length=3000)
+    note: str = Field("", max_length=300)
+
+    @field_validator("level")
+    @classmethod
+    def kur_gecerli(cls, v: str) -> str:
+        v = (v or "").strip().upper()
+        if v not in ICERIK_KURLARI:
+            raise ValueError("Kur A1-C2 arasında olmalı.")
+        return v
+
+
+class AdminKabulEdilenCevap(BaseModel):
+    text: str = Field(..., min_length=1, max_length=200)
+    variants: List[str] = Field(default_factory=list, max_length=20)
+
+
+class AdminOkumaAltSoru(BaseModel):
+    question: str = Field(..., min_length=3, max_length=1000)
+    # kısa cevap
+    max_words: Optional[int] = Field(None, ge=1, le=20)
+    accepted_answers: Optional[List[AdminKabulEdilenCevap]] = Field(None, min_length=1, max_length=10)
+    # eşleştirme
+    correct_answer: Optional[str] = Field(None, min_length=1, max_length=8)
+    explanation_tr: str = Field("", max_length=2000)
+
+
+class AdminOkumaSecenek(BaseModel):
+    key: str = Field(..., min_length=1, max_length=8)
+    text: str = Field(..., min_length=1, max_length=400)
+
+
+class AdminYeniOkumaGoreviRequest(BaseModel):
+    university_id: str = Field(..., min_length=1, max_length=50)
+    level: str = Field(..., min_length=2, max_length=2)
+    task_type: str = Field(..., min_length=4, max_length=20)
+    title: str = Field(..., min_length=3, max_length=200)
+    instruction: str = Field(..., min_length=10, max_length=2000)
+    passage: str = Field(..., min_length=50, max_length=20000)
+    choices: Optional[List[AdminOkumaSecenek]] = Field(None, min_length=2, max_length=12)
+    questions: List[AdminOkumaAltSoru] = Field(..., min_length=1, max_length=15)
+    note: str = Field("", max_length=300)
+
+    @field_validator("level")
+    @classmethod
+    def kur_gecerli(cls, v: str) -> str:
+        v = (v or "").strip().upper()
+        if v not in ICERIK_KURLARI:
+            raise ValueError("Kur A1-C2 arasında olmalı.")
+        return v
+
+    @field_validator("task_type")
+    @classmethod
+    def tip_gecerli(cls, v: str) -> str:
+        v = (v or "").strip()
+        if v not in ("short_answer", "matching"):
+            raise ValueError("Görev tipi short_answer ya da matching olmalı.")
+        return v
+
+
 ANNOUNCEMENT_KEY = "site_announcement"
 
 
@@ -3865,6 +3958,231 @@ def admin_update_question_endpoint(question_id: str, req: AdminQuestionUpdateReq
     _admin_log(request, "question_update", question_id,
                f"gizli={'evet' if req.hidden else 'hayır'}; alanlar={','.join(patch) or '-'}; {req.note[:80]}")
     return {"success": True, "hidden": req.hidden, "patched_fields": sorted(patch)}
+
+
+def _icerik_kimligi(onek: str) -> str:
+    """Çakışmayan kimlik üretir. Önek bilerek yeni: mevcut testler q-uni-/q-orj-/q-kel-/q-gen-
+    öneklerine göre filtreliyor, panelden eklenen içerik o denetimlere girmemeli."""
+    mevcut = _all_question_map()
+    gorev_kimlikleri = {t.get("id") for t in reading_tasks_data}
+    for _ in range(50):
+        aday = f"{onek}{_uuid.uuid4().hex[:10]}"
+        if aday not in mevcut and aday not in gorev_kimlikleri:
+            return aday
+    raise HTTPException(status_code=500, detail="Kimlik üretilemedi, tekrar deneyin.")
+
+
+def _universite_dogrula(uid: str) -> str:
+    uid = (uid or "").strip()
+    if uid not in {u.get("id") for u in universities_data}:
+        raise HTTPException(status_code=422, detail="Bilinmeyen üniversite.")
+    return uid
+
+
+def _soru_govdesi(req: AdminYeniSoruRequest, item_id: str) -> Dict[str, Any]:
+    secenekler = [o.model_dump() for o in req.options]
+    anahtarlar = [o["key"].strip().upper() for o in secenekler]
+    if len(set(anahtarlar)) != len(anahtarlar):
+        raise HTTPException(status_code=422, detail="Şık harfleri tekrar edemez.")
+    secenekler = [{"key": k, "text": o["text"].strip()} for k, o in zip(anahtarlar, secenekler)]
+    dogru = req.correct_answer.strip().upper()
+    if dogru not in anahtarlar:
+        raise HTTPException(status_code=422, detail="Doğru cevap şıklardan biri olmalı.")
+    govde = {
+        "id": item_id,
+        "university_id": _universite_dogrula(req.university_id),
+        "level": req.level,
+        "category": req.category.strip(),
+        "question": req.question.strip(),
+        "options": secenekler,
+        "correct_answer": dogru,
+    }
+    if req.explanation_tr.strip():
+        govde["explanation_tr"] = req.explanation_tr.strip()
+    if req.explanation_en.strip():
+        govde["explanation_en"] = req.explanation_en.strip()
+    return govde
+
+
+def _okuma_govdesi(req: AdminYeniOkumaGoreviRequest, item_id: str) -> Dict[str, Any]:
+    """reading_tasks.json'daki şemanın aynısını kurar ve aynı değişmezleri zorlar."""
+    govde: Dict[str, Any] = {
+        "id": item_id,
+        "university_id": _universite_dogrula(req.university_id),
+        "level": req.level,
+        "category": "Reading Task",
+        "task_type": req.task_type,
+        "title": req.title.strip(),
+        "instruction": req.instruction.strip(),
+        "passage": req.passage.strip(),
+    }
+    ayirici = "__q" if req.task_type == "short_answer" else "__"
+
+    if req.task_type == "matching":
+        if not req.choices:
+            raise HTTPException(status_code=422, detail="Eşleştirme görevinde seçenek listesi zorunlu.")
+        anahtarlar = [c.key.strip() for c in req.choices]
+        if len(set(anahtarlar)) != len(anahtarlar):
+            raise HTTPException(status_code=422, detail="Seçenek anahtarları tekrar edemez.")
+        govde["allow_reuse"] = False
+        govde["choices"] = [{"key": k, "text": c.text.strip()} for k, c in zip(anahtarlar, req.choices)]
+    else:
+        anahtarlar = []
+
+    sorular = []
+    dogrular = []
+    for i, alt in enumerate(req.questions, 1):
+        sq: Dict[str, Any] = {
+            "id": f"{item_id}{ayirici}{i}",
+            "question_type": req.task_type,
+            "question": alt.question.strip(),
+        }
+        if req.task_type == "short_answer":
+            if not alt.accepted_answers:
+                raise HTTPException(status_code=422, detail=f"{i}. soruda kabul edilen cevap yok.")
+            kabul = []
+            for a in alt.accepted_answers:
+                oge: Dict[str, Any] = {"text": a.text.strip()}
+                varyant = [v.strip() for v in (a.variants or []) if v.strip()]
+                if varyant:
+                    oge["variants"] = varyant
+                kabul.append(oge)
+            azami = int(alt.max_words or 4)
+            # Uç, azami kelimeyi AŞAN cevabı puanlamadan 422 ile reddediyor. Azamiden uzun bir
+            # kabul edilen cevap yazılırsa o cevap hiçbir zaman eşleşemez; burada yakalanmazsa
+            # yönetici sorunu ancak öğrenci yanlış puan aldığında fark eder.
+            for k in kabul:
+                for metin in [k["text"]] + list(k.get("variants") or []):
+                    if len(metin.split()) > azami:
+                        raise HTTPException(
+                            status_code=422,
+                            detail=f"{i}. soru: \"{metin}\" {len(metin.split())} kelime ama azami {azami}. "
+                                   f"Azami kelime sayısını artırın ya da bu cevabı kısaltın.")
+            sq["max_words"] = azami
+            sq["ignore_articles"] = True
+            sq["accepted_answers"] = kabul
+            # Gösterim kopyası ilk kabul edilen cevapla AYNI olmalı (test_reading_tasks bunu kilitliyor).
+            sq["correct_answer"] = kabul[0]["text"]
+        else:
+            dogru = (alt.correct_answer or "").strip()
+            if dogru not in anahtarlar:
+                raise HTTPException(status_code=422, detail=f"{i}. sorunun doğru cevabı seçenekler arasında değil.")
+            sq["correct_answer"] = dogru
+            dogrular.append(dogru)
+        if alt.explanation_tr.strip():
+            sq["explanation_tr"] = alt.explanation_tr.strip()
+        # options alanı HİÇ konmaz: istemcideki "desteklenmiyor" koruması yanlış dalda çalışır.
+        sorular.append(sq)
+
+    if req.task_type == "matching" and len(set(dogrular)) != len(dogrular):
+        raise HTTPException(status_code=422, detail="allow_reuse kapalı: aynı seçenek iki kez doğru olamaz.")
+    govde["questions"] = sorular
+    return govde
+
+
+@app.get("/api/admin/content/items")
+def admin_icerik_listesi(request: Request, kind: str = Query("", max_length=20)):
+    """Panelden eklenen içerikler. kind: question | reading_task (boşsa hepsi)."""
+    _require_admin(request)
+    if kind and kind not in ("question", "reading_task"):
+        raise HTTPException(status_code=422, detail="Bilinmeyen içerik türü.")
+    kayitlar = list_content_items(kind)
+    return {
+        "items": kayitlar,
+        "counts": {
+            "question": sum(1 for k in kayitlar if k["kind"] == "question") if not kind else
+                        (len(kayitlar) if kind == "question" else 0),
+            "reading_task": sum(1 for k in kayitlar if k["kind"] == "reading_task") if not kind else
+                            (len(kayitlar) if kind == "reading_task" else 0),
+        },
+        "bank": {"questions": len(questions_raw), "reading_tasks": len(reading_tasks_raw)},
+    }
+
+
+@app.post("/api/admin/content/questions")
+def admin_soru_ekle(req: AdminYeniSoruRequest, request: Request):
+    yonetici = _require_admin(request)
+    item_id = _icerik_kimligi("q-adm-")
+    govde = _soru_govdesi(req, item_id)
+    save_content_item(item_id, "question", govde, note=req.note, created_by=yonetici.get("username", ""))
+    rebuild_questions_data()
+    _admin_log(request, "content_add", item_id, f"soru; {govde['university_id']}/{govde['level']}; {req.note[:80]}")
+    return {"success": True, "id": item_id, "item": govde}
+
+
+@app.put("/api/admin/content/questions/{item_id}")
+def admin_soru_guncelle(item_id: str, req: AdminYeniSoruRequest, request: Request):
+    _require_admin(request)
+    mevcut = get_content_item(item_id)
+    if not mevcut or mevcut["kind"] != "question":
+        raise HTTPException(status_code=404, detail="Panelden eklenmiş böyle bir soru yok.")
+    govde = _soru_govdesi(req, item_id)
+    save_content_item(item_id, "question", govde, hidden=mevcut["hidden"], note=req.note,
+                      created_by=mevcut["created_by"])
+    rebuild_questions_data()
+    _admin_log(request, "content_update", item_id, f"soru; {req.note[:80]}")
+    return {"success": True, "id": item_id, "item": govde}
+
+
+@app.post("/api/admin/content/reading-tasks")
+def admin_okuma_gorevi_ekle(req: AdminYeniOkumaGoreviRequest, request: Request):
+    yonetici = _require_admin(request)
+    item_id = _icerik_kimligi("rt-adm-")
+    govde = _okuma_govdesi(req, item_id)
+    save_content_item(item_id, "reading_task", govde, note=req.note, created_by=yonetici.get("username", ""))
+    rebuild_reading_tasks_data()
+    _admin_log(request, "content_add", item_id,
+               f"okuma görevi; {govde['university_id']}/{govde['level']}; {req.task_type}; {req.note[:60]}")
+    return {"success": True, "id": item_id, "item": govde}
+
+
+@app.put("/api/admin/content/reading-tasks/{item_id}")
+def admin_okuma_gorevi_guncelle(item_id: str, req: AdminYeniOkumaGoreviRequest, request: Request):
+    _require_admin(request)
+    mevcut = get_content_item(item_id)
+    if not mevcut or mevcut["kind"] != "reading_task":
+        raise HTTPException(status_code=404, detail="Panelden eklenmiş böyle bir okuma görevi yok.")
+    govde = _okuma_govdesi(req, item_id)
+    save_content_item(item_id, "reading_task", govde, hidden=mevcut["hidden"], note=req.note,
+                      created_by=mevcut["created_by"])
+    rebuild_reading_tasks_data()
+    _admin_log(request, "content_update", item_id, f"okuma görevi; {req.note[:80]}")
+    return {"success": True, "id": item_id, "item": govde}
+
+
+@app.post("/api/admin/content/items/{item_id}/hidden")
+def admin_icerik_gizle(item_id: str, request: Request, hidden: bool = Query(True)):
+    """Panelden eklenen içeriği yayından kaldırır ya da geri alır (silmez)."""
+    _require_admin(request)
+    mevcut = get_content_item(item_id)
+    if not mevcut:
+        raise HTTPException(status_code=404, detail="İçerik bulunamadı.")
+    save_content_item(item_id, mevcut["kind"], mevcut["payload"], hidden=hidden,
+                      note=mevcut["note"] or "", created_by=mevcut["created_by"])
+    _yeniden_kur(mevcut["kind"])
+    _admin_log(request, "content_hidden", item_id, f"{mevcut['kind']}; gizli={'evet' if hidden else 'hayır'}")
+    return {"success": True, "id": item_id, "hidden": hidden}
+
+
+@app.delete("/api/admin/content/items/{item_id}")
+def admin_icerik_sil(item_id: str, request: Request):
+    """KALICI siler. Öğrencilerin o içeriğe verdiği cevap kayıtları (hata kasası, ilerleme)
+    kimliğe bağlı olduğu için silinmez, yalnızca karşılığı olmayan kayıt haline gelir."""
+    _require_admin(request)
+    mevcut = get_content_item(item_id)
+    if not mevcut:
+        raise HTTPException(status_code=404, detail="İçerik bulunamadı.")
+    delete_content_item(item_id)
+    _yeniden_kur(mevcut["kind"])
+    _admin_log(request, "content_delete", item_id, mevcut["kind"])
+    return {"success": True, "id": item_id}
+
+
+def _yeniden_kur(kind: str) -> None:
+    if kind == "question":
+        rebuild_questions_data()
+    else:
+        rebuild_reading_tasks_data()
 
 
 @app.get("/api/admin/audit-log")

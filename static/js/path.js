@@ -135,24 +135,47 @@
         <aside class="space-y-4">
           <div class="path-card p-4">
             <div class="grid grid-cols-2 gap-2.5">
-              ${statTile("zap", "text-amber-500", "Toplam XP", st.xp_total)}
+              ${statTile("zap", "text-amber-500", "Ders XP'si", st.xp_total)}
               ${statTile("check-circle-2", "text-emerald-600", "Biten ders", `${st.completed}<span class="text-sm text-slate-400 font-bold">/${st.total}</span>`)}
               ${statTile("star", "text-amber-500", "Kusursuz", st.perfect)}
               ${statTile("percent", "text-emerald-600", "Yol", `%${pct}`)}
             </div>
+            ${ligOzeti(ov.xp)}
           </div>
           <div class="path-card p-4">
             <h4 class="text-sm font-extrabold text-slate-900 dark:text-white mb-3">Nasıl çalışır?</h4>
             <ul class="space-y-2.5 text-xs text-slate-600 dark:text-slate-300">
               <li class="flex gap-2.5"><i data-lucide="heart" class="w-4 h-4 text-rose-500 shrink-0"></i><span>Her derste <b>5 kalbin</b> var. Yanlış cevap bir kalp götürür; biterse dersi baştan denersin, bekleme yok.</span></li>
               <li class="flex gap-2.5"><i data-lucide="star" class="w-4 h-4 text-amber-500 shrink-0"></i><span>İlk denemede doğru oranına göre yıldız: <b>%90+ üç</b>, %70+ iki, %50+ bir.</span></li>
-              <li class="flex gap-2.5"><i data-lucide="zap" class="w-4 h-4 text-amber-500 shrink-0"></i><span>Ders 10 XP, kusursuz ders +5, ünite tekrarı 20 XP. Çözdüğün alıştırmalar günlük görevine de sayılır.</span></li>
+              <li class="flex gap-2.5"><i data-lucide="zap" class="w-4 h-4 text-amber-500 shrink-0"></i><span>Ders 10 XP, kusursuz ders +5, ünite tekrarı 20 XP. Çözdüğün alıştırmalar günlük görevine de sayılır. Haftalık lige ilk bitirişte tam XP yazılır; aynı dersi tekrar çözmek lige az XP yazar.</span></li>
               <li class="flex gap-2.5"><i data-lucide="unlock" class="w-4 h-4 text-emerald-600 shrink-0"></i><span>Seviye tespitindeki kurun ve altı açıktır. Üst seviye, bir önceki seviyenin <b>%80'i</b> bitince açılır.</span></li>
             </ul>
           </div>
         </aside>
       </div>`;
     icons();
+  }
+
+  // "Ders XP'si" ile lig XP'si farklı sayılardır ve farklı kurallarla işler: yola her çözüm
+  // tam XP yazar, lige ise aynı dersin TEKRARI günde bir kez az yazar, günlük tavan vardır ve
+  // telefonun kendi puanladığı ders lige hiç girmez. İkisi ekranda yan yana ve ayrı adla
+  // durmazsa öğrenci yoldaki sayının artıp lig sırasının yerinde saymasını anlayamıyor.
+  // Ders sonucunda yoldaki XP ile lige yazılan XP farklıysa (tekrar, günlük tavan) bunu
+  // ORADA söyle: öğrenci "+10 XP" görüp lig sırası oynamayınca sebebini bulamıyordu.
+  function ligFarkiNotu(r) {
+    if (!r || typeof r.league_xp !== "number") return "";
+    const kazanilan = Number(r.xp_gained) || 0;
+    if (r.league_xp === kazanilan) return "";
+    return `<div class="mt-0.5 text-[10px] font-semibold text-slate-400">Lige +${r.league_xp}</div>`;
+  }
+
+  function ligOzeti(xp) {
+    if (!xp) return "";
+    return `<div class="mt-2.5 pt-2.5 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+        <span class="text-[11px] font-semibold text-slate-500">Lig · bu hafta</span>
+        <span class="text-xs font-extrabold text-amber-500">${xp.week} XP</span>
+      </div>
+      <p class="mt-1 text-[10px] leading-snug text-slate-400">Lige yalnızca burada çözdüğün dersler sayılır; aynı dersi tekrar çözmek lige az XP yazar. Günlük en fazla ${xp.daily_cap} XP (bugün ${xp.today}).</p>`;
   }
 
   function statTile(icon, color, label, value) {
@@ -728,7 +751,7 @@
           <p class="mt-1 text-sm text-slate-500">${stars ? (r && r.first_completion && L.kind === "topic" ? "Sıradaki ders açıldı." : "Bilgini tazeledin.") : "Geçmek için ilk denemede en az %50 doğru gerekiyor."}</p>
           <div class="mt-6 grid grid-cols-3 gap-2.5 max-w-sm mx-auto">
             <div class="kpi-tile"><div class="text-[11px] font-semibold text-slate-500">Doğruluk</div><div class="text-xl font-extrabold text-slate-900 dark:text-white">%${pct}</div></div>
-            <div class="kpi-tile"><div class="text-[11px] font-semibold text-slate-500">XP</div><div class="text-xl font-extrabold text-amber-500">+${r ? r.xp_gained : 0}</div></div>
+            <div class="kpi-tile"><div class="text-[11px] font-semibold text-slate-500">XP</div><div class="text-xl font-extrabold text-amber-500">+${r ? r.xp_gained : 0}</div>${ligFarkiNotu(r)}</div>
             <div class="kpi-tile"><div class="text-[11px] font-semibold text-slate-500">Kalp</div><div class="text-xl font-extrabold text-rose-500">${L.hearts}</div></div>
           </div>
           ${errMsg ? `<p class="mt-4 text-sm font-semibold text-rose-600">${esc(errMsg)}</p>` : ""}

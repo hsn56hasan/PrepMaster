@@ -246,6 +246,47 @@ class TestUclar(unittest.TestCase):
         self.assertEqual(b["correct"], toplam, "Hepsi doğruysa tam puan olmalı")
         self.assertEqual(b["percent"], 100)
 
+    def _dersi_bitir(self, auth, uid, node_id):
+        d = self._basla(auth, node_id)
+        self._hepsini_dogru_cevapla(auth, uid, d["session_id"])
+        return self.client.post("/api/path/lesson/finish",
+                                json={"session_id": d["session_id"]}, headers=auth).json()
+
+    def test_overview_lig_xp_ozetini_tasiyor(self):
+        """Konu Yolu ekranı iki XP sayısını yan yana gösteriyor; ikincisi için ayrı istek atmasın."""
+        auth = self._kayit()
+        ov = self.client.get("/api/path/overview", headers=auth).json()
+        self.assertIn("xp", ov)
+        for alan in ("total", "week", "today", "daily_cap"):
+            self.assertIn(alan, ov["xp"], alan)
+        self.assertEqual(ov["xp"]["week"], 0, "yeni kullanıcıda lig XP'si sıfır")
+
+    def test_ders_xp_si_ile_lig_xp_si_tekrarda_ayrisiyor(self):
+        """Aynı ders tekrar çözülünce yola TAM XP yazılır, lige az XP.
+
+        Ekrandaki iki sayının neden farklılaştığı buradan geliyor; biri değişirse
+        bu test neyin kaydığını söyler. Kural `award_lesson_xp` içinde.
+        """
+        auth, uid = self._kayit(uid_de=True)
+        node = self._ilk_ders(auth)
+
+        ilk = self._dersi_bitir(auth, uid, node)
+        self.assertEqual(ilk["league_xp"], ilk["xp_gained"],
+                         "İlk bitirişte iki sayı aynı olmalı")
+        yol_ilk = ilk["xp_total"]
+        lig_ilk = self.client.get("/api/path/overview", headers=auth).json()["xp"]["week"]
+        self.assertEqual(lig_ilk, ilk["league_xp"])
+
+        tekrar = self._dersi_bitir(auth, uid, node)
+        self.assertGreater(tekrar["xp_total"], yol_ilk, "Yol XP'si tekrarda da artar")
+        self.assertLess(tekrar["league_xp"], tekrar["xp_gained"],
+                        "Lige yazılan XP tekrarda daha az olmalı")
+        lig_tekrar = self.client.get("/api/path/overview", headers=auth).json()["xp"]["week"]
+        self.assertEqual(lig_tekrar - lig_ilk, tekrar["league_xp"])
+
+        # Asıl kusur buydu: iki sayı artık AYNI değil ve fark ekranda açıklanıyor.
+        self.assertNotEqual(tekrar["xp_total"], lig_tekrar)
+
     def test_ilk_yanlis_sayilir_ikinci_deneme_kurtarmaz(self):
         auth, uid = self._kayit(uid_de=True)
         d = self._basla(auth, self._ilk_ders(auth))

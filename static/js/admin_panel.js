@@ -226,6 +226,8 @@
       .forEach(([id, key]) => { const v = ($(id).value || "").trim(); if (v) p.set(key, v); });
     const d = await getJson("/api/admin/questions?" + p);
     contentState.items = d.questions || [];
+    contentState.categories = (d.categories || []).map(([c]) => c);
+    await loadAddedContent();
     const catSel = $("content-category");
     if (catSel.options.length <= 1) {
       catSel.innerHTML = `<option value="">Tüm kategoriler</option>` + d.categories.map(([c, n]) => `<option value="${esc(c)}">${esc(c)} (${n})</option>`).join("");
@@ -256,6 +258,229 @@
         </div>
       </div>`;
     }).join("") : `<div class="p-8 text-center text-xs text-slate-500 bg-slate-900 border border-slate-800 rounded-2xl">Aramaya uygun soru bulunamadı.</div>`;
+  }
+
+  // ---------------- Panelden içerik ekleme ----------------
+  // Eklenen içerik sunucuda veritabanına yazılır (data/*.json'a DEĞİL): Railway'de dosya
+  // sistemi her yayında sıfırlanıyor, yalnızca veritabanı diski kalıcı.
+  const addedState = { items: [], editing: null, taskQuestions: [] };
+  const KUR_LISTESI = ["A1", "A2", "B1", "B2", "C1", "C2"];
+
+  function uniSecenekleri(secili) {
+    const hepsi = [{ id: "general", code: "Genel havuz" }].concat(
+      (typeof ALL_UNIVERSITIES !== "undefined" ? ALL_UNIVERSITIES : []).map((u) => ({ id: u.id, code: u.code })));
+    return hepsi.map((u) => `<option value="${esc(u.id)}" ${u.id === secili ? "selected" : ""}>${esc(u.code)}</option>`).join("");
+  }
+
+  async function loadAddedContent() {
+    const d = await getJson("/api/admin/content/items");
+    addedState.items = d.items || [];
+    const c = d.counts || {};
+    $("added-stats").textContent =
+      `Panelden eklenen: ${c.question || 0} soru, ${c.reading_task || 0} okuma görevi • Dosyadaki banka: ${d.bank.questions} soru, ${d.bank.reading_tasks} okuma görevi`;
+    $("added-list").innerHTML = addedState.items.length ? addedState.items.map((k) => {
+      const p = k.payload || {};
+      const tur = k.kind === "question" ? "Soru" : "Okuma görevi";
+      const baslik = k.kind === "question" ? (p.question || "") : (p.title || "");
+      return `<div class="p-3 bg-slate-950/40 border ${k.hidden ? "border-rose-800/70 opacity-70" : "border-slate-800"} rounded-xl space-y-1.5">
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span class="px-2 py-0.5 rounded-md ${k.kind === "question" ? "bg-indigo-500/15 text-indigo-300" : "bg-teal-500/15 text-teal-300"} font-bold">${tur}</span>
+          <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-bold">${esc(p.level || "")}</span>
+          <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-bold">${esc(getUniLabel(p.university_id))}</span>
+          <span class="font-mono text-slate-500">${esc(k.item_id)}</span>
+          ${k.hidden ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 font-bold">Yayında değil</span>` : ""}
+          ${k.note ? `<span class="text-slate-500">Not: ${esc(k.note)}</span>` : ""}
+        </div>
+        <div class="text-xs text-slate-100">${esc(baslik.slice(0, 180))}${baslik.length > 180 ? "…" : ""}</div>
+        <div class="flex gap-2 pt-0.5">
+          <button onclick="editAdded('${esc(k.item_id)}')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-[11px] font-black">Düzenle</button>
+          <button onclick="toggleAddedHidden('${esc(k.item_id)}')" class="px-3 py-1.5 ${k.hidden ? "bg-emerald-600/20 text-emerald-300 border-emerald-500/30" : "bg-slate-800 text-slate-300 border-slate-700"} border rounded-lg text-[11px] font-bold">${k.hidden ? "Yeniden yayınla" : "Yayından kaldır"}</button>
+          <button onclick="deleteAdded('${esc(k.item_id)}')" class="px-3 py-1.5 bg-rose-950/60 text-rose-300 border border-rose-800/60 rounded-lg text-[11px] font-bold">Sil</button>
+        </div>
+      </div>`;
+    }).join("") : `<div class="p-5 text-center text-[11px] text-slate-500 bg-slate-950/40 border border-slate-800 rounded-xl">Panelden eklenmiş içerik yok.</div>`;
+  }
+
+  async function toggleAddedHidden(id) {
+    const k = addedState.items.find((x) => x.item_id === id);
+    if (!k) return;
+    try {
+      await sendJson(`/api/admin/content/items/${encodeURIComponent(id)}/hidden?hidden=${!k.hidden}`, "POST", {});
+      showAdminToast(k.hidden ? "✓ Yeniden yayında." : "✓ Yayından kaldırıldı.");
+      loadAddedContent();
+    } catch (err) { showAdminToast("Hata: " + err.message, "rose"); }
+  }
+
+  async function deleteAdded(id) {
+    if (!confirm(`${id} KALICI olarak silinsin mi? Yalnızca yayından kaldırmak isterseniz "Yayından kaldır" kullanın.`)) return;
+    try {
+      await adminFetch(`/api/admin/content/items/${encodeURIComponent(id)}`, { method: "DELETE" });
+      showAdminToast("✓ Silindi.");
+      loadAddedContent();
+    } catch (err) { showAdminToast("Hata: " + err.message, "rose"); }
+  }
+
+  function editAdded(id) {
+    const k = addedState.items.find((x) => x.item_id === id);
+    if (!k) return;
+    if (k.kind === "question") openNewQuestion(k); else openNewReadingTask(k);
+  }
+
+  // --- soru formu ---
+  function openNewQuestion(kayit) {
+    addedState.editing = kayit || null;
+    const p = (kayit && kayit.payload) || {};
+    $("nq-baslik").textContent = kayit ? "Soruyu düzenle" : "Yeni soru";
+    $("nq-uni").innerHTML = uniSecenekleri(p.university_id || "general");
+    $("nq-level").value = p.level || "B2";
+    $("nq-category").value = p.category || "";
+    $("nq-categories").innerHTML = (contentState.categories || []).map((c) => `<option value="${esc(c)}">`).join("");
+    $("nq-question").value = p.question || "";
+    const sikler = p.options || [{ key: "A", text: "" }, { key: "B", text: "" }, { key: "C", text: "" }, { key: "D", text: "" }];
+    $("nq-options").innerHTML = sikler.map((o) => `
+      <label class="flex items-center gap-2"><span class="w-6 text-xs font-black text-slate-300">${esc(o.key)})</span>
+      <input data-key="${esc(o.key)}" value="${esc(o.text || "")}" oninput="refreshNewAnswer()" class="nq-opt flex-1 p-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white"></label>`).join("");
+    refreshNewAnswer(p.correct_answer);
+    $("nq-exp-tr").value = p.explanation_tr || "";
+    $("nq-note").value = (kayit && kayit.note) || "";
+    $("nq-msg").classList.add("hidden");
+    $("new-question-modal").classList.remove("hidden");
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function refreshNewAnswer(secili) {
+    const onceki = secili || $("nq-answer").value;
+    const dolu = [...document.querySelectorAll(".nq-opt")].filter((el) => el.value.trim());
+    $("nq-answer").innerHTML = dolu.map((el) => `<option value="${esc(el.dataset.key)}" ${el.dataset.key === onceki ? "selected" : ""}>${esc(el.dataset.key)}</option>`).join("");
+  }
+
+  function closeNewQuestion() { $("new-question-modal").classList.add("hidden"); addedState.editing = null; }
+
+  async function saveNewQuestion() {
+    const body = {
+      university_id: $("nq-uni").value, level: $("nq-level").value, category: $("nq-category").value.trim(),
+      question: $("nq-question").value.trim(),
+      options: [...document.querySelectorAll(".nq-opt")].filter((el) => el.value.trim())
+        .map((el) => ({ key: el.dataset.key, text: el.value.trim() })),
+      correct_answer: $("nq-answer").value,
+      explanation_tr: $("nq-exp-tr").value.trim(), explanation_en: "", note: $("nq-note").value.trim(),
+    };
+    const kayit = addedState.editing;
+    try {
+      await sendJson(kayit ? `/api/admin/content/questions/${encodeURIComponent(kayit.item_id)}` : "/api/admin/content/questions",
+                     kayit ? "PUT" : "POST", body);
+      showAdminToast(kayit ? "✓ Soru güncellendi." : "✓ Soru eklendi ve yayında.");
+      closeNewQuestion();
+      loadAddedContent();
+    } catch (err) {
+      $("nq-msg").textContent = err.message;
+      $("nq-msg").classList.remove("hidden");
+    }
+  }
+
+  // --- okuma görevi formu ---
+  function openNewReadingTask(kayit) {
+    addedState.editing = kayit || null;
+    const p = (kayit && kayit.payload) || {};
+    $("nt-baslik").textContent = kayit ? "Okuma görevini düzenle" : "Yeni okuma görevi";
+    $("nt-uni").innerHTML = uniSecenekleri(p.university_id || "boun");
+    $("nt-level").value = p.level || "B2";
+    $("nt-type").value = p.task_type || "short_answer";
+    $("nt-title").value = p.title || "";
+    $("nt-instruction").value = p.instruction || "";
+    $("nt-passage").value = p.passage || "";
+    $("nt-choices").value = (p.choices || []).map((c) => `${c.key} | ${c.text}`).join("\n");
+    addedState.taskQuestions = (p.questions || []).map((q) => ({
+      question: q.question || "",
+      max_words: q.max_words || 4,
+      accepted: (q.accepted_answers || []).map((a) => [a.text].concat(a.variants || []).join(", ")).join(" / "),
+      correct_answer: q.correct_answer || "",
+      explanation_tr: q.explanation_tr || "",
+    }));
+    if (!addedState.taskQuestions.length) addedState.taskQuestions = [bosAltSoru()];
+    $("nt-note").value = (kayit && kayit.note) || "";
+    $("nt-msg").classList.add("hidden");
+    renderTaskForm();
+    $("new-task-modal").classList.remove("hidden");
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function bosAltSoru() { return { question: "", max_words: 4, accepted: "", correct_answer: "", explanation_tr: "" }; }
+
+  function closeNewReadingTask() { $("new-task-modal").classList.add("hidden"); addedState.editing = null; }
+
+  function renderTaskForm() {
+    $("nt-choices-block").classList.toggle("hidden", $("nt-type").value !== "matching");
+    renderTaskQuestions();
+  }
+
+  function secenekAnahtarlari() {
+    return $("nt-choices").value.split("\n").map((s) => s.split("|")[0].trim()).filter(Boolean);
+  }
+
+  // Form alanları her yeniden çizimde state'ten okunur; yazarken render ÇAĞRILMAZ
+  // (tam render odağı ve imleci öldürür), yalnızca onchange ile state güncellenir.
+  function renderTaskQuestions() {
+    const matching = $("nt-type").value === "matching";
+    const anahtarlar = matching ? secenekAnahtarlari() : [];
+    $("nt-questions").innerHTML = addedState.taskQuestions.map((q, i) => `
+      <div class="p-3 bg-slate-950/40 border border-slate-800 rounded-xl space-y-1.5">
+        <div class="flex items-center justify-between"><span class="text-[11px] font-black text-slate-400">${i + 1}. soru</span>
+          ${addedState.taskQuestions.length > 1 ? `<button type="button" onclick="removeTaskQuestion(${i})" class="text-[11px] text-rose-400 font-bold">Kaldır</button>` : ""}</div>
+        <input value="${esc(q.question)}" onchange="setTaskQ(${i},'question',this.value)" placeholder="${matching ? "Örn: Paragraph A" : "Soru metni (İngilizce)"}" class="w-full p-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white">
+        ${matching
+          ? `<label class="block text-[11px] font-bold text-slate-400">Doğru seçenek
+             <select onchange="setTaskQ(${i},'correct_answer',this.value)" class="ml-2 px-2 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-slate-200 font-semibold">
+             <option value="">—</option>${anahtarlar.map((k) => `<option value="${esc(k)}" ${k === q.correct_answer ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></label>`
+          : `<div class="grid sm:grid-cols-4 gap-2">
+             <label class="block text-[11px] font-bold text-slate-400">Azami kelime<input type="number" min="1" max="20" value="${esc(q.max_words)}" onchange="setTaskQ(${i},'max_words',this.value)" class="mt-1 w-full p-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white font-normal"></label>
+             <label class="block text-[11px] font-bold text-slate-400 sm:col-span-3">Kabul edilen cevaplar <span class="font-normal text-slate-500">(ilki gösterilir; eş anlamlıları virgülle, ayrı cevapları " / " ile ayırın — hiçbiri azami kelimeyi aşmamalı, aşan cevap öğrenciden kabul edilmez)</span>
+             <input value="${esc(q.accepted)}" onchange="setTaskQ(${i},'accepted',this.value)" placeholder="1894, in 1894" class="mt-1 w-full p-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white font-normal"></label></div>`}
+        <input value="${esc(q.explanation_tr)}" onchange="setTaskQ(${i},'explanation_tr',this.value)" placeholder="Türkçe çözüm (isteğe bağlı)" class="w-full p-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white">
+      </div>`).join("");
+  }
+
+  function setTaskQ(i, alan, deger) { addedState.taskQuestions[i][alan] = deger; }
+  function addTaskQuestion() { addedState.taskQuestions.push(bosAltSoru()); renderTaskQuestions(); }
+  function removeTaskQuestion(i) { addedState.taskQuestions.splice(i, 1); renderTaskQuestions(); }
+
+  async function saveNewReadingTask() {
+    const matching = $("nt-type").value === "matching";
+    const body = {
+      university_id: $("nt-uni").value, level: $("nt-level").value, task_type: $("nt-type").value,
+      title: $("nt-title").value.trim(), instruction: $("nt-instruction").value.trim(),
+      passage: $("nt-passage").value.trim(), note: $("nt-note").value.trim(),
+      questions: addedState.taskQuestions.map((q) => {
+        const alt = { question: (q.question || "").trim(), explanation_tr: (q.explanation_tr || "").trim() };
+        if (matching) {
+          alt.correct_answer = q.correct_answer || "";
+        } else {
+          alt.max_words = Number(q.max_words) || 4;
+          alt.accepted_answers = String(q.accepted || "").split("/").map((grup) => {
+            const parcalar = grup.split(",").map((s) => s.trim()).filter(Boolean);
+            return parcalar.length ? { text: parcalar[0], variants: parcalar.slice(1) } : null;
+          }).filter(Boolean);
+        }
+        return alt;
+      }),
+    };
+    if (matching) {
+      body.choices = $("nt-choices").value.split("\n").map((satir) => {
+        const [k, ...rest] = satir.split("|");
+        return k.trim() && rest.join("|").trim() ? { key: k.trim(), text: rest.join("|").trim() } : null;
+      }).filter(Boolean);
+    }
+    const kayit = addedState.editing;
+    try {
+      await sendJson(kayit ? `/api/admin/content/reading-tasks/${encodeURIComponent(kayit.item_id)}` : "/api/admin/content/reading-tasks",
+                     kayit ? "PUT" : "POST", body);
+      showAdminToast(kayit ? "✓ Görev güncellendi." : "✓ Okuma görevi eklendi ve yayında.");
+      closeNewReadingTask();
+      loadAddedContent();
+    } catch (err) {
+      $("nt-msg").textContent = err.message;
+      $("nt-msg").classList.remove("hidden");
+    }
   }
 
   function questionPayload(q, hidden) {
@@ -512,6 +737,9 @@
     adminShowTab, saveTicket, loadErrors, resolveError, loadLeagueAdmin, decideLeague, loadOrders, loadSupport, loadContent, toggleQuestionHidden, openQuestionEditor,
     closeQuestionEditor, saveQuestionEdit, renderAnnouncementPreview, saveAnnouncement, openStudentDetail,
     closeStudentDetail, downloadAdminFile, adminCurrentTab: () => currentTab,
+    loadAddedContent, openNewQuestion, closeNewQuestion, saveNewQuestion, refreshNewAnswer,
+    openNewReadingTask, closeNewReadingTask, saveNewReadingTask, renderTaskForm, renderTaskQuestions,
+    addTaskQuestion, removeTaskQuestion, setTaskQ, toggleAddedHidden, deleteAdded, editAdded,
   });
 
   window.addEventListener("DOMContentLoaded", () => {
