@@ -70,6 +70,9 @@ class ApiService {
       final res = await AuthHttp.instance.get(uri).timeout(const Duration(seconds: 3));
       if (res.statusCode == 200) {
         final List<dynamic> list = json.decode(utf8.decode(res.bodyBytes));
+        // Sunucu 2.4.0'dan sonra anahtarı göndermiyor; eksikse paketten tamamla.
+        // Yoksa çevrimdışı puanlama ve "doğru cevap" gösteren her ekran sessizce bozulur.
+        anahtariTamamla(list, await soruCevapAnahtari());
         return list.map((e) => Question.fromJson(e)).toList();
       }
     } catch (_) {}
@@ -91,6 +94,140 @@ class ApiService {
       }
       return true;
     }).toList();
+  }
+
+  // --- Cevap anahtarı: paketteki dosya ---
+  // Sunucu sürüm kapısında (X-Client-Version >= 2.4.0) `correct_answer` ve
+  // `explanation_tr` alanlarını yanıttan düşürüyor. `getQuestions()` çevrimiçiyken
+  // API'yi tercih ettiği ve pakete YALNIZCA istek başarısız olursa düştüğü için,
+  // anahtar sessizce boş string olarak geliyordu (Question.fromJson'da `?? ''`).
+  // Sonuç: çevrimdışı puanlama her cevabı yanlış sayar, üstelik hepsini Hata
+  // Kasası'na yazar. Hiçbir yerde hata görünmez.
+  //
+  // Çözüm kök noktada: API'den gelen kayıtta anahtar yoksa PAKETTEKİ dosyadan
+  // tamamlanır. Böylece soru metni sunucudan (güncel), anahtar paketten gelir ve
+  // anahtarı kullanan onlarca çağrı yeri olduğu gibi çalışmaya devam eder.
+  static Map<String, Map<String, String>>? _soruAnahtariOnbellek;
+  static Map<String, Map<String, String>>? _dinlemeAnahtariOnbellek;
+
+  static Map<String, Map<String, String>> _anahtarTablosu(
+      List<dynamic> kayitlar, {bool icIceSorular = false}) {
+    final out = <String, Map<String, String>>{};
+    void ekle(dynamic q) {
+      final id = q['id']?.toString();
+      if (id == null) return;
+      final d = q['correct_answer']?.toString() ?? '';
+      final a = q['explanation_tr']?.toString() ?? '';
+      if (d.isNotEmpty || a.isNotEmpty) {
+        out[id] = {'correct_answer': d, 'explanation_tr': a};
+      }
+    }
+    for (final k in kayitlar) {
+      if (icIceSorular) {
+        for (final q in (k['questions'] as List<dynamic>? ?? const [])) {
+          ekle(q);
+        }
+      } else {
+        ekle(k);
+      }
+    }
+    return out;
+  }
+
+  Future<Map<String, Map<String, String>>> soruCevapAnahtari() async {
+    if (_soruAnahtariOnbellek != null) return _soruAnahtariOnbellek!;
+    var out = <String, Map<String, String>>{};
+    try {
+      out = _anahtarTablosu(
+          json.decode(await rootBundle.loadString('assets/data/questions.json')) as List<dynamic>);
+    } catch (_) {}
+    _soruAnahtariOnbellek = out;
+    return out;
+  }
+
+  Future<Map<String, Map<String, String>>> dinlemeCevapAnahtari() async {
+    if (_dinlemeAnahtariOnbellek != null) return _dinlemeAnahtariOnbellek!;
+    var out = <String, Map<String, String>>{};
+    try {
+      out = _anahtarTablosu(
+          json.decode(await rootBundle.loadString('assets/data/listening.json')) as List<dynamic>,
+          icIceSorular: true);
+    } catch (_) {}
+    _dinlemeAnahtariOnbellek = out;
+    return out;
+  }
+
+  /// API'den gelen ham kayıtlarda eksik anahtarı paketten tamamlar (yerinde).
+  /// Saf fonksiyon; testten doğrudan çağrılabilsin diye genel.
+  void anahtariTamamla(Iterable<dynamic> sorular, Map<String, Map<String, String>> paket) {
+    for (final q in sorular) {
+      if (q is! Map) continue;
+      final id = q['id']?.toString();
+      if (id == null) continue;
+      final p = paket[id];
+      if (p == null) continue;
+      if ((q['correct_answer']?.toString() ?? '').isEmpty && p['correct_answer']!.isNotEmpty) {
+        q['correct_answer'] = p['correct_answer'];
+      }
+      if ((q['explanation_tr']?.toString() ?? '').isEmpty && p['explanation_tr']!.isNotEmpty) {
+        q['explanation_tr'] = p['explanation_tr'];
+      }
+    }
+  }
+
+  /// Dinleme sınavını SUNUCUDA puanlar. Yanıt `per_question` listesinde her soru için
+  /// is_correct, correct_answer ve çözüm döner. Bağlantı yoksa null döner; çağıran
+  /// paketteki anahtara düşer (bkz. [dinlemeCevapAnahtari]).
+  Future<Map<String, dynamic>?> submitListening({
+    required String trackId,
+    required Map<String, String> answers,
+    int durationSeconds = 0,
+  }) async {
+    try {
+      final res = await AuthHttp.instance.post(
+        Uri.parse('$baseUrl/api/listening/submit'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'track_id': trackId,
+          'answers': answers,
+          'duration_seconds': durationSeconds,
+        }),
+      ).timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200) {
+        return json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Sunucuya ulaşılamadığında dinleme denemesinin cevap anahtarı.
+  ///
+  /// Parçadaki sorulardan BİRİNİN bile anahtarı ne pakette ne de parçanın kendisinde
+  /// varsa yerel puan ÜRETİLMEZ: deneme giden kutusuna yazılır (bağlantı gelince
+  /// sunucu puanlar) ve null döner. Pakette yalnızca genel dinleme içeriği var
+  /// (656 parçanın 32'si); ücretli parçalar her zaman bu yola düşer.
+  /// Hepsi biliniyorsa soru kimliği -> doğru cevap haritası döner.
+  Future<Map<String, String>?> cevrimdisiDinlemeAnahtari({
+    required String trackId,
+    required List<ListeningQuestion> sorular,
+    required Map<String, String> answers,
+    required Map<String, Map<String, String>> paket,
+    int durationSeconds = 0,
+  }) async {
+    final anahtar = <String, String>{};
+    for (final q in sorular) {
+      final dogru = paket[q.id]?['correct_answer'] ?? q.correctAnswer;
+      if (dogru.isEmpty) {
+        await Outbox.addListeningAttempt({
+          'track_id': trackId,
+          'answers': answers,
+          'duration_seconds': durationSeconds,
+        });
+        return null;
+      }
+      anahtar[q.id] = dogru;
+    }
+    return anahtar;
   }
 
   // --- Vocabulary ---
@@ -217,14 +354,72 @@ class ApiService {
       }
     } catch (_) {}
 
-    // Offline simulation calculation
-    final allQuestions = await getQuestions();
-    final qMap = {for (var q in allQuestions) q.id: q};
+    // Çevrimdışı: telefonda puanla, ya da anahtar bilinmiyorsa kuyruğa al.
+    return cevrimdisiSinavSonucu(
+      sorular: await getQuestions(),
+      universityId: universityId,
+      level: level,
+      durationSeconds: durationSeconds,
+      answers: answers,
+      questionTimes: questionTimes,
+      questionIds: questionIds,
+    );
+  }
+
+  /// Sunucuya ulaşılamadığında sınav sonucu.
+  ///
+  /// Gösterilen sorulardan BİRİNİN bile cevap anahtarı cihazda yoksa (soru hiç
+  /// bulunamadı ya da anahtarı boş) yerel puan ÜRETİLMEZ: 2.4.0'dan itibaren sunucu
+  /// anahtarı yanıttan ayıklıyor ve ücretli üniversite havuzları APK'da yok, yani
+  /// telefonun hesaplayacağı puan ya 0 ya da eksik olurdu. Deneme cevaplarıyla
+  /// giden kutusuna `pending: true` olarak yazılır, bağlantı gelince sunucu puanlar
+  /// (`/api/sync/push`) ve sonuç [ExamResult.bekliyor] ile döner. Hata Kasası'na da
+  /// yerelde hiçbir şey yazılmaz; yanlışları sunucu belirler.
+  ///
+  /// Hepsinin anahtarı biliniyorsa eskisi gibi telefonda puanlanır.
+  Future<ExamResult> cevrimdisiSinavSonucu({
+    required List<Question> sorular,
+    required String universityId,
+    required String level,
+    required int durationSeconds,
+    required Map<String, String> answers,
+    required Map<String, int> questionTimes,
+    List<String>? questionIds,
+  }) async {
+    final qMap = {for (var q in sorular) q.id: q};
+
+    final gosterilenIdler = <String>{...?questionIds, ...answers.keys};
+    final anahtarBilinmiyor = gosterilenIdler.any((id) {
+      final q = qMap[id];
+      return q == null || q.correctAnswer.isEmpty;
+    });
+    if (anahtarBilinmiyor) {
+      await Outbox.addExamAttempt({
+        'pending': true,
+        'university_id': universityId,
+        'level': level,
+        'duration_seconds': durationSeconds,
+        'answers': answers,
+        'question_ids': gosterilenIdler.toList(),
+      });
+      return ExamResult(
+        attemptId: DateTime.now().millisecondsSinceEpoch,
+        score: 0,
+        totalQuestions: gosterilenIdler.length,
+        correctCount: 0,
+        wrongCount: 0,
+        durationSeconds: durationSeconds,
+        timeAnalytics: const {},
+        details: const [],
+        bekliyor: true,
+      );
+    }
 
     int correct = 0;
     List<ExamResultDetail> details = [];
 
     answers.forEach((qId, ans) {
+      // Buraya yalnızca her sorunun anahtarı biliniyorsa gelinir (yukarıdaki kontrol).
       final q = qMap[qId];
       if (q != null) {
         final isCorrect = (ans == q.correctAnswer);
@@ -245,7 +440,7 @@ class ApiService {
     });
 
     // Boş bırakılan sorular da paydaya girer (yoksa boş bırakmak puanı şişirir).
-    final total = questionIds != null && questionIds.length > answers.length ? questionIds.length : answers.length;
+    final total = gosterilenIdler.length;
     final score = ((correct / (total == 0 ? 1 : total)) * 100).roundToDouble();
 
     // Save mistakes locally + giden kutusuna (bağlantı gelince web ile eşitlenir)
@@ -547,6 +742,11 @@ class ApiService {
       final res = await AuthHttp.instance.get(uri).timeout(const Duration(seconds: 3));
       if (res.statusCode == 200) {
         final List<dynamic> list = json.decode(utf8.decode(res.bodyBytes));
+        // Parça soruları da sürüm kapısında ayıklanıyor; eksik anahtarı paketten tamamla.
+        final paket = await dinlemeCevapAnahtari();
+        for (final t in list) {
+          anahtariTamamla((t['questions'] as List<dynamic>? ?? const []), paket);
+        }
         return list.map((e) => ListeningTrack.fromJson(e)).toList();
       }
     } catch (_) {}

@@ -1198,9 +1198,10 @@ async function renderExamsTab(targetLevel = null) {
   const rows = [
     {
       color: "#059669", icon: "graduation-cap", badge: "Önerilen",
-      title: `${lvl} muafiyet denemesi`,
-      meta: `30 soru · dinleme · yazma ve konuşma görevi · ${u.duration_minutes || 120} dk`,
-      action: `startFullMockExam('${uid}', '${lvl}')`, primary: true,
+      title: `${lvl} tam deneme sınavı`,
+      // Bölümler, süreler ve ağırlıklar okulun gerçek sınavından geliyor (universities.json).
+      meta: `${(u.sections || []).map((s) => s.name.split(" (")[0]).join(" · ") || "tüm bölümler"} · ${u.duration_minutes || 120} dk`,
+      action: `startFullExam('${uid}', '${lvl}')`, primary: true,
     },
     {
       color: "#0F6E56", icon: "flag",

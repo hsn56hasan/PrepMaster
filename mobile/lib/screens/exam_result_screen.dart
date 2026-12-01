@@ -14,8 +14,54 @@ class ExamResultScreen extends StatelessWidget {
     required this.university,
   });
 
+  /// Çevrimdışı ve anahtarı telefonda olmayan sınav: puan YOK, döküm YOK.
+  /// Uydurma bir puan (ör. %0) göstermek öğrenciyi yanıltırdı.
+  Widget _bekleyenSonuc(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Sınav Sonuç Raporu'),
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Container(
+          key: const ValueKey('sonuc_bekliyor'),
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppTheme.borderSubtle),
+          ),
+          child: Column(
+            children: [
+              const Icon(Icons.cloud_upload_outlined, color: AppTheme.brandBlue, size: 44),
+              const SizedBox(height: 12),
+              const Text(
+                'Sonucun bağlantı gelince hesaplanacak',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.brandNavy),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '${university.name} sınavındaki ${result.totalQuestions} sorunun cevapları telefonuna kaydedildi. '
+                'Bu soruların bir kısmının cevap anahtarı telefonda bulunmuyor, bu yüzden puanı '
+                'internete bağlandığında sunucu hesaplayacak. Yanlışların da o zaman Hata Kasası\'na eklenecek.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, height: 1.5, color: Colors.black54),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (result.bekliyor) return _bekleyenSonuc(context);
     final isPassed = result.score >= university.passingScore;
     final timeAnalytics = result.timeAnalytics;
     final avgTime = timeAnalytics['avg_time_per_question'] ?? 0;

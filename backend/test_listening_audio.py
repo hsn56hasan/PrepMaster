@@ -362,6 +362,22 @@ class TestSurumKapisi(unittest.TestCase):
         for q in self._sorular(self.YENI_MOBIL)[:5]:
             self.assertNotIn("correct_answer", q)
 
+    def test_yayindaki_mobil_surumu_anahtari_almaya_devam_eder(self):
+        """Mobil 2.3.7 artık `X-Client-Version` GÖNDERİYOR (eskiden hiç başlık yoktu).
+
+        Başlığın gelmeye başlaması tek başına davranışı değiştirmemeli: 2.3.7 çevrimdışı
+        sınav ve dinleme puanını hala kendi hesaplıyor. Eşiğin altındaki her sürüm
+        anahtarı almaya devam eder; 2.4.0'a çıkmadan önce o bağımlılıklar kaldırılacak.
+        """
+        for surum in ("2.3.6", "2.3.7", "2.3.99"):
+            d = self._sorular({"X-Client": "mobile", "X-Client-Version": surum})
+            self.assertIn("correct_answer", d[0], f"{surum} anahtarı almalı")
+
+    def test_mobil_etiketi_web_gibi_davranmaz(self):
+        """`X-Client: web` ayıklamayı açıyor; mobil etiketi bunu YAPMAMALI."""
+        d = self._sorular({"X-Client": "mobile"})
+        self.assertIn("correct_answer", d[0], "sürümsüz mobil etiketi eski davranışı almalı")
+
     def test_dinleme_listesi_web_icin_ayiklanir_ses_metni_kalir(self):
         r = self.client.get("/api/listening?university_id=general", headers=self.WEB)
         self.assertEqual(r.status_code, 200, r.text)

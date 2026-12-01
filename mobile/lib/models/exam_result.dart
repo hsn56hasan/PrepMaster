@@ -54,6 +54,12 @@ class ExamResult {
   final Map<String, dynamic> timeAnalytics;
   final List<ExamResultDetail> details;
 
+  /// Sonuç henüz HESAPLANMADI: telefon çevrimdışıydı ve gösterilen sorulardan en az
+  /// birinin cevap anahtarı cihazda yoktu (ücretli havuzlar APK'ya konmuyor, sunucu
+  /// 2.4.0'dan itibaren anahtarı yanıttan ayıklıyor). Deneme giden kutusunda bekler,
+  /// bağlantı gelince sunucu puanlar. Bu durumda [score] ve sayılar anlamsızdır.
+  final bool bekliyor;
+
   ExamResult({
     required this.attemptId,
     required this.score,
@@ -63,6 +69,7 @@ class ExamResult {
     required this.durationSeconds,
     required this.timeAnalytics,
     required this.details,
+    this.bekliyor = false,
   });
 
   factory ExamResult.fromJson(Map<String, dynamic> json) {
@@ -78,6 +85,7 @@ class ExamResult {
               ?.map((e) => ExamResultDetail.fromJson(e))
               .toList() ??
           [],
+      bekliyor: json['pending'] == true,
     );
   }
 }

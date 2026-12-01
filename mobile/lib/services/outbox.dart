@@ -16,8 +16,9 @@ class Outbox {
   static const _resolvedKey = 'outbox_resolved';
   static const _examsKey = 'outbox_exams';
   static const _profileKey = 'outbox_profile';
+  static const _listeningKey = 'outbox_listening';
 
-  static const allKeys = [_vocabKey, _mistakesKey, _resolvedKey, _examsKey, _profileKey];
+  static const allKeys = [_vocabKey, _mistakesKey, _resolvedKey, _examsKey, _profileKey, _listeningKey];
 
   static Future<void> addVocab(String wordId, String status) async {
     final prefs = await SharedPreferences.getInstance();
@@ -54,6 +55,15 @@ class Outbox {
     await prefs.setString(_examsKey, json.encode(list));
   }
 
+  /// Anahtarı cihazda olmayan dinleme denemesi: puanı sunucu hesaplar
+  /// (`/api/sync/push` içindeki `listening_attempts`).
+  static Future<void> addListeningAttempt(Map<String, dynamic> attempt) async {
+    final prefs = await SharedPreferences.getInstance();
+    final list = _decodeList(prefs.getString(_listeningKey));
+    list.add({...attempt, 'created_at': DateTime.now().toUtc().toIso8601String().substring(0, 19)});
+    await prefs.setString(_listeningKey, json.encode(list));
+  }
+
   static Future<void> setProfile(String universityId, String level) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_profileKey, json.encode({'university_id': universityId, 'current_level': level}));
@@ -66,8 +76,9 @@ class Outbox {
     final mistakes = _decodeList(prefs.getString(_mistakesKey));
     final resolved = prefs.getStringList(_resolvedKey) ?? [];
     final exams = _decodeList(prefs.getString(_examsKey));
+    final listening = _decodeList(prefs.getString(_listeningKey));
     final profileRaw = prefs.getString(_profileKey);
-    if (vocab.isEmpty && mistakes.isEmpty && resolved.isEmpty && exams.isEmpty && profileRaw == null) {
+    if (vocab.isEmpty && mistakes.isEmpty && resolved.isEmpty && exams.isEmpty && listening.isEmpty && profileRaw == null) {
       return null;
     }
     return {
@@ -76,6 +87,7 @@ class Outbox {
       if (resolved.isNotEmpty) 'resolved_mistakes': resolved,
       if (vocab.isNotEmpty) 'vocab_progress': vocab,
       if (exams.isNotEmpty) 'exam_attempts': exams,
+      if (listening.isNotEmpty) 'listening_attempts': listening,
     };
   }
 

@@ -525,28 +525,88 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
     });
   }
 
+  /// Soru kimliği -> doğru cevap. Puanlama ve sonrasındaki "doğru cevap" gösterimi
+  /// BURADAN okunur, `q.correctAnswer`'dan değil: sunucu sürüm kapısında (2.4.0) o
+  /// alanı yanıttan düşürüyor ve parça API'den geldiyse boş kalıyor.
+  final Map<String, String> _cevapAnahtari = {};
+
+  /// Çevrimdışıydı ve en az bir sorunun anahtarı telefonda yoktu: puan ÜRETİLMEDİ,
+  /// deneme giden kutusunda; bağlantı gelince sunucu puanlar.
+  bool _sonucBekliyor = false;
+
   Future<void> _submitExam() async {
-    int correctCount = 0;
-    for (var q in widget.track.questions) {
-      final chosen = _answers[q.id];
-      final isCorrect = chosen == q.correctAnswer;
-      if (isCorrect) {
-        correctCount++;
-      } else if (chosen != null) {
-        // Record mistake to Mistake Vault
-        ApiService().recordMistake(
-          questionId: q.id,
-          universityId: widget.track.universityId,
-          level: widget.track.level,
-          category: 'Listening',
-          wrongAnswer: chosen,
+    final cevaplar = <String, String>{
+      for (final q in widget.track.questions)
+        if (_answers[q.id] != null) q.id: _answers[q.id]!,
+    };
+
+    // Önce SUNUCU puanlasın: sonucu kaydeder, yanlışları Hata Kasası'na yazar ve
+    // doğru cevapları geri verir. Telefonun ayrıca hesap yapmasına gerek kalmaz.
+    final sunucu = await ApiService().submitListening(
+      trackId: widget.track.id,
+      answers: cevaplar,
+    );
+
+    int correctCount;
+    if (sunucu != null) {
+      _cevapAnahtari.clear();
+      for (final r in (sunucu['per_question'] as List<dynamic>? ?? const [])) {
+        final id = r['question_id']?.toString();
+        final d = r['correct_answer']?.toString();
+        if (id != null && d != null) _cevapAnahtari[id] = d;
+      }
+      correctCount = (sunucu['correct_count'] as num?)?.toInt() ??
+          widget.track.questions.where((q) => _answers[q.id] == _cevapAnahtari[q.id]).length;
+    } else {
+      // Çevrimdışı: anahtar PAKETTEKİ dosyadan gelir, API yanıtından değil.
+      // Pakette YALNIZCA genel içerik var (656 parçanın 32'si); ücretli üniversite
+      // parçasının anahtarı burada bulunmaz. O zaman puan uydurulmaz, deneme
+      // kuyruğa alınır ve öğrenciye sonucun bağlantı gelince hesaplanacağı söylenir.
+      final anahtar = await ApiService().cevrimdisiDinlemeAnahtari(
+        trackId: widget.track.id,
+        sorular: widget.track.questions,
+        answers: cevaplar,
+        paket: await ApiService().dinlemeCevapAnahtari(),
+      );
+      if (anahtar == null) {
+        if (!mounted) return;
+        setState(() {
+          _isSubmitted = true;
+          _sonucBekliyor = true;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Cevapların kaydedildi. Sonucun bağlantı gelince hesaplanacak.'),
+          ),
         );
+        return;
+      }
+      _cevapAnahtari
+        ..clear()
+        ..addAll(anahtar);
+      correctCount = 0;
+      for (final q in widget.track.questions) {
+        final dogru = anahtar[q.id]!;
+        final chosen = _answers[q.id];
+        if (chosen != null && chosen == dogru) {
+          correctCount++;
+        } else if (chosen != null) {
+          ApiService().recordMistake(
+            questionId: q.id,
+            universityId: widget.track.universityId,
+            level: widget.track.level,
+            category: 'Listening',
+            wrongAnswer: chosen,
+          );
+        }
       }
     }
 
+    if (!mounted) return;
+    final payda = widget.track.questions.length.clamp(1, 1 << 30);
     setState(() {
       _isSubmitted = true;
-      _score = ((correctCount / widget.track.questions.length) * 100).round();
+      _score = ((correctCount / payda) * 100).round();
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -867,7 +927,17 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
                     color: AppTheme.brandNavy,
                   ),
                 ),
-                if (_isSubmitted)
+                if (_isSubmitted && _sonucBekliyor)
+                  const Text(
+                    'Sonuç bekliyor',
+                    key: ValueKey('dinleme_sonuc_bekliyor'),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      color: AppTheme.brandBlue,
+                    ),
+                  )
+                else if (_isSubmitted)
                   Text(
                     'Skor: $_score%',
                     style: TextStyle(
@@ -881,6 +951,21 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
               ],
             ),
             const SizedBox(height: 10),
+
+            if (_isSubmitted && _sonucBekliyor)
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppTheme.brandLightBlue,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Text(
+                  'Sonucun bağlantı gelince hesaplanacak. Bu parçanın cevap anahtarı telefonda '
+                  'bulunmuyor; cevapların kaydedildi ve internete bağlandığında sunucu puanlayacak.',
+                  style: TextStyle(fontSize: 12, height: 1.4, color: AppTheme.brandNavy),
+                ),
+              ),
 
             ...t.questions.asMap().entries.map((entry) {
               final idx = entry.key;
@@ -940,12 +1025,15 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
                       Color border = AppTheme.borderSubtle;
                       Color textCol = AppTheme.brandNavy;
 
-                      if (_isSubmitted) {
-                        if (opt.key == q.correctAnswer) {
+                      // Doğru cevap _cevapAnahtari'ndan: 2.4.0'da API `correct_answer`
+                      // göndermiyor, bu harita sunucu yanıtından ya da paketten doluyor.
+                      final dogruCevap = _cevapAnahtari[q.id] ?? q.correctAnswer;
+                      if (_isSubmitted && !_sonucBekliyor) {
+                        if (opt.key == dogruCevap) {
                           bg = Colors.green.shade50;
                           border = AppTheme.accentEmerald;
                           textCol = Colors.green.shade900;
-                        } else if (isSelected && opt.key != q.correctAnswer) {
+                        } else if (isSelected && opt.key != dogruCevap) {
                           bg = Colors.red.shade50;
                           border = AppTheme.accentRose;
                           textCol = Colors.red.shade900;
@@ -1005,7 +1093,7 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
                       );
                     }),
 
-                    if (_isSubmitted) ...[
+                    if (_isSubmitted && !_sonucBekliyor) ...[
                       const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.all(10),
@@ -1017,7 +1105,7 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '✓ Doğru Cevap: ${q.correctAnswer}',
+                              '✓ Doğru Cevap: ${_cevapAnahtari[q.id] ?? q.correctAnswer}',
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,

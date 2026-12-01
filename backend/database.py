@@ -316,6 +316,19 @@ def init_db():
         );
         CREATE INDEX IF NOT EXISTS idx_path_sessions_user ON path_sessions(user_id);
 
+        -- Tam deneme sınavı: üretilen sınav CEVAPLARIYLA burada durur, istemciye anahtarsız
+        -- kopyası gider. Puanlama gönderilen cevapları buradaki kopyayla karşılaştırır.
+        CREATE TABLE IF NOT EXISTS exam_sessions (
+            id TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            university_id TEXT NOT NULL,
+            level TEXT NOT NULL,
+            exam_json TEXT NOT NULL,
+            finished INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_exam_sessions_user ON exam_sessions(user_id);
+
         CREATE TABLE IF NOT EXISTS listening_notes (
             user_id INTEGER NOT NULL,
             track_id TEXT NOT NULL,
@@ -1118,6 +1131,43 @@ def prune_path_sessions(user_id: int, keep: int = 20) -> None:
         conn.execute("""
             DELETE FROM path_sessions WHERE user_id = ? AND id NOT IN (
                 SELECT id FROM path_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT ?
+            )
+        """, (user_id, user_id, keep))
+
+
+def create_exam_session(session_id: str, user_id: int, university_id: str, level: str, exam: Any) -> None:
+    conn = get_db()
+    with conn:
+        conn.execute(
+            "INSERT INTO exam_sessions (id, user_id, university_id, level, exam_json) VALUES (?, ?, ?, ?, ?)",
+            (session_id, user_id, university_id, level, json.dumps(exam, ensure_ascii=False)))
+
+
+def get_exam_session(session_id: str, user_id: int) -> Optional[Dict[str, Any]]:
+    conn = get_db()
+    row = conn.execute("SELECT * FROM exam_sessions WHERE id = ? AND user_id = ?",
+                       (session_id, user_id)).fetchone()
+    if not row:
+        return None
+    return {"id": row["id"], "user_id": row["user_id"], "university_id": row["university_id"],
+            "level": row["level"], "exam": json.loads(row["exam_json"]), "finished": bool(row["finished"])}
+
+
+def finish_exam_session(session_id: str, user_id: int) -> bool:
+    """Oturumu kapatır. False dönerse zaten kapalıydı: aynı sınav iki kez puanlanmasın."""
+    conn = get_db()
+    with conn:
+        cur = conn.execute("UPDATE exam_sessions SET finished = 1 WHERE id = ? AND user_id = ? AND finished = 0",
+                           (session_id, user_id))
+        return cur.rowcount > 0
+
+
+def prune_exam_sessions(user_id: int, keep: int = 10) -> None:
+    conn = get_db()
+    with conn:
+        conn.execute("""
+            DELETE FROM exam_sessions WHERE user_id = ? AND id NOT IN (
+                SELECT id FROM exam_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT ?
             )
         """, (user_id, user_id, keep))
 

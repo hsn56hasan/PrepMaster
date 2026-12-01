@@ -1,6 +1,8 @@
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../app_version.dart';
+
 /// Sunucu, kullanıcı kimliğini YALNIZCA `Authorization: Bearer <token>` başlığından alır;
 /// istek gövdesindeki/sorgudaki `user_id` yok sayılır. Bu istemci, giriş sırasında
 /// kaydedilen oturum token'ını her isteğe ekler.
@@ -33,6 +35,13 @@ class AuthHttp extends http.BaseClient {
         request.headers['Authorization'] = 'Bearer $token';
       }
     } catch (_) {}
+    // Sürüm kapısı: sunucu (backend/app.py `_anahtar_ayiklanmali`) bu başlığa bakarak
+    // cevap anahtarını yanıttan düşürüp düşürmeyeceğine karar veriyor. Başlık GİTMEZSE
+    // sunucu "eski mobil olabilir" deyip anahtarlı yanıt veriyor; yani başlığı eklemek
+    // sunucunun sürümleri ayırt edebilmesinin TEK yolu.
+    // Oturum olsun olmasın, her istekte gider (web'deki auth_fetch.js ile aynı kural).
+    request.headers.putIfAbsent('X-Client', () => 'mobile');
+    request.headers.putIfAbsent('X-Client-Version', () => kAppVersion);
     return _inner.send(request);
   }
 }

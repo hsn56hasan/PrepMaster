@@ -14,24 +14,33 @@
       {
         "name": "Restatement (Yeniden İfade)",
         "questions_count": 10,
+        "kind": "use_of_english",
+        "duration_minutes": 20,
         "weight_percent": 15,
         "description": "Verilen cümlenin anlamca en yakın ve eksiksiz karşılığını bulma. Bağlaç ve nüanslara dikkat gerektirir."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 25,
+        "kind": "reading",
+        "duration_minutes": 55,
         "weight_percent": 35,
         "description": "Search reading ve careful reading olmak üzere akademik ve popüler bilim makaleleri üzerinden soru çözümü."
       },
       {
         "name": "Use of English & Cloze Test",
         "questions_count": 15,
+        "kind": "use_of_english",
+        "secondary_kind": "grammar",
+        "duration_minutes": 30,
         "weight_percent": 20,
         "description": "Akademik bağlamda dilbilgisi kuralları, collocation ve prepositions kullanımı."
       },
       {
         "name": "Essay Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 45,
         "weight_percent": 30,
         "description": "Opinion veya For & Against formatında 300-350 kelimelik akademik kompozisyon."
       }
@@ -57,30 +66,41 @@
       {
         "name": "While Listening (1. Oturum)",
         "questions_count": 16,
+        "kind": "listening",
+        "duration_minutes": 25,
         "weight_percent": 24,
         "description": "Kısa konuşmalar, diyaloglar ve ders anlatımları. 16 soru, her biri 1,5 puan, üç seçenekli. Yaklaşık 25 dakika."
       },
       {
         "name": "Careful Reading (1. Oturum)",
         "questions_count": 24,
+        "kind": "reading",
+        "secondary_kind": "vocabulary",
+        "duration_minutes": 60,
         "weight_percent": 32,
         "description": "800-1000 kelimelik dört metin. 20 anlama sorusu (1,5 puan) + 4 kelime sorusu (0,5 puan), her metinde 1 kelime sorusu. 60 dakika."
       },
       {
         "name": "Note-Taking (1. Oturum)",
         "questions_count": 6,
+        "kind": "note_taking",
+        "duration_minutes": 15,
         "weight_percent": 9,
         "description": "Yaklaşık 8 dakikalık bir ders dinlenip not alınır, sonra notlara dayanarak 6 soru yanıtlanır (her biri 1,5 puan). Yaklaşık 15 dakika."
       },
       {
         "name": "Independent Writing (1. Oturum)",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 35,
         "weight_percent": 20,
         "description": "Tek görev, yaklaşık 220 kelime, kağıda el yazısıyla. 35 dakika."
       },
       {
         "name": "Speaking (2. Oturum)",
         "questions_count": 5,
+        "kind": "speaking",
+        "duration_minutes": 10,
         "weight_percent": 15,
         "description": "Görüşmeci eşliğinde yaklaşık 8 dakika. Hazırlıksız 4 soru (kişisel bilgi ve deneyim; tercih ve görüş) ve hazırlıklı 1 soru (geniş perspektif)."
       }
@@ -109,18 +129,26 @@
       {
         "name": "Reading (Selective & Careful)",
         "questions_count": 20,
+        "kind": "reading",
+        "secondary_kind": "reading_task",
+        "duration_minutes": 70,
         "weight_percent": 33,
         "description": "Hızlı tarama (Selective) ve derinlemesine akademik analiz (Careful Reading) soruları."
       },
       {
         "name": "Listening (Selective & Lecture)",
         "questions_count": 15,
+        "kind": "listening",
+        "secondary_kind": "note_taking",
+        "duration_minutes": 55,
         "weight_percent": 33,
         "description": "Önceden soruları görmeden dinleme ve not alarak açık uçlu/çoktan seçmeli yanıtlama."
       },
       {
         "name": "Writing (TWE - Test of Written English)",
         "questions_count": 2,
+        "kind": "writing",
+        "duration_minutes": 85,
         "weight_percent": 34,
         "description": "Biri kısa yanıt/özetleme, diğeri tam akademik essay olmak üzere iki yazma görevi."
       }
@@ -146,30 +174,41 @@
       {
         "name": "Reading (Part A)",
         "questions_count": 25,
+        "kind": "reading",
+        "duration_minutes": 50,
         "weight_percent": 25,
         "description": "Akademik metinlerden soru yanıtlama, kelime anlamı çıkarma ve özetleme."
       },
       {
         "name": "Listening (Part A)",
         "questions_count": 15,
+        "kind": "listening",
+        "duration_minutes": 30,
         "weight_percent": 15,
         "description": "Konuşmacının tutumunu (attitude) ve ana argümanlarını analiz etme."
       },
       {
         "name": "Grammar & Vocabulary (Part A)",
         "questions_count": 15,
+        "kind": "grammar",
+        "secondary_kind": "vocabulary",
+        "duration_minutes": 35,
         "weight_percent": 20,
         "description": "Akademik bağlamda dilbilgisi yapıları ve akademik kelime bilgisi."
       },
       {
         "name": "Academic Writing (Part B)",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 45,
         "weight_percent": 25,
         "description": "Okuma metinlerine atıfta bulunarak sentez (Synthesis/Argument) essay yazımı."
       },
       {
         "name": "Speaking (Part B)",
         "questions_count": 1,
+        "kind": "speaking",
+        "duration_minutes": 20,
         "weight_percent": 15,
         "description": "Akademik bir konuda hazırlıklı sunum ve soru-cevap."
       }
@@ -196,24 +235,33 @@
       {
         "name": "Use of English & Grammar",
         "questions_count": 20,
+        "kind": "use_of_english",
+        "secondary_kind": "grammar",
+        "duration_minutes": 30,
         "weight_percent": 25,
         "description": "Zamanlar, kipler, bağlaçlar ve cümle kalıpları."
       },
       {
         "name": "Vocabulary in Context",
         "questions_count": 15,
+        "kind": "vocabulary",
+        "duration_minutes": 20,
         "weight_percent": 20,
         "description": "Cümle içinde en uygun akademik veya günlük kelimeyi seçme."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 20,
+        "kind": "reading",
+        "duration_minutes": 60,
         "weight_percent": 30,
         "description": "3 farklı okuma parçasından çoktan seçmeli sorular."
       },
       {
         "name": "Essay Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 40,
         "weight_percent": 25,
         "description": "Belirli bir konuda giriş, gelişme ve sonuç paragraflarından oluşan kompozisyon."
       }
@@ -238,24 +286,32 @@
       {
         "name": "Grammar & Structure",
         "questions_count": 15,
+        "kind": "grammar",
+        "duration_minutes": 25,
         "weight_percent": 25,
         "description": "Seviyeye göre dilbilgisi ve cümle yapıları."
       },
       {
         "name": "Vocabulary & Phrases",
         "questions_count": 15,
+        "kind": "vocabulary",
+        "duration_minutes": 20,
         "weight_percent": 25,
         "description": "Akademik ve kur bazlı kelimeler."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 15,
+        "kind": "reading",
+        "duration_minutes": 40,
         "weight_percent": 30,
         "description": "Okuduğunu anlama, ana fikir ve çıkarım soruları."
       },
       {
         "name": "Writing & Composition",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 35,
         "weight_percent": 20,
         "description": "Paragraf veya tam essay oluşturma rehberliği."
       }
@@ -280,24 +336,32 @@
       {
         "name": "Grammar & Structure",
         "questions_count": 20,
+        "kind": "grammar",
+        "duration_minutes": 30,
         "weight_percent": 25,
         "description": "Cümle tamamlama, bağlaç seçimi ve ileri düzey akademik dilbilgisi kuralları."
       },
       {
         "name": "Vocabulary & Collocations",
         "questions_count": 15,
+        "kind": "vocabulary",
+        "duration_minutes": 25,
         "weight_percent": 20,
         "description": "Akademik bağlamda sözcük dağarcığı ve eşdizimlilik (collocation) kullanımı."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 25,
+        "kind": "reading",
+        "duration_minutes": 50,
         "weight_percent": 35,
         "description": "Bilimsel ve sosyal makaleler üzerinden ana fikir ve çıkarım soruları."
       },
       {
         "name": "Essay Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 45,
         "weight_percent": 20,
         "description": "Verilen iki akademik konudan birinde 250-300 kelimelik fikir veya neden-sonuç yazısı."
       }
@@ -323,24 +387,34 @@
       {
         "name": "Use of English & Vocabulary",
         "questions_count": 25,
+        "kind": "use_of_english",
+        "secondary_kind": "vocabulary",
+        "duration_minutes": 35,
         "weight_percent": 25,
         "description": "Cloze test, cümle tamamlama ve akademik kelime kalıpları."
       },
       {
         "name": "Listening (While-Listening & Note-Taking)",
         "questions_count": 15,
+        "kind": "listening",
+        "secondary_kind": "note_taking",
+        "duration_minutes": 30,
         "weight_percent": 25,
         "description": "Akademik diyalog ve ders sunumunu dinleyerek soruları yanıtlama."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 30,
+        "kind": "reading",
+        "duration_minutes": 55,
         "weight_percent": 30,
         "description": "Ayrıntılı okuma, paragraf akışını bozan cümleyi bulma ve referans sözcükleri."
       },
       {
         "name": "Academic Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 40,
         "weight_percent": 20,
         "description": "Opinion veya For & Against formatında en az 300 kelimelik akademik essay."
       }
@@ -366,24 +440,33 @@
       {
         "name": "Use of English & Grammar",
         "questions_count": 25,
+        "kind": "grammar",
+        "secondary_kind": "use_of_english",
+        "duration_minutes": 30,
         "weight_percent": 30,
         "description": "Temel ve orta-ileri düzey dilbilgisi, bağlaçlar ve edatlar."
       },
       {
         "name": "Vocabulary",
         "questions_count": 15,
+        "kind": "vocabulary",
+        "duration_minutes": 20,
         "weight_percent": 20,
         "description": "Eşanlamlı, zıtanlamlı ve bağlamsal kelime bilgisi."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 20,
+        "kind": "reading",
+        "duration_minutes": 50,
         "weight_percent": 30,
         "description": "Orta ve ileri düzey metinlerden çıkarım ve detay soruları."
       },
       {
         "name": "Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 35,
         "weight_percent": 20,
         "description": "Konuya uygun giriş-gelişme-sonuç yapısında kompozisyon yazımı."
       }
@@ -408,24 +491,32 @@
       {
         "name": "Language Use & Grammar",
         "questions_count": 20,
+        "kind": "grammar",
+        "duration_minutes": 25,
         "weight_percent": 25,
         "description": "Yapısal dilbilgisi ve akademik cümle yapıları."
       },
       {
         "name": "Reading Skills",
         "questions_count": 25,
+        "kind": "reading",
+        "duration_minutes": 45,
         "weight_percent": 35,
         "description": "Skimming, scanning ve detaylı okuma becerileri."
       },
       {
         "name": "Listening",
         "questions_count": 15,
+        "kind": "listening",
+        "duration_minutes": 30,
         "weight_percent": 20,
         "description": "Ders anlatımı ve mülakat kayıtlarından dinleme soruları."
       },
       {
         "name": "Guided Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 40,
         "weight_percent": 20,
         "description": "Verilen yönergelere uygun akademik paragraf veya kısa essay."
       }
@@ -450,24 +541,33 @@
       {
         "name": "Reading Comprehension",
         "questions_count": 25,
+        "kind": "reading",
+        "duration_minutes": 60,
         "weight_percent": 30,
         "description": "Akademik makaleler, eleştirel analiz, çıkarım ve metinlerarası sentez."
       },
       {
         "name": "Listening Comprehension",
         "questions_count": 20,
+        "kind": "listening",
+        "secondary_kind": "note_taking",
+        "duration_minutes": 40,
         "weight_percent": 25,
         "description": "Kapsamlı üniversite dersi kaydından not alma ve detayları yanıtlama."
       },
       {
         "name": "Academic Essay Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 60,
         "weight_percent": 30,
         "description": "Okuma metinlerine atıfta bulunarak sentez odaklı argümantatif kompozisyon."
       },
       {
         "name": "Speaking Interview",
         "questions_count": 1,
+        "kind": "speaking",
+        "duration_minutes": 20,
         "weight_percent": 15,
         "description": "Akademik bir konuda 2 dakikalık sunum ve jüri sorularını yanıtlama."
       }
@@ -492,18 +592,25 @@
       {
         "name": "Careful & Search Reading",
         "questions_count": 20,
+        "kind": "reading",
+        "duration_minutes": 65,
         "weight_percent": 30,
         "description": "İleri düzey akademik metin analizi ve ana fikir tespiti."
       },
       {
         "name": "Listening & Note Taking",
         "questions_count": 15,
+        "kind": "listening",
+        "secondary_kind": "note_taking",
+        "duration_minutes": 55,
         "weight_percent": 30,
         "description": "Uzun soluklu akademik konferans kaydını dinleyerek soru yanıtlama."
       },
       {
         "name": "Academic Writing Task",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 70,
         "weight_percent": 40,
         "description": "Verilen iki farklı perspektifi sentezleyerek 350-400 kelimelik akademik essay kaleme alma."
       }
@@ -528,24 +635,33 @@
       {
         "name": "Use of English & Grammar",
         "questions_count": 20,
+        "kind": "use_of_english",
+        "secondary_kind": "grammar",
+        "duration_minutes": 30,
         "weight_percent": 25,
         "description": "Akademik dilbilgisi, zaman uyumu ve bağlaç yapıları."
       },
       {
         "name": "Vocabulary in Context",
         "questions_count": 15,
+        "kind": "vocabulary",
+        "duration_minutes": 20,
         "weight_percent": 20,
         "description": "Akademik metin içinde sözcük ve eşdizimlilik (collocation) seçimi."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 25,
+        "kind": "reading",
+        "duration_minutes": 55,
         "weight_percent": 35,
         "description": "Uzun akademik parçalar üzerinden ana fikir ve çıkarım soruları."
       },
       {
         "name": "Essay Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 45,
         "weight_percent": 20,
         "description": "250-300 kelimelik akademik görüş (Opinion) kompozisyonu."
       }
@@ -570,24 +686,33 @@
       {
         "name": "Grammar & Sentence Completion",
         "questions_count": 20,
+        "kind": "grammar",
+        "duration_minutes": 30,
         "weight_percent": 30,
         "description": "Cümle tamamlama ve ileri düzey dilbilgisi yapıları."
       },
       {
         "name": "Vocabulary & Restatement",
         "questions_count": 15,
+        "kind": "vocabulary",
+        "secondary_kind": "use_of_english",
+        "duration_minutes": 25,
         "weight_percent": 25,
         "description": "Eş anlamlı cümle bulma ve akademik kelime bilgisi."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 25,
+        "kind": "reading",
+        "duration_minutes": 55,
         "weight_percent": 25,
         "description": "Çoklu okuma metinleri ve referans soruları."
       },
       {
         "name": "Academic Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 40,
         "weight_percent": 20,
         "description": "Planlı akademik paragraf ve kompozisyon yazımı."
       }
@@ -612,24 +737,33 @@
       {
         "name": "Use of English & Cloze",
         "questions_count": 20,
+        "kind": "use_of_english",
+        "secondary_kind": "grammar",
+        "duration_minutes": 40,
         "weight_percent": 30,
         "description": "Metin içi boşluk doldurma ve yapı bilgisi."
       },
       {
         "name": "Academic Vocabulary",
         "questions_count": 15,
+        "kind": "vocabulary",
+        "duration_minutes": 25,
         "weight_percent": 20,
         "description": "Bilimsel ve akademik terimler, phrasal verbs."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 25,
+        "kind": "reading",
+        "duration_minutes": 45,
         "weight_percent": 30,
         "description": "Fen, sağlık ve mühendislik temalı okuma parçaları."
       },
       {
         "name": "Essay Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 40,
         "weight_percent": 20,
         "description": "Akademik argüman geliştirme kompozisyonu."
       }
@@ -653,24 +787,34 @@
       {
         "name": "Language Use & Grammar",
         "questions_count": 25,
+        "kind": "grammar",
+        "secondary_kind": "use_of_english",
+        "duration_minutes": 40,
         "weight_percent": 30,
         "description": "Dilbilgisi, cloze test ve cümle tamamlama."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 25,
+        "kind": "reading",
+        "secondary_kind": "vocabulary",
+        "duration_minutes": 50,
         "weight_percent": 30,
         "description": "Akademik metin analizi ve kelime çıkarımı."
       },
       {
         "name": "Listening",
         "questions_count": 15,
+        "kind": "listening",
+        "duration_minutes": 30,
         "weight_percent": 20,
         "description": "Diyalog ve ders anlatımı dinleme soruları."
       },
       {
         "name": "Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 40,
         "weight_percent": 20,
         "description": "Akademik essay yazımı."
       }
@@ -694,24 +838,34 @@
       {
         "name": "Reading & Vocabulary",
         "questions_count": 30,
+        "kind": "reading",
+        "secondary_kind": "vocabulary",
+        "duration_minutes": 65,
         "weight_percent": 35,
         "description": "Bilimsel ve akademik makale okuma, kelime analizi."
       },
       {
         "name": "Listening & Note-Taking",
         "questions_count": 15,
+        "kind": "listening",
+        "secondary_kind": "note_taking",
+        "duration_minutes": 40,
         "weight_percent": 25,
         "description": "Akademik ders dinleme ve not alarak soru yanıtlama."
       },
       {
         "name": "Use of English",
         "questions_count": 15,
+        "kind": "use_of_english",
+        "duration_minutes": 30,
         "weight_percent": 15,
         "description": "Restatement ve metin tamamlama."
       },
       {
         "name": "Academic Essay",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 45,
         "weight_percent": 25,
         "description": "300 kelimelik akademik argüman kompozisyonu."
       }
@@ -735,24 +889,34 @@
       {
         "name": "Use of English",
         "questions_count": 20,
+        "kind": "grammar",
+        "secondary_kind": "vocabulary",
+        "duration_minutes": 30,
         "weight_percent": 25,
         "description": "Dilbilgisi ve kelime soruları."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 25,
+        "kind": "reading",
+        "duration_minutes": 45,
         "weight_percent": 30,
         "description": "Akademik okuma ve paragraf tamamlama."
       },
       {
         "name": "Listening",
         "questions_count": 15,
+        "kind": "listening",
+        "duration_minutes": 25,
         "weight_percent": 25,
         "description": "Akademik dinleme parçaları."
       },
       {
         "name": "Writing & Speaking",
         "questions_count": 2,
+        "kind": "writing",
+        "secondary_kind": "speaking",
+        "duration_minutes": 50,
         "weight_percent": 20,
         "description": "Kompozisyon ve sözlü mülakat."
       }
@@ -776,24 +940,34 @@
       {
         "name": "Grammar & Vocabulary",
         "questions_count": 25,
+        "kind": "grammar",
+        "secondary_kind": "vocabulary",
+        "duration_minutes": 35,
         "weight_percent": 30,
         "description": "Dil kullanımı, teknik ve akademik kelime dağarcığı."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 20,
+        "kind": "reading",
+        "duration_minutes": 45,
         "weight_percent": 30,
         "description": "Okuduğunu anlama ve çıkarım soruları."
       },
       {
         "name": "Listening",
         "questions_count": 15,
+        "kind": "listening",
+        "secondary_kind": "note_taking",
+        "duration_minutes": 30,
         "weight_percent": 20,
         "description": "Not alarak ve dinleyerek yanıtlama."
       },
       {
         "name": "Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 40,
         "weight_percent": 20,
         "description": "Akademik kompozisyon."
       }
@@ -817,24 +991,33 @@
       {
         "name": "Use of English & Restatement",
         "questions_count": 25,
+        "kind": "use_of_english",
+        "secondary_kind": "grammar",
+        "duration_minutes": 35,
         "weight_percent": 30,
         "description": "Dilbilgisi, cloze test ve yeniden ifade etme."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 20,
+        "kind": "reading",
+        "duration_minutes": 45,
         "weight_percent": 30,
         "description": "Akademik makale okuma ve analiz."
       },
       {
         "name": "Listening",
         "questions_count": 15,
+        "kind": "listening",
+        "duration_minutes": 30,
         "weight_percent": 20,
         "description": "Akademik dinleme."
       },
       {
         "name": "Essay Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 40,
         "weight_percent": 20,
         "description": "Akademik essay."
       }
@@ -858,24 +1041,34 @@
       {
         "name": "Grammar & Use of English",
         "questions_count": 25,
+        "kind": "grammar",
+        "secondary_kind": "use_of_english",
+        "duration_minutes": 32,
         "weight_percent": 30,
         "description": "Temel ve ileri dilbilgisi yapıları."
       },
       {
         "name": "Vocabulary",
         "questions_count": 15,
+        "kind": "vocabulary",
+        "duration_minutes": 20,
         "weight_percent": 20,
         "description": "Sözcük bilgisi ve deyimler."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 20,
+        "kind": "reading",
+        "secondary_kind": "use_of_english",
+        "duration_minutes": 50,
         "weight_percent": 30,
         "description": "Okuma parçaları ve diyalog tamamlama."
       },
       {
         "name": "Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 38,
         "weight_percent": 20,
         "description": "Kompozisyon yazımı."
       }
@@ -899,24 +1092,33 @@
       {
         "name": "Use of English",
         "questions_count": 20,
+        "kind": "use_of_english",
+        "secondary_kind": "grammar",
+        "duration_minutes": 35,
         "weight_percent": 25,
         "description": "Dilbilgisi, cloze test ve cümle tamamlama."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 25,
+        "kind": "reading",
+        "duration_minutes": 55,
         "weight_percent": 35,
         "description": "Akademik okuma parçaları."
       },
       {
         "name": "Listening",
         "questions_count": 15,
+        "kind": "listening",
+        "duration_minutes": 30,
         "weight_percent": 20,
         "description": "Dinleme-anlama soruları."
       },
       {
         "name": "Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 30,
         "weight_percent": 20,
         "description": "Akademik paragraf/essay yazımı."
       }
@@ -940,24 +1142,32 @@
       {
         "name": "Grammar & Structure",
         "questions_count": 25,
+        "kind": "grammar",
+        "duration_minutes": 30,
         "weight_percent": 30,
         "description": "Zamanlar, modallar, koşul cümleleri ve bağlaçlar."
       },
       {
         "name": "Vocabulary",
         "questions_count": 15,
+        "kind": "vocabulary",
+        "duration_minutes": 20,
         "weight_percent": 20,
         "description": "Akademik kelime bilgisi."
       },
       {
         "name": "Reading",
         "questions_count": 20,
+        "kind": "reading",
+        "duration_minutes": 50,
         "weight_percent": 30,
         "description": "Okuduğunu anlama."
       },
       {
         "name": "Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 40,
         "weight_percent": 20,
         "description": "Kompozisyon."
       }
@@ -981,18 +1191,25 @@
       {
         "name": "Academic Reading",
         "questions_count": 25,
+        "kind": "reading",
+        "duration_minutes": 70,
         "weight_percent": 35,
         "description": "Uzun akademik metin analizi ve sentez."
       },
       {
         "name": "Listening & Note-Taking",
         "questions_count": 20,
+        "kind": "listening",
+        "secondary_kind": "note_taking",
+        "duration_minutes": 65,
         "weight_percent": 35,
         "description": "Ders anlatımı dinleme ve not alma."
       },
       {
         "name": "Academic Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 45,
         "weight_percent": 30,
         "description": "Akademik essay yazımı."
       }
@@ -1016,24 +1233,34 @@
       {
         "name": "Use of English & Vocabulary",
         "questions_count": 20,
+        "kind": "use_of_english",
+        "secondary_kind": "vocabulary",
+        "duration_minutes": 35,
         "weight_percent": 25,
         "description": "Cloze test, kelime ve yeniden ifade etme."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 25,
+        "kind": "reading",
+        "duration_minutes": 50,
         "weight_percent": 30,
         "description": "Akademik okuma metinleri."
       },
       {
         "name": "Listening",
         "questions_count": 15,
+        "kind": "listening",
+        "secondary_kind": "note_taking",
+        "duration_minutes": 35,
         "weight_percent": 25,
         "description": "While-listening ve note-taking."
       },
       {
         "name": "Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 40,
         "weight_percent": 20,
         "description": "Akademik essay."
       }
@@ -1057,24 +1284,33 @@
       {
         "name": "Grammar & Structure",
         "questions_count": 20,
+        "kind": "grammar",
+        "duration_minutes": 30,
         "weight_percent": 25,
         "description": "İleri düzey dilbilgisi ve cümle tamamlama."
       },
       {
         "name": "Vocabulary & Restatement",
         "questions_count": 20,
+        "kind": "vocabulary",
+        "secondary_kind": "use_of_english",
+        "duration_minutes": 30,
         "weight_percent": 25,
         "description": "Akademik kelime ve anlamca en yakın cümle."
       },
       {
         "name": "Reading Comprehension",
         "questions_count": 25,
+        "kind": "reading",
+        "duration_minutes": 55,
         "weight_percent": 30,
         "description": "Akademik makale soruları."
       },
       {
         "name": "Essay Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 45,
         "weight_percent": 20,
         "description": "300 kelimelik akademik kompozisyon."
       }
@@ -1098,24 +1334,33 @@
       {
         "name": "Structure & Written Expression",
         "questions_count": 20,
+        "kind": "grammar",
+        "duration_minutes": 30,
         "weight_percent": 25,
         "description": "Akademik cümle yapısı ve dilbilgisi doğruluğu."
       },
       {
         "name": "Reading & Vocabulary",
         "questions_count": 25,
+        "kind": "reading",
+        "secondary_kind": "vocabulary",
+        "duration_minutes": 65,
         "weight_percent": 35,
         "description": "Akademik okuma ve bağlam içi kelime anlamı."
       },
       {
         "name": "Listening Comprehension",
         "questions_count": 15,
+        "kind": "listening",
+        "duration_minutes": 30,
         "weight_percent": 20,
         "description": "Akademik ders ve diyalog dinleme."
       },
       {
         "name": "Academic Writing",
         "questions_count": 1,
+        "kind": "writing",
+        "duration_minutes": 45,
         "weight_percent": 20,
         "description": "Akademik kompozisyon."
       }

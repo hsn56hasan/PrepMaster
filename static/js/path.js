@@ -659,11 +659,21 @@
     if (ex.type === "choice" && ex.speakAnswer && ok) speak(ex.answer);
     else if (ex.speak && ok && ex.type !== "listen") speak(ex.speak);
 
-    // Seçenekleri renklendir
+    // Seçenekleri renklendir. Cevap tarayıcıya inmediği için (ex.answer yok) doğru şık,
+    // sunucunun döndürdüğü sonuçtan ve correct_text'ten bulunur.
+    const ct = String(correctText || "").trim();
+    const isRightOpt = (b) => {
+      const val = b.getAttribute("data-opt");
+      if (ok) return val === String(L.selection);
+      if (ex.type === "quiz") {
+        const label = (b.querySelector("span:last-child") || b).textContent.trim();
+        return ct !== "" && String(ex.q || "").replace("___", label).trim() === ct;
+      }
+      return ct !== "" && (val === ct || ct.startsWith(val + " ("));
+    };
     overlay().querySelectorAll(".lesson-option").forEach((b) => {
       const val = b.getAttribute("data-opt");
-      const right = ex.type === "quiz" ? Number(val) === ex.answer : val === ex.answer;
-      if (right) b.classList.add("is-right");
+      if (isRightOpt(b)) b.classList.add("is-right");
       else if (val === String(L.selection)) b.classList.add("is-wrong");
       b.disabled = true;
     });

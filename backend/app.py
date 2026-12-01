@@ -39,6 +39,7 @@ from database import (
     record_study_day,
     save_listening_notes, get_listening_notes,
     create_path_session, get_path_session, update_path_session, prune_path_sessions,
+    create_exam_session, get_exam_session, finish_exam_session, prune_exam_sessions,
     admin_list_students, admin_update_student_access,
     admin_reset_student_password, admin_delete_student,
     create_support_ticket, list_support_tickets
@@ -75,6 +76,8 @@ from email_service import (
     send_admin_alert_email,
 )
 import league as league_mod
+import full_exam
+import evren
 from league import (
     award_lesson_xp,
     award_xp,
@@ -682,6 +685,8 @@ class SyncPushRequest(BaseModel):
     resolved_mistakes: Optional[List[str]] = Field(default=None, max_length=2000)
     vocab_progress: Optional[Dict[str, str]] = None
     exam_attempts: Optional[List[Dict[str, Any]]] = Field(default=None, max_length=200)
+    # Mobil 2.4.0+: anahtarı cihazda olmayan dinleme denemesi, puanı burada hesaplanır.
+    listening_attempts: Optional[List[Dict[str, Any]]] = Field(default=None, max_length=200)
 
 class RegisterRequest(BaseModel):
     email: str = Field(..., min_length=5, max_length=255, pattern=r"^[\w\.-]+@[\w\.-]+\.\w+$")
@@ -1875,11 +1880,22 @@ def submit_listening_exam(req: ListeningSubmitRequest, request: Request):
     if not sorular:
         raise HTTPException(status_code=400, detail="Bu parçada soru yok.")
 
+    return _puanla_dinleme(uid, track, req.answers, req.duration_seconds or 0)
+
+
+def _puanla_dinleme(uid: int, track: Dict[str, Any], answers: Dict[str, str], duration_seconds: int,
+                    created_at: Optional[str] = None) -> Dict[str, Any]:
+    """Bir dinleme denemesini sunucudaki anahtarla puanlar ve kaydeder.
+
+    Hem `/api/listening/submit` hem de mobilin çevrimdışı kuyruğa aldığı dinleme
+    denemeleri (`/api/sync/push`, `listening_attempts`) bunu kullanır.
+    """
+    sorular = track.get("questions", [])
     per_question = []
     progress_rows = []
     correct_count = 0
     for q in sorular:
-        chosen = (req.answers.get(q["id"]) or "").strip()
+        chosen = (answers.get(q["id"]) or "").strip()
         is_correct = bool(chosen) and check_answer(q, chosen)
         if is_correct:
             correct_count += 1
@@ -1922,8 +1938,9 @@ def submit_listening_exam(req: ListeningSubmitRequest, request: Request):
         score=score,
         total_questions=total,
         correct_count=correct_count,
-        duration_seconds=req.duration_seconds or 0,
-        answers=req.answers,
+        duration_seconds=duration_seconds,
+        answers=answers,
+        created_at=created_at,
     )
 
     return {
@@ -2031,11 +2048,24 @@ def ai_quota_status(request: Request):
 def evaluate_essay_endpoint(req: EssayEvaluateRequest, request: Request, _=Depends(rate_limit_ai_writing)):
     # Giriş zorunlu: değerlendirme dış dil modeline bağlandığında her istek ücretli olacak.
     uid = _current_user_id(request)
-    if len(re.findall(r"\b[A-Za-z0-9'-]+\b", req.essay)) >= WRITING_MIN_WORDS_FOR_QUOTA:
+    yeterince_uzun = len(re.findall(r"\b[A-Za-z0-9'-]+\b", req.essay)) >= WRITING_MIN_WORDS_FOR_QUOTA
+    if yeterince_uzun:
         quota = _ai_quota(uid, "writing")
     else:
         quota = get_ai_usage(uid, "writing")
+
+    # Önce kural tabanlı puanlayıcı çalışır: ÖLÇÜLEBİLİR alanların tamamını (kelime ve
+    # paragraf sayısı, ortalama cümle uzunluğu, bağlaç/akademik/gayri resmi kelime
+    # listeleri) o üretir. EVREN yalnızca dört ölçüt puanını, CEFR'i ve Türkçe geri
+    # bildirimi ÜZERİNE yazar. Böylece yanıt sözleşmesi (15 alan) her iki yolda da aynı
+    # kalır ve EVREN'e ulaşılamazsa öğrenci yine puan alır.
     result = _evaluate_essay(req, request)
+    evren_sonuc = evren.essay_puanla(
+        req.essay, prompt=req.prompt or "", university=req.university_id or "general",
+        level=req.level or "B2") if yeterince_uzun else None
+    if evren_sonuc:
+        result.update(evren_sonuc)
+    result["scorer"] = "evren" if evren_sonuc else "rules"
     result["daily_quota"] = quota
     return result
 
@@ -3058,7 +3088,7 @@ def sync_push(req: SyncPushRequest, request: Request):
         updates["profile_updated"] = True
 
     # Telefonda çevrimdışı çalışıldıysa bugün seriye işlensin
-    if req.mistakes or req.resolved_mistakes or req.vocab_progress or req.exam_attempts:
+    if req.mistakes or req.resolved_mistakes or req.vocab_progress or req.exam_attempts or req.listening_attempts:
         record_study_day(uid)
 
     if req.mistakes:
@@ -3071,7 +3101,19 @@ def sync_push(req: SyncPushRequest, request: Request):
         updates["vocab_synced"] = bulk_upsert_vocab_progress(uid, req.vocab_progress)
 
     if req.exam_attempts:
+        q_map = None
         for ea in req.exam_attempts:
+            if not isinstance(ea, dict):
+                continue
+            if ea.get("pending"):
+                # Mobil 2.4.0+: telefon anahtarı bilmediği için puan HESAPLAMADI.
+                # Puan ve Hata Kasası burada, sunucudaki anahtarla üretilir; istemcinin
+                # gönderdiği skor alanları (varsa) yok sayılır.
+                if q_map is None:
+                    q_map = _all_question_map()
+                if _puanla_bekleyen_sinav(uid, ea, q_map):
+                    updates["exams_saved"] += 1
+                continue
             save_exam_attempt(
                 user_id=uid,
                 university_id=str(ea.get("university_id", "itu"))[:50],
@@ -3084,8 +3126,108 @@ def sync_push(req: SyncPushRequest, request: Request):
                 created_at=str(ea["created_at"])[:19].replace("T", " ") if ea.get("created_at") else None,
             )
             updates["exams_saved"] += 1
-            
+
+    if req.listening_attempts:
+        kullanici = None
+        for la in req.listening_attempts:
+            if not isinstance(la, dict):
+                continue
+            track = next((t for t in listening_data if t.get("id") == str(la.get("track_id") or "")), None)
+            if not track or not track.get("questions"):
+                continue
+            if kullanici is None:
+                kullanici = get_current_user_from_request(request)
+            if not _has_access(kullanici, track.get("university_id") or "general"):
+                continue
+            cevaplar = _temiz_cevaplar(la.get("answers"))
+            if not cevaplar:
+                continue
+            _puanla_dinleme(uid, track, cevaplar, _sinirli_int(la.get("duration_seconds"), 86400),
+                            created_at=_senkron_zamani(la.get("created_at")))
+            updates["exams_saved"] += 1
+
     return {"status": "success", "synced": updates, "timestamp": datetime.utcnow().isoformat()}
+
+
+def _temiz_cevaplar(raw: Any) -> Dict[str, str]:
+    """Giden kutusundan gelen cevap sözlüğünü süzer (en fazla 200 soru, kısa değerler)."""
+    if not isinstance(raw, dict):
+        return {}
+    temiz: Dict[str, str] = {}
+    for k, v in list(raw.items())[:200]:
+        if not isinstance(k, str) or len(k) > 100 or v is None:
+            continue
+        deger = str(v).strip()[:500]
+        if deger:
+            temiz[k] = deger
+    return temiz
+
+
+def _sinirli_int(raw: Any, ust: int) -> int:
+    try:
+        return max(0, min(ust, int(raw or 0)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _senkron_zamani(raw: Any) -> Optional[str]:
+    return str(raw)[:19].replace("T", " ") if raw else None
+
+
+def _puanla_bekleyen_sinav(uid: int, ea: Dict[str, Any], q_map: Dict[str, Any]) -> bool:
+    """Telefonun puanlayamadığı (anahtarı cihazda olmayan) sınavı sunucuda puanlar.
+
+    Kural `/api/exam/submit` ile aynı: payda gösterilen sorular (boş bırakılan da
+    yanlış sayılır), yanlış cevaplanan Hata Kasası'na yazılır, doğru cevaplanan
+    oradan çıkar. Tanınan soru yoksa sahte bir %0 kaydı açılmaz.
+    """
+    cevaplar = _temiz_cevaplar(ea.get("answers"))
+    ids_raw = ea.get("question_ids")
+    gosterilen_ids = [str(i) for i in ids_raw[:200]] if isinstance(ids_raw, list) else []
+    presented = [qid for qid in gosterilen_ids if qid in q_map]
+    presented = list(dict.fromkeys(presented + [qid for qid in cevaplar if qid in q_map]))
+    if not presented:
+        return False
+
+    universite = str(ea.get("university_id") or "itu")[:50]
+    seviye = str(ea.get("level") or "B2")[:10]
+    dogru = 0
+    progress_rows = []
+    for qid in presented:
+        q = q_map[qid]
+        secilen = cevaplar.get(qid)
+        is_correct = bool(secilen) and check_answer(q, secilen)
+        if secilen:
+            progress_rows.append({"question_id": qid, "university_id": q.get("university_id"), "level": q.get("level"),
+                                  "category": q.get("category"), "is_correct": is_correct})
+        if is_correct:
+            dogru += 1
+            resolve_mistake(uid, qid)
+        elif secilen:
+            record_mistake(
+                user_id=uid,
+                question_id=qid,
+                university_id=q.get("university_id", universite),
+                level=q.get("level", seviye),
+                category=q.get("category", "General"),
+                wrong_answer=secilen,
+            )
+    if progress_rows:
+        record_question_answers(uid, progress_rows)
+
+    toplam = len(presented)
+    save_exam_attempt(
+        user_id=uid,
+        university_id=universite,
+        level=seviye,
+        score=round((dogru / toplam) * 100, 1),
+        total_questions=toplam,
+        correct_count=dogru,
+        duration_seconds=_sinirli_int(ea.get("duration_seconds"), 86400),
+        answers=cevaplar,
+        created_at=_senkron_zamani(ea.get("created_at")),
+    )
+    return True
 
 # --- Mock Exam Mode (Full University Trial Exam) ---
 @app.get("/api/exam/mock/{university_id}")
@@ -3167,6 +3309,121 @@ def generate_mock_exam(university_id: str, request: Request, level: Optional[str
             "speaking_prompt": _public_prompt(spk_task)
         }
     }
+
+# ---------------------------------------------------------------- Tam deneme sınavı
+# Eski /api/exam/mock bölüm yapısını yok sayıyordu (düz 30 soru, dinleme/yazma/konuşma
+# yanıtta gelip arayüzde çöpe gidiyordu, puan ağırlıksızdı). Burası üniversitenin kendi
+# bölümlerini, sürelerini ve ağırlıklarını kullanır. Eski uç mobil 2.3.x için DURUYOR.
+
+class FullExamStartRequest(BaseModel):
+    university_id: str = Field(..., min_length=1, max_length=50)
+    level: Optional[str] = Field(None, max_length=2)
+
+
+class FullExamSubmitRequest(BaseModel):
+    session_id: str = Field(..., min_length=8, max_length=64)
+    answers: Dict[str, Any] = Field(default_factory=dict)
+    # Yazma/konuşma bölümlerinin puanı: {bölüm adı: 0-100}. Öğrencinin metni ayrı uçlardan
+    # (writing/speaking evaluate) değerlendirilir, sonucu buraya gelir. Verilmeyen bölüm
+    # puanlanmamış sayılır ve ağırlığı toplamdan DÜŞÜLÜR.
+    open_scores: Dict[str, float] = Field(default_factory=dict)
+
+    @field_validator("answers")
+    @classmethod
+    def cevap_siniri(cls, v):
+        if len(v) > 300:
+            raise ValueError("Çok fazla cevap gönderildi.")
+        return v
+
+    @field_validator("open_scores")
+    @classmethod
+    def acik_puan_araligi(cls, v):
+        for ad, p in (v or {}).items():
+            if not (0 <= float(p) <= 100):
+                raise ValueError(f"{ad}: puan 0-100 arasında olmalı.")
+        return v
+
+
+def _public_full_exam(exam: Dict[str, Any]) -> Dict[str, Any]:
+    """Cevap anahtarı AYIKLANMIŞ kopya. Sunucudaki asıl kopya oturumda durur."""
+    bolumler = []
+    for b in exam.get("sections", []):
+        bolumler.append({
+            **{k: b[k] for k in ("name", "kind", "secondary_kind", "weight_percent",
+                                 "duration_minutes", "description")},
+            "questions": [_public_question(q) for q in b.get("questions") or []],
+            "tracks": [_public_listening_track(t, keep_audio_script=False) for t in b.get("tracks") or []],
+            "tasks": [_public_reading_task(t) for t in b.get("tasks") or []],
+            "prompts": [{**_public_prompt(p), "prompt_kind": p.get("prompt_kind")} for p in b.get("prompts") or []],
+        })
+    return {**{k: exam[k] for k in ("university_id", "level", "exam_title",
+                                    "duration_minutes", "passing_score")},
+            "sections": bolumler}
+
+
+@app.post("/api/exam/full/start")
+def full_exam_start(req: FullExamStartRequest, request: Request):
+    uid = _current_user_id(request)
+    uni = next((u for u in universities_data if u["id"] == req.university_id), None)
+    if not uni:
+        raise HTTPException(status_code=404, detail="Üniversite bulunamadı.")
+    _require_item_access(request, {"university_id": uni["id"]})
+
+    exam = full_exam.build_exam(
+        uni, req.level or _path_start_level(uid),
+        questions=questions_data, listening=listening_data, reading_tasks=reading_tasks_data,
+        writing=writing_guides_data, speaking=speaking_data)
+    if not exam["sections"]:
+        raise HTTPException(status_code=409,
+                            detail="Bu üniversitenin bölümleri henüz deneme sınavına hazır değil.")
+
+    session_id = _uuid.uuid4().hex
+    create_exam_session(session_id, uid, uni["id"], exam["level"], exam)
+    prune_exam_sessions(uid)
+    _record_study(request)
+    return {"session_id": session_id, **_public_full_exam(exam)}
+
+
+@app.post("/api/exam/full/submit")
+def full_exam_submit(req: FullExamSubmitRequest, request: Request):
+    uid = _current_user_id(request)
+    oturum = get_exam_session(req.session_id, uid)
+    if not oturum:
+        raise HTTPException(status_code=404, detail="Sınav oturumu bulunamadı.")
+    if not finish_exam_session(req.session_id, uid):
+        raise HTTPException(status_code=409, detail="Bu sınav zaten tamamlandı.")
+
+    exam = oturum["exam"]
+    # Açık puan yalnızca gerçekten açık (otomatik puanlanamayan) bölümler için kabul edilir;
+    # yoksa istemci çoktan seçmeli bölüme de 100 yazdırabilirdi.
+    acik_adlar = {b["name"] for b in exam["sections"]
+                  if b["kind"] in full_exam.OPEN_KINDS and not full_exam.section_items(b)}
+    acik = {k: v for k, v in (req.open_scores or {}).items() if k in acik_adlar}
+
+    sonuc = full_exam.score_exam(exam, req.answers or {}, open_scores=acik, check=check_answer)
+
+    # Yanlışlar Hata Kasası'na; boş bırakılanlar GİRMEZ (bilgi eksikliği değil zaman olabilir).
+    for b in exam["sections"]:
+        for q in full_exam.section_items(b):
+            verilen = (req.answers or {}).get(q.get("id"))
+            if verilen is None or verilen == "":
+                continue
+            if check_answer(q, verilen):
+                resolve_mistake(uid, q["id"])
+            else:
+                record_mistake(user_id=uid, question_id=q["id"],
+                               university_id=q.get("university_id", "general"),
+                               level=q.get("level", exam["level"]),
+                               category=q.get("category", "Deneme"),
+                               wrong_answer=str(verilen)[:200])
+
+    save_exam_attempt(uid, exam["university_id"], exam["level"], sonuc["score"],
+                      total_questions=sum(s["total"] for s in sonuc["sections"]),
+                      correct_count=sum(s["correct"] for s in sonuc["sections"]),
+                      duration_seconds=int(exam.get("duration_minutes") or 0) * 60,
+                      answers=req.answers or {})
+    return {"status": "ok", "exam_title": exam["exam_title"], **sonuc}
+
 
 # --- Student Summary Report Card (PDF/Print View) ---
 @app.get("/api/report/summary")
@@ -3793,6 +4050,11 @@ def admin_overview_endpoint(request: Request):
         "email_configured": email_configured(),
         "demo_mode": DEMO_MODE,
         "production": IS_PRODUCTION,
+        # EVREN durumu YALNIZCA bu yönetici ucunda; /api/config herkese açık, oraya konmaz.
+        # Anahtarın KENDİSİ hiçbir yanıta girmez, yalnızca tanımlı olup olmadığı.
+        "evren_configured": evren.yapilandirildi(),
+        "evren_base_url": evren.base_url(),
+        "evren_model": evren.model_adi(),
     }
     return data
 

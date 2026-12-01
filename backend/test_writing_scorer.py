@@ -7,6 +7,11 @@ gösterir: buradaki sayılar "doğru" olduğu için değil, BUGÜN ÜRETİLEN de
 yazılmıştır. Puanlama bilerek değiştirilirse bu dosya da bilerek güncellenmelidir.
 
 Ölçülen sürüm: 26.11.2026, dört ölçüt (her biri en çok 25 puan).
+
+01.12.2026 — EVREN bağlandıktan sonra: bu dosya hala KURAL TABANLI puanlayıcıyı
+ölçüyor. EVREN açıkken dört ölçüt puanı, CEFR ve Türkçe geri bildirim modelden gelir;
+ölçülebilir alanlar (kelime/paragraf sayısı, bağlaç ve kelime listeleri) yerelde kalır.
+EVREN yolunun testleri `test_evren.py` dosyasında.
 """
 
 import os
@@ -77,6 +82,12 @@ class TestYazmaPuanlayici(unittest.TestCase):
         # Günlük hak bilgisi puanlamanın parçası değil (test_ai_quota.py ayrıca denetliyor).
         self.assertIn("daily_quota", d)
         d.pop("daily_quota")
+        # 01.12.2026: EVREN bağlandı. `scorer` hangi puanlayıcının çalıştığını söyler
+        # ("rules" ya da "evren"); puanlamanın kendisi değil, kaynağının etiketi.
+        # Bu dosya KURAL TABANLI davranışı çiviliyor, o yüzden burada "rules" bekleniyor.
+        self.assertEqual(d.pop("scorer", None), "rules",
+                         "EVREN anahtarı tanımlıysa bu dosya kural tabanlıyı ölçemez; "
+                         "testler EVREN_API_KEY olmadan çalışmalı")
         return d
 
     # ------------------------------------------------------------ sabit çıktılar

@@ -22,6 +22,9 @@ USER_DATA_TABLES = (
     "student_verifications", "exam_attempts", "vocab_progress", "question_bookmarks", "mistake_vault",
     "question_progress", "daily_activity", "lesson_progress", "ai_usage",
     "xp_events", "league_members", "league_results",
+    # 01.12.2026'da eklendi: bunlar da kişisel çalışma verisi ve hesap silinince gitmeliydi,
+    # listede olmadıkları için kalıyorlardı.
+    "path_sessions", "listening_notes", "exam_sessions",
 )
 
 

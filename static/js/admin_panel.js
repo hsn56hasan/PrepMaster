@@ -134,7 +134,11 @@
     $("ov-system").innerHTML = `
       <div class="flex justify-between py-1.5 text-xs"><span class="text-slate-400">PayTR ödeme</span>${flag(s.paytr_configured, "Bağlı", "Yapılandırılmadı")}</div>
       <div class="flex justify-between py-1.5 text-xs"><span class="text-slate-400">E-posta gönderimi</span>${flag(s.email_configured, "Aktif", "Anahtar bekleniyor")}</div>
-      <div class="flex justify-between py-1.5 text-xs"><span class="text-slate-400">Ortam</span>${flag(s.production && !s.demo_mode, "Canlı", s.demo_mode ? "Demo modu" : "Geliştirme")}</div>`;
+      <div class="flex justify-between py-1.5 text-xs"><span class="text-slate-400">Ortam</span>${flag(s.production && !s.demo_mode, "Canlı", s.demo_mode ? "Demo modu" : "Geliştirme")}</div>
+      <div class="flex justify-between py-1.5 text-xs"><span class="text-slate-400">EVREN yazma puanlaması</span>${flag(s.evren_configured, "Bağlı", "Anahtar yok")}</div>
+      ${s.evren_configured
+        ? `<div class="text-[10px] text-slate-500 text-right">${esc(s.evren_model || "")}</div>`
+        : `<div class="text-[10px] text-slate-500 text-right">Kompozisyonlar kural tabanlı puanlanıyor</div>`}`;
   }
 
   // ---------------- Siparişler ----------------
