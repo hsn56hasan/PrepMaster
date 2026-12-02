@@ -123,9 +123,16 @@ async function loadSpeakingHub(targetLevel = null) {
           <span class="text-xs text-slate-400 flex items-center gap-1 font-medium">
             <i data-lucide="clock" class="w-3.5 h-3.5"></i> Hazırlık: ${t.prep_time_seconds}s • Konuşma: ${t.speak_time_seconds}s
           </span>
-          <button onclick="startSpeakingTask('${t.id}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-sm shadow-indigo-500/20">
-            <i data-lucide="mic" class="w-3.5 h-3.5"></i> Mülakata Başla
-          </button>
+          <div class="flex items-center gap-2">
+            <!-- Konuşan yapay zekayla bu görevin provası: robot sınav görevlisi olur ve
+                 cevabından sonra ek sorular sorar (speaking_chat.js). -->
+            <button onclick="kcBaslat('exam', '${t.id}')" class="px-3 py-2 bg-white hover:bg-slate-50 border border-indigo-200 text-indigo-700 text-xs font-bold rounded-xl transition flex items-center gap-1.5" title="Yapay zeka ile karşılıklı prova">
+              <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Robotla prova
+            </button>
+            <button onclick="startSpeakingTask('${t.id}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-sm shadow-indigo-500/20">
+              <i data-lucide="mic" class="w-3.5 h-3.5"></i> Mülakata Başla
+            </button>
+          </div>
         </div>
       </div>
     `).join('');

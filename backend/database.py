@@ -361,6 +361,33 @@ def init_db():
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
         CREATE INDEX IF NOT EXISTS idx_writing_evaluations_user ON writing_evaluations(user_id);
+
+        -- Konusma alistirmasi oturumu: ogrencinin yapay zekayla sesli konusmasi.
+        -- DOKUM SUNUCUDA TUTULUR. Puanlama istemcinin gonderdigi metne degil buradaki kayda
+        -- bakiyor; yoksa ogrenci kendi dokumunu yazip yuksek puan alabilirdi (tam deneme
+        -- sinavinda yazma puani icin ayni karar verildi).
+        --
+        -- SES KAYDI SAKLANMAZ, hatta sunucuya hic gelmez: sesi metne cevirme istemcide
+        -- yapiliyor (tarayicida SpeechRecognition, mobilde speech_to_text). Tabloda yalnizca
+        -- metin dokumu ve puan var.
+        CREATE TABLE IF NOT EXISTS speaking_sessions (
+            id TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            mode TEXT NOT NULL DEFAULT 'chat',          -- 'exam' | 'chat'
+            task_id TEXT NOT NULL DEFAULT '',
+            university_id TEXT NOT NULL DEFAULT 'general',
+            level TEXT NOT NULL DEFAULT 'B2',
+            turns_json TEXT NOT NULL DEFAULT '[]',
+            -- 'active' konusma suruyor, 'scoring' puanlama arka planda, 'done', 'failed'
+            status TEXT NOT NULL DEFAULT 'active',
+            scorer TEXT NOT NULL DEFAULT '',            -- 'evren' | 'rules'
+            result_json TEXT NOT NULL DEFAULT '{}',
+            failed_reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            scored_at TEXT,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_speaking_sessions_user ON speaking_sessions(user_id);
     """)
 
     # Ensure schema migrations on existing SQLite databases
@@ -1384,6 +1411,156 @@ def writing_evaluation_counts(bayatlik_sn: int = 150) -> Dict[str, int]:
                         (day_ago,)).fetchone()[0]
     conn.close()
     return {"pending": pending, "stuck": stuck, "failed_24h": failed, "done_24h": done}
+
+
+# ---------------- Konusma alistirmasi oturumu ----------------
+SPEAKING_SESSION_STATUSES = ("active", "scoring", "done", "failed")
+
+
+def create_speaking_session(session_id: str, user_id: int, *, mode: str, task_id: str = "",
+                            university_id: str = "general", level: str = "B2",
+                            turns: Optional[List[Dict[str, Any]]] = None) -> None:
+    conn = get_db()
+    with conn:
+        conn.execute(
+            "INSERT INTO speaking_sessions (id, user_id, mode, task_id, university_id, level, "
+            "turns_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (session_id, user_id, mode, task_id or "", university_id or "general", level or "B2",
+             json.dumps(turns or [], ensure_ascii=False)))
+    conn.close()
+
+
+def _speaking_session_dict(row) -> Dict[str, Any]:
+    return {"id": row["id"], "user_id": row["user_id"], "mode": row["mode"],
+            "task_id": row["task_id"], "university_id": row["university_id"],
+            "level": row["level"], "turns": json.loads(row["turns_json"]),
+            "status": row["status"], "scorer": row["scorer"],
+            "result": json.loads(row["result_json"] or "{}"),
+            "failed_reason": row["failed_reason"], "created_at": row["created_at"],
+            "scored_at": row["scored_at"], "updated_at": row["updated_at"]}
+
+
+def get_speaking_session(session_id: str, user_id: int) -> Optional[Dict[str, Any]]:
+    """Sahiplik SQL'in WHERE'inde: baskasinin oturumu 'bulunamadi' olur."""
+    conn = get_db()
+    row = conn.execute("SELECT * FROM speaking_sessions WHERE id = ? AND user_id = ?",
+                       (session_id, user_id)).fetchone()
+    conn.close()
+    return _speaking_session_dict(row) if row else None
+
+
+def append_speaking_turns(session_id: str, user_id: int,
+                          yeni_turlar: List[Dict[str, Any]]) -> Optional[List[Dict[str, Any]]]:
+    """Turlari oturuma ekler ve guncel dokumu doner.
+
+    Okuma ve yazma TEK islemde: ayni oturuma iki istek birden gelirse (ogrenci iki kez
+    gonderirse) turlardan biri kaybolmasin. 'active' olmayan oturuma tur eklenmez."""
+    conn = get_db()
+    try:
+        with conn:
+            row = conn.execute(
+                "SELECT turns_json, status FROM speaking_sessions WHERE id = ? AND user_id = ?",
+                (session_id, user_id)).fetchone()
+            if not row or row["status"] != "active":
+                return None
+            turlar = json.loads(row["turns_json"])
+            turlar.extend(yeni_turlar)
+            conn.execute("UPDATE speaking_sessions SET turns_json = ?, "
+                         "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?",
+                         (json.dumps(turlar, ensure_ascii=False), session_id, user_id))
+            return turlar
+    finally:
+        conn.close()
+
+
+def start_speaking_scoring(session_id: str, user_id: int) -> bool:
+    """Oturumu 'scoring'e gecirir. False donerse konusma zaten kapanmisti: ayni oturum iki kez
+    puanlanmasin ve gunluk hak iki kez harcanmasin."""
+    conn = get_db()
+    with conn:
+        cur = conn.execute("UPDATE speaking_sessions SET status = 'scoring', "
+                           "updated_at = CURRENT_TIMESTAMP "
+                           "WHERE id = ? AND user_id = ? AND status = 'active'",
+                           (session_id, user_id))
+        oldu = cur.rowcount > 0
+    conn.close()
+    return oldu
+
+
+def finish_speaking_session(session_id: str, result: Dict[str, Any], scorer: str) -> bool:
+    """Yalnizca 'scoring' satiri gunceller: bayatlik yuzunden 'failed' yazilmis bir oturumu
+    gec kalan isci 'done'a cevirmemeli."""
+    conn = get_db()
+    with conn:
+        cur = conn.execute(
+            "UPDATE speaking_sessions SET status = 'done', scorer = ?, result_json = ?, "
+            "scored_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP "
+            "WHERE id = ? AND status = 'scoring'",
+            (scorer, json.dumps(result, ensure_ascii=False), session_id))
+        yazildi = cur.rowcount > 0
+    conn.close()
+    return yazildi
+
+
+def fail_speaking_session(session_id: str, reason: str = "", *,
+                          result: Optional[Dict[str, Any]] = None, scorer: str = "rules") -> None:
+    """Puanlama basarisiz. result verilirse (kural tabanli puan) satira yazilir: ogrenci
+    konusmasinin karsiliginda yine bir puan gormeli."""
+    conn = get_db()
+    with conn:
+        if result is not None:
+            conn.execute(
+                "UPDATE speaking_sessions SET status = 'failed', failed_reason = ?, "
+                "scorer = ?, result_json = ?, scored_at = CURRENT_TIMESTAMP, "
+                "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('active','scoring')",
+                (str(reason)[:200], scorer, json.dumps(result, ensure_ascii=False), session_id))
+        else:
+            conn.execute(
+                "UPDATE speaking_sessions SET status = 'failed', failed_reason = ?, "
+                "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('active','scoring')",
+                (str(reason)[:200], session_id))
+    conn.close()
+
+
+def fail_pending_speaking_sessions() -> int:
+    """Acilista cagrilir: onceki surecte puanlanirken yarim kalan oturumlar sonsuza kadar
+    'scoring' kalmasin. 'active' oturumlara DOKUNULMAZ - ogrenci konusmanin ortasinda sunucu
+    yeniden baslarsa, donup konusmaya devam edebilmeli."""
+    conn = get_db()
+    with conn:
+        cur = conn.execute("UPDATE speaking_sessions SET status = 'failed', "
+                           "failed_reason = 'sunucu yeniden baslatildi', "
+                           "updated_at = CURRENT_TIMESTAMP WHERE status = 'scoring'")
+        n = cur.rowcount
+    conn.close()
+    return n
+
+
+def prune_speaking_sessions(user_id: int, keep: int = 10) -> None:
+    """Dokum ogrencinin kendi sozleri; gecmis kisa tutuluyor."""
+    conn = get_db()
+    with conn:
+        conn.execute("""
+            DELETE FROM speaking_sessions WHERE user_id = ? AND id NOT IN (
+                SELECT id FROM speaking_sessions WHERE user_id = ?
+                ORDER BY created_at DESC, rowid DESC LIMIT ?
+            )
+        """, (user_id, user_id, keep))
+    conn.close()
+
+
+def speaking_session_counts() -> Dict[str, int]:
+    """Yonetici paneli icin."""
+    day_ago = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_db()
+    aktif = conn.execute("SELECT COUNT(*) FROM speaking_sessions WHERE status = 'active' "
+                         "AND updated_at >= ?", (day_ago,)).fetchone()[0]
+    done = conn.execute("SELECT COUNT(*) FROM speaking_sessions WHERE status = 'done' "
+                        "AND scored_at >= ?", (day_ago,)).fetchone()[0]
+    failed = conn.execute("SELECT COUNT(*) FROM speaking_sessions WHERE status = 'failed' "
+                          "AND updated_at >= ?", (day_ago,)).fetchone()[0]
+    conn.close()
+    return {"active_24h": aktif, "done_24h": done, "failed_24h": failed}
 
 
 def save_listening_notes(user_id: int, track_id: str, notes: str) -> None:

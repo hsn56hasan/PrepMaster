@@ -1,6 +1,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Yayın (release) derlemesi de sunucuya bağlanabilsin; Flutter bu izni yalnız debug/profile için ekler. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Konuşma alıştırması: öğrenci mikrofona konuşur, telefon sesi metne çevirir.
+         SES KAYDI HİÇBİR YERE GÖNDERİLMEZ ve saklanmaz; sunucuya yalnızca metin gider. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Android 11 (API 30) ve sonrasında paket görünürlüğü kısıtlı: bu sorgular olmadan
+         telefondaki konuşma tanıma ve metin okuma motorları BULUNAMAZ ve özellik sessizce
+         çalışmaz. speech_to_text ve flutter_tts bunlara ihtiyaç duyuyor. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
+    </queries>
     <application
         android:label="PrepKampüs"
         android:name="${applicationName}"

@@ -6,6 +6,7 @@ import '../models/speaking_task.dart';
 import '../models/speaking_evaluation_result.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import 'konusma_chat_screen.dart';
 import '../widgets/level_selector.dart';
 
 class SpeakingScreen extends StatefulWidget {
@@ -123,6 +124,67 @@ class _SpeakingScreenState extends State<SpeakingScreen> {
                             color: Colors.white.withValues(alpha: 0.85),
                             fontSize: 12,
                             height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Konuşan yapay zeka: serbest sohbet girişi. Sınav provası her görev
+                  // kartında ayrıca var ("Robotla prova").
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEEF5F1),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFDDE9E2)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Konuşan yapay zeka ile pratik',
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF14221B)),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Mikrofona konuş, yapay zeka İngilizce karşılık verip soru sorar. '
+                          'Sonunda akıcılık, telaffuz, kelime ve dilbilgisi puanını alırsın. '
+                          'Sesin sunucuya gönderilmez; yalnızca metne çevrilmiş hali işlenir.',
+                          style: TextStyle(fontSize: 11, height: 1.5, color: Colors.black87),
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            key: const Key('serbest_sohbet'),
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => KonusmaChatScreen(
+                                    kip: 'chat',
+                                    seviye: _selectedLevel,
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.forum_outlined, size: 16),
+                            label: const Text('Serbest sohbet',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 12)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF4A775F),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                            ),
                           ),
                         ),
                       ],
@@ -326,6 +388,41 @@ class _SpeakingScreenState extends State<SpeakingScreen> {
             ),
           ),
           const SizedBox(height: 10),
+          // Konuşan yapay zekayla bu görevin provası: robot sınav görevlisi olur, cevaptan
+          // sonra ek sorular sorar ve sonunda konuşmanın tamamını puanlar.
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: Key('robotla_prova_${task.id}'),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => KonusmaChatScreen(
+                      kip: 'exam',
+                      gorevId: task.id,
+                      seviye: task.level,
+                      universiteId: task.universityId,
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.chat_bubble_outline, size: 16),
+              label: const Text(
+                'Robotla prova',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF4A775F),
+                side: const BorderSide(color: Color(0xFFDDE9E2)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(

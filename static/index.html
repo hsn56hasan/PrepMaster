@@ -500,10 +500,37 @@
             <!-- JS loadSpeakingHub() ile dolacak -->
           </div>
 
+          <!-- Konuşan yapay zeka: iki kip -->
+          <div class="p-5 bg-indigo-50 border border-indigo-200 rounded-3xl space-y-3">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                <i data-lucide="message-circle" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-extrabold text-slate-800">Konuşan yapay zeka ile pratik</div>
+                <p class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                  Mikrofona konuş, yapay zeka seni dinleyip İngilizce karşılık verir ve soru sorar. Sonunda akıcılık, telaffuz, kelime ve dilbilgisi puanını alırsın. Sesin sunucuya gönderilmez; yalnızca metne çevrilmiş hali işlenir.
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap">
+              <button type="button" onclick="kcBaslat('exam', (window.speakingState &amp;&amp; window.speakingState.currentTask &amp;&amp; window.speakingState.currentTask.id) || null)" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-indigo-500/25 transition flex items-center gap-2">
+                <i data-lucide="graduation-cap" class="w-4 h-4"></i> Sınav provası
+              </button>
+              <button type="button" onclick="kcBaslat('chat', null)" class="px-5 py-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold text-xs rounded-xl transition flex items-center gap-2">
+                <i data-lucide="coffee" class="w-4 h-4"></i> Serbest sohbet
+              </button>
+              <span class="text-[11px] text-slate-500">Chrome ve Edge'de mikrofonla, diğer tarayıcılarda yazarak</span>
+            </div>
+          </div>
+
           <div id="speaking-tasks-list" class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <!-- JS loadSpeakingHub() -->
           </div>
         </div>
+
+        <!-- Konuşan yapay zeka ekranı (JS speaking_chat.js doldurur) -->
+        <div id="speaking-chat-view" class="hidden space-y-6"></div>
 
         <!-- Runner View (Canlı Mülakat Ekranı) -->
         <div id="speaking-runner-view" class="hidden space-y-6">
@@ -2431,7 +2458,8 @@
   <script src="/static/js/full_exam.js?v=1.1"></script>
   <script src="/static/js/listening.js?v=2.6"></script>
   <script src="/static/js/reading_tasks.js?v=1.1"></script>
-  <script src="/static/js/speaking.js?v=2.1"></script>
+  <script src="/static/js/speaking.js?v=2.2"></script>
+  <script src="/static/js/speaking_chat.js?v=1.0"></script>
   <script src="/static/js/writing_ai.js?v=2.3"></script>
   <script src="/static/js/announcement.js?v=1.1"></script>
   <script src="/static/js/app.js?v=4.9"></script>

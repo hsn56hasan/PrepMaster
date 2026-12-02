@@ -46,6 +46,9 @@ from database import (
     writing_evaluations_started_since,
     finish_writing_evaluation, fail_writing_evaluation, fail_pending_writing_evaluations,
     prune_writing_evaluations, writing_evaluation_counts,
+    create_speaking_session, get_speaking_session, append_speaking_turns,
+    start_speaking_scoring, finish_speaking_session, fail_speaking_session,
+    fail_pending_speaking_sessions, prune_speaking_sessions, speaking_session_counts,
     admin_list_students, admin_update_student_access,
     admin_reset_student_password, admin_delete_student,
     create_support_ticket, list_support_tickets
@@ -84,6 +87,7 @@ from email_service import (
 import league as league_mod
 import full_exam
 import evren
+import konusma
 from league import (
     award_lesson_xp,
     award_xp,
@@ -132,6 +136,7 @@ from security import (
     rate_limit_ai_writing,
     rate_limit_ai_writing_status,
     rate_limit_ai_speaking,
+    rate_limit_speaking_turn,
     rate_limit_general,
     sanitize_text,
     get_client_ip,
@@ -629,6 +634,15 @@ def startup_event():
             _mon_log.warning("Yeniden başlatmada %s yarım yazma değerlendirmesi kapatıldı", kalan)
     except Exception:
         _mon_log.exception("Yarım yazma değerlendirmeleri kapatılamadı")
+    # Konuşma oturumları: yalnızca PUANLANIRKEN yarım kalanlar kapatılır. 'active' oturumlara
+    # dokunulmaz, çünkü öğrenci konuşmanın ortasında sunucu yeniden başlarsa dönüp devam
+    # edebilmeli.
+    try:
+        kalan = fail_pending_speaking_sessions()
+        if kalan:
+            _mon_log.warning("Yeniden başlatmada %s yarım konuşma puanlaması kapatıldı", kalan)
+    except Exception:
+        _mon_log.exception("Yarım konuşma puanlamaları kapatılamadı")
     # Günde bir otomatik veritabanı yedeği (veritabanının yanındaki backups/ klasörüne)
     try:
         from backup import start_backup_scheduler
@@ -3304,6 +3318,308 @@ def _evaluate_speaking(req: SpeakingEvaluateRequest, request: Request) -> Dict[s
         "model_transcript": task.get("model_answer_transcript") if task else ""
     }
 
+
+# ---------------- Konuşma alıştırması: konuşan yapay zeka ----------------
+# EVREN metin tabanlı, ses işlemiyor. Döngü: öğrenci konuşur -> İSTEMCİ sesi metne çevirir
+# (tarayıcıda SpeechRecognition, mobilde speech_to_text) -> sunucu -> EVREN -> istemci metni
+# seslendirir. SES KAYDI SUNUCUYA HİÇ GELMİYOR ve saklanmıyor; yalnızca metin dökümü.
+#
+# HIZ: turlarda EVREN `dusunme=False` ile çağrılıyor. 02.12.2026 ölçümü: düşünme açıkken
+# ortalama 10.3 saniye ve üç turdan biri BOŞ dönüyordu; kapalıyken 1.0 saniye ve boş yok.
+# Karşılıklı konuşma ancak bu ayarla kurulabiliyor. PUANLAMA düşünme açık ve arka planda.
+#
+# GÜVEN: döküm sunucuda tutuluyor (speaking_sessions). Puanlama istemcinin gönderdiği metne
+# değil o kayda bakıyor; yoksa öğrenci kendi dökümünü yazıp yüksek puan alabilirdi.
+
+# Robot yanıt vermezse konuşma KOPMAMALI: öğrenci mikrofona konuşmuş ve karşılık bekliyor.
+KONUSMA_YEDEK_YANITLARI = {
+    "exam": "Thank you. Could you say a little more about that, with an example?",
+    "chat": "I see. Could you tell me a bit more about that?",
+}
+
+
+class SpeakingChatStartRequest(BaseModel):
+    # 'exam' = sınav provası (gerçek görev verilir), 'chat' = serbest sohbet
+    mode: str = Field("chat", max_length=8)
+    task_id: Optional[str] = Field(None, max_length=60)
+    level: str = Field("B2", max_length=2)
+    university_id: Optional[str] = Field(None, max_length=50)
+
+    @field_validator("mode")
+    @classmethod
+    def kip_gecerli(cls, v):
+        v = (v or "chat").strip().lower()
+        if v not in konusma.KIPLER:
+            raise ValueError("Kip 'exam' ya da 'chat' olmalı.")
+        return v
+
+    @field_validator("level")
+    @classmethod
+    def seviye_gecerli(cls, v):
+        v = (v or "B2").strip().upper()
+        if v not in ("A1", "A2", "B1", "B2", "C1", "C2"):
+            raise ValueError("Seviye A1-C2 arasında olmalı.")
+        return v
+
+
+class SpeakingChatTurnRequest(BaseModel):
+    session_id: str = Field(..., min_length=8, max_length=64, pattern=r"^[a-f0-9]+$")
+    # Öğrencinin söylediği, istemcide metne çevrilmiş hali.
+    text: str = Field(..., min_length=1, max_length=konusma.AZAMI_TUR_KARAKTER)
+
+    @field_validator("text", mode="before")
+    @classmethod
+    def temizle(cls, v):
+        return sanitize_text(v, strip_tags=True)
+
+
+def _konusma_gorevi(task_id: Optional[str]) -> Optional[Dict[str, Any]]:
+    if not task_id:
+        return None
+    return next((t for t in speaking_data if t["id"] == task_id), None)
+
+
+def _konusma_ogrenci_dokumu(turlar: List[Dict[str, Any]]) -> str:
+    return " ".join((t.get("metin") or "") for t in turlar if t.get("rol") == "ogrenci").strip()
+
+
+def _konusma_yaniti(kayit: Dict[str, Any], uid: int) -> Dict[str, Any]:
+    """Durum sorgusunun ve bitirmenin ortak yanıtı."""
+    ogrenci_turu = sum(1 for t in kayit["turns"] if t.get("rol") == "ogrenci")
+    out = {
+        "session_id": kayit["id"],
+        "mode": kayit["mode"],
+        "task_id": kayit["task_id"],
+        "level": kayit["level"],
+        "status": kayit["status"],
+        "scorer": kayit["scorer"],
+        "turns": kayit["turns"],
+        "turn_count": ogrenci_turu,
+        "max_turns": konusma.AZAMI_TUR,
+        "scoring_pending": kayit["status"] == "scoring",
+        "result": kayit["result"] or {},
+        # daily_quota HER ZAMAN veritabanından tazelenir; kayda gömülse öğrenci saatler
+        # önceki "kalan hak" sayısını görürdü (yazma tarafında aynı karar).
+        "daily_quota": get_ai_usage(uid, "speaking"),
+    }
+    return out
+
+
+def _konusma_isci(session_id: str, uid: int, turlar: List[Dict[str, Any]], kip: str,
+                  seviye: str, universite: str, kural_sonuc: Dict[str, Any]) -> None:
+    """Konuşmanın tamamını EVREN'e puanlatır. İstisna FIRLATMAZ: arka planda fırlatılan
+    istisna @app.exception_handler(Exception) yolundan geçmez, yani hiçbir yere kaydedilmez."""
+    try:
+        sonuc = konusma.puanla(turlar, kip=kip, seviye=seviye, universite=universite)
+        if sonuc:
+            birlesik = dict(kural_sonuc)
+            # EVREN yalnızca dört ölçüt puanını, CEFR'i, barajı ve Türkçe geri bildirimi ezer.
+            # ÖLÇÜLEBİLİR alanlar (sözcük sayısı, konuşma hızı) kural tabanlıdan kalır.
+            birlesik.update(sonuc)
+            if finish_speaking_session(session_id, birlesik, "evren"):
+                return
+            return  # satır bu arada kapanmış (bayatlık ya da açılış süpürmesi)
+        fail_speaking_session(session_id, "EVREN sonuc dondurmedi",
+                              result=kural_sonuc, scorer="rules")
+    except Exception as exc:
+        try:
+            mesaj = f"Konuşma puanlaması başarısız: {type(exc).__name__}: {exc}"
+            _mon_log.error("Konuşma işçisi düştü: %s", _scrub(mesaj, 500))
+            event = record_error("server", mesaj, "".join(_traceback.format_exception(
+                type(exc), exc, exc.__traceback__)), location="konusma_isci", user_id=uid,
+                version=app_version())
+            send_error_alert(event, "server", mesaj, "konusma_isci", _alert_admin)
+        except Exception:
+            _mon_log.exception("Konuşma işçisinin hatası kaydedilemedi")
+        try:
+            fail_speaking_session(session_id, type(exc).__name__,
+                                  result=kural_sonuc, scorer="rules")
+        except Exception:
+            _mon_log.exception("Konuşma oturumu 'failed' işaretlenemedi")
+    finally:
+        _evren_yer_birak()
+
+
+@app.post("/api/speaking/chat/start")
+def speaking_chat_start(req: SpeakingChatStartRequest, request: Request,
+                        _=Depends(rate_limit_speaking_turn)):
+    """Konuşmayı başlatır ve robotun İLK sözünü döner."""
+    uid = _current_user_id(request)
+    gorev = _konusma_gorevi(req.task_id)
+    if req.mode == "exam" and req.task_id and not gorev:
+        raise HTTPException(status_code=404, detail="Konuşma görevi bulunamadı.")
+    # Sınav provasında ücretli üniversite içeriği erişim istiyor; serbest sohbet herkese açık.
+    # _require_item_access bir ÖĞE sözlüğü bekliyor (university_id alanına bakıyor).
+    uni = (gorev or {}).get("university_id") or (req.university_id or "general")
+    if req.mode == "exam":
+        _require_item_access(request, {"university_id": uni})
+
+    seviye = (gorev or {}).get("level") or req.level
+    session_id = _uuid.uuid4().hex
+    turlar: List[Dict[str, Any]] = []
+
+    robot = konusma.robot_yaniti(req.mode, turlar, gorev=gorev, seviye=seviye,
+                                 universite=(gorev or {}).get("target_university", ""))
+    if not robot:
+        robot = ("Hello. Let's begin: please introduce yourself in a few sentences."
+                 if req.mode == "exam" else
+                 "Hi! Nice to meet you. What did you do today?")
+    turlar.append({"rol": "robot", "metin": robot})
+
+    create_speaking_session(session_id, uid, mode=req.mode, task_id=req.task_id or "",
+                            university_id=uni, level=seviye, turns=turlar)
+    prune_speaking_sessions(uid)
+    _record_study(request)
+
+    return {
+        "session_id": session_id,
+        "mode": req.mode,
+        "level": seviye,
+        "robot_text": robot,
+        "turn_count": 0,
+        "max_turns": konusma.AZAMI_TUR,
+        "evren_connected": evren.yapilandirildi(),
+        "task": {
+            "id": gorev["id"], "title": gorev.get("title", ""),
+            "instructions_tr": gorev.get("instructions_tr", ""),
+            "prep_time_seconds": gorev.get("prep_time_seconds", 60),
+            "speak_time_seconds": gorev.get("speak_time_seconds", 120),
+        } if gorev else None,
+    }
+
+
+@app.post("/api/speaking/chat/turn")
+def speaking_chat_turn(req: SpeakingChatTurnRequest, request: Request,
+                       _=Depends(rate_limit_speaking_turn)):
+    """Öğrencinin söylediğini kaydeder ve robotun karşılığını döner (ölçülen süre ~1 saniye)."""
+    uid = _current_user_id(request)
+    kayit = get_speaking_session(req.session_id, uid)
+    if not kayit:
+        raise HTTPException(status_code=404, detail="Konuşma oturumu bulunamadı.")
+    if kayit["status"] != "active":
+        raise HTTPException(status_code=409, detail="Bu konuşma kapandı.")
+
+    ogrenci_turu = sum(1 for t in kayit["turns"] if t.get("rol") == "ogrenci")
+    if ogrenci_turu >= konusma.AZAMI_TUR:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Bir konuşmada en fazla {konusma.AZAMI_TUR} tur konuşulabilir. "
+                   "Konuşmayı bitirip puanını alabilirsin.")
+
+    turlar = append_speaking_turns(req.session_id, uid, [{"rol": "ogrenci", "metin": req.text}])
+    if turlar is None:
+        raise HTTPException(status_code=409, detail="Bu konuşma kapandı.")
+
+    gorev = _konusma_gorevi(kayit["task_id"])
+    robot = konusma.robot_yaniti(kayit["mode"], turlar, gorev=gorev, seviye=kayit["level"],
+                                 universite=(gorev or {}).get("target_university", ""))
+    yedek = not robot
+    if yedek:
+        # EVREN'e ulaşılamadı. Öğrenci mikrofona konuştu ve karşılık bekliyor; sabit bir
+        # cümleyle konuşmayı sürdürüyoruz, hata ekranı göstermiyoruz.
+        robot = KONUSMA_YEDEK_YANITLARI.get(kayit["mode"], KONUSMA_YEDEK_YANITLARI["chat"])
+    turlar = append_speaking_turns(req.session_id, uid, [{"rol": "robot", "metin": robot}]) or turlar
+    _record_study(request)
+
+    ogrenci_turu = sum(1 for t in turlar if t.get("rol") == "ogrenci")
+    sozcuk = konusma.sozcuk_sayisi(_konusma_ogrenci_dokumu(turlar))
+    return {
+        "robot_text": robot,
+        "fallback": yedek,
+        "turn_count": ogrenci_turu,
+        "max_turns": konusma.AZAMI_TUR,
+        "word_count": sozcuk,
+        # Puanlama için yeterli söz söylendi mi: altındaysa günlük hak harcanmaz.
+        "can_score": sozcuk >= konusma.PUAN_ICIN_EN_AZ_SOZCUK,
+        "limit_reached": ogrenci_turu >= konusma.AZAMI_TUR,
+    }
+
+
+@app.post("/api/speaking/chat/{session_id}/finish")
+def speaking_chat_finish(session_id: str, request: Request,
+                         _=Depends(rate_limit_ai_speaking)):
+    """Konuşmayı kapatır, kural tabanlı puanı HEMEN döner ve EVREN puanlamasını arka plana atar."""
+    uid = _current_user_id(request)
+    if not re.fullmatch(r"[a-f0-9]{8,64}", session_id or ""):
+        raise HTTPException(status_code=404, detail="Konuşma oturumu bulunamadı.")
+    kayit = get_speaking_session(session_id, uid)
+    if not kayit:
+        raise HTTPException(status_code=404, detail="Konuşma oturumu bulunamadı.")
+    if kayit["status"] != "active":
+        # Zaten kapanmış: puanı (ya da bekleyen durumu) olduğu gibi döndür, hak harcamadan.
+        return _konusma_yaniti(kayit, uid)
+
+    dokum = _konusma_ogrenci_dokumu(kayit["turns"])
+    sozcuk = konusma.sozcuk_sayisi(dokum)
+    if sozcuk < konusma.PUAN_ICIN_EN_AZ_SOZCUK:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Puanlama için en az {konusma.PUAN_ICIN_EN_AZ_SOZCUK} kelime konuşman "
+                   f"gerekiyor (şu an {sozcuk}). Biraz daha konuşup tekrar dene.")
+
+    if not start_speaking_scoring(session_id, uid):
+        # Yarış: aynı oturum iki kez bitirilmek istendi. İkincisi hak harcamaz.
+        tekrar = get_speaking_session(session_id, uid)
+        return _konusma_yaniti(tekrar or kayit, uid)
+
+    # Hak, puanlama GERÇEKTEN başladığı anda harcanır (yazma tarafıyla aynı: her istekte bir
+    # kez, iade yok). start_speaking_scoring yarışı çözdüğü için iki kez harcanamaz.
+    quota = _ai_quota(uid, "speaking")
+
+    # Kural tabanlı puan: EVREN'e ulaşılamazsa öğrencinin elinde kalan puan bu.
+    sahte = SpeakingEvaluateRequest(
+        transcript=dokum[:10000], task_id=kayit["task_id"] or "spk_boun_01",
+        duration_seconds=max(15, min(3600, sozcuk * 60 // 130 or 60)))
+    kural_sonuc = _evaluate_speaking(sahte, request)
+    kural_sonuc["word_count"] = sozcuk
+
+    gorev = _konusma_gorevi(kayit["task_id"])
+    universite = (gorev or {}).get("target_university", "")
+    basladi = (evren.yapilandirildi() and not _evren_gunluk_tavan_asildi()
+               and _evren_yer_ayir())
+    if basladi:
+        try:
+            # EVREN_ARKA_PLAN yazma tarafıyla AYNI dikiş: testlerde iş isteğin içinde sırayla
+            # koşar, böylece hiçbir test zamanlamaya bağlı olmaz.
+            args = (session_id, uid, kayit["turns"], kayit["mode"], kayit["level"],
+                    universite, kural_sonuc)
+            if EVREN_ARKA_PLAN:
+                threading.Thread(target=_konusma_isci, name="prepmaster-konusma",
+                                 daemon=True, args=args).start()
+            else:
+                _konusma_isci(*args)
+        except Exception:
+            _evren_yer_birak()
+            fail_speaking_session(session_id, "is baslatilamadi",
+                                  result=kural_sonuc, scorer="rules")
+            _mon_log.exception("Konuşma puanlama iş parçacığı başlatılamadı")
+    else:
+        # EVREN yok ya da sıra dolu: kural tabanlı puan geçerli, oturum hemen kapanır.
+        finish_speaking_session(session_id, kural_sonuc, "rules")
+
+    guncel = get_speaking_session(session_id, uid) or kayit
+    yanit = _konusma_yaniti(guncel, uid)
+    yanit["daily_quota"] = quota
+    return yanit
+
+
+@app.get("/api/speaking/chat/{session_id}")
+def speaking_chat_status(session_id: str, request: Request,
+                         _=Depends(rate_limit_ai_writing_status)):
+    """Konuşmanın durumu ve hazırsa puanı. Sahiplik SQL'in WHERE'inde."""
+    uid = _current_user_id(request)
+    if not re.fullmatch(r"[a-f0-9]{8,64}", session_id or ""):
+        raise HTTPException(status_code=404, detail="Konuşma oturumu bulunamadı.")
+    kayit = get_speaking_session(session_id, uid)
+    if not kayit:
+        raise HTTPException(status_code=404, detail="Konuşma oturumu bulunamadı.")
+    # Bayat 'scoring': süreç çökerse açılış süpürmesi çalışmaz, okuma anında ikinci savunma.
+    if kayit["status"] == "scoring" and _degerlendirme_bayat_mi(
+            {"started_at": kayit["updated_at"], "created_at": kayit["created_at"]}):
+        fail_speaking_session(session_id, "zaman asimi")
+        kayit = get_speaking_session(session_id, uid) or kayit
+    return _konusma_yaniti(kayit, uid)
+
 # --- Cloud Sync Endpoints (Web-Mobile Two-Way Sync) ---
 @app.get("/api/sync/pull")
 def sync_pull(request: Request):
@@ -4355,6 +4671,7 @@ def admin_overview_endpoint(request: Request):
         # (record_error("server", location="evren_isci")).
         **{f"evren_{k}": v for k, v in writing_evaluation_counts(EVREN_BAYATLIK_SN).items()},
         "evren_daily_max": EVREN_GUNLUK_AZAMI,
+        **{f"konusma_{k}": v for k, v in speaking_session_counts().items()},
     }
     return data
 

@@ -18,9 +18,16 @@ import '../models/listening_track.dart';
 import '../models/essay_evaluation_result.dart';
 import '../models/speaking_task.dart';
 import '../models/speaking_evaluation_result.dart';
+import '../models/konusma_oturumu.dart';
 import '../models/lesson_path.dart';
 
 class ApiService {
+  /// Testler gercek aga cikmak yerine bunu kullanir. Projenin kendi deseni
+  /// (SpeechService.debugOverride, DinlemeServisi.debugSahte) ile ayni.
+  /// Olmazsa ekran testleri gercek HTTP cagrisi yapiyor ve `.timeout` zamanlayicisi
+  /// test bittikten sonra askida kaliyor ("A Timer is still pending").
+  @visibleForTesting
+  static KonusmaApiSahtesi? konusmaDebugSahte;
   static final ApiService _instance = ApiService._internal();
   factory ApiService() => _instance;
   ApiService._internal();
@@ -1605,7 +1612,112 @@ class ApiService {
 
     return false;
   }
+
+  // --- Konusma alistirmasi: konusan yapay zeka ---
+  // Dongu: ogrenci konusur -> DinlemeServisi sesi metne cevirir -> bu uclar -> EVREN
+  // -> SpeechService robotun yanitini seslendirir. SES KAYDI SUNUCUYA HIC GITMIYOR.
+  //
+  // Turlar SENKRON: sunucu EVREN'i dusunme kapali cagiriyor, olculen sure ~1 saniye.
+  // Puanlama ise arka planda surer; `konusmaDurumu` ile sorulur.
+
+  /// Konusmayi baslatir. [kip] 'exam' (sinav provasi) ya da 'chat' (serbest sohbet).
+  /// Hata ya da baglanti yoksa null doner.
+  Future<KonusmaBaslangici?> konusmaBaslat({
+    required String kip,
+    String? gorevId,
+    String seviye = 'B2',
+    String? universiteId,
+  }) async {
+    final sahte = konusmaDebugSahte;
+    if (sahte != null) {
+      return sahte.baslat(kip: kip, gorevId: gorevId, seviye: seviye);
+    }
+    try {
+      final res = await AuthHttp.instance.post(
+        Uri.parse('$baseUrl/api/speaking/chat/start'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'mode': kip,
+          'task_id': gorevId,
+          'level': seviye,
+          'university_id': universiteId ?? 'general',
+        }),
+      ).timeout(const Duration(seconds: 30));
+      if (res.statusCode == 200) {
+        return KonusmaBaslangici.fromJson(
+            json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Ogrencinin soyledigini gonderir ve robotun karsiligini alir.
+  Future<KonusmaTurYaniti?> konusmaTuru(String oturumId, String metin) async {
+    final sahte = konusmaDebugSahte;
+    if (sahte != null) return sahte.tur(oturumId, metin);
+    try {
+      final res = await AuthHttp.instance.post(
+        Uri.parse('$baseUrl/api/speaking/chat/turn'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'session_id': oturumId, 'text': metin}),
+      ).timeout(const Duration(seconds: 40));
+      if (res.statusCode == 200) {
+        return KonusmaTurYaniti.fromJson(
+            json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Konusmayi kapatir ve puanlamayi baslatir. Yetersiz soz soylendiyse sunucu 422 doner;
+  /// o zaman null doneriz ve ekran "biraz daha konus" der.
+  Future<KonusmaDurumu?> konusmaBitir(String oturumId) async {
+    final sahte = konusmaDebugSahte;
+    if (sahte != null) return sahte.bitir(oturumId);
+    try {
+      final res = await AuthHttp.instance.post(
+        Uri.parse('$baseUrl/api/speaking/chat/$oturumId/finish'),
+        headers: {'Content-Type': 'application/json'},
+      ).timeout(const Duration(seconds: 40));
+      if (res.statusCode == 200) {
+        return KonusmaDurumu.fromJson(
+            json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Puanlamanin durumu. 404/401 KALICI, 429 ve 5xx gecicidir; cagiran buna gore karar verir
+  /// (yazma tarafinda 429'u "bos deneme" saymak odenmis sonucu kaybettiriyordu).
+  Future<KonusmaDurumYaniti> konusmaDurumu(String oturumId) async {
+    final sahte = konusmaDebugSahte;
+    if (sahte != null) return sahte.durum(oturumId);
+    try {
+      final res = await AuthHttp.instance
+          .get(Uri.parse('$baseUrl/api/speaking/chat/$oturumId'))
+          .timeout(const Duration(seconds: 20));
+      if (res.statusCode == 200) {
+        return KonusmaDurumYaniti(
+          durum: KonusmaDurumu.fromJson(
+              json.decode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>),
+          durumKodu: 200,
+        );
+      }
+      return KonusmaDurumYaniti(durumKodu: res.statusCode);
+    } catch (_) {}
+    return const KonusmaDurumYaniti();
+  }
 }
 
-
-
+/// Testlerde konusma uclarinin yerine gecen arayuz.
+@visibleForTesting
+abstract class KonusmaApiSahtesi {
+  Future<KonusmaBaslangici?> baslat({
+    required String kip,
+    String? gorevId,
+    String seviye,
+  });
+  Future<KonusmaTurYaniti?> tur(String oturumId, String metin);
+  Future<KonusmaDurumu?> bitir(String oturumId);
+  Future<KonusmaDurumYaniti> durum(String oturumId);
+}

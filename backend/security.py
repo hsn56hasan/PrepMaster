@@ -381,6 +381,11 @@ rate_limit_ai_writing = make_user_rate_limiter_dependency("ai_writing", max_requ
 # sigacak pay; IP tavani 180 ise ayni NAT arkasinda dokuz ogrenciye yeter.
 rate_limit_ai_writing_status = make_user_rate_limiter_dependency(
     "ai_writing_status", max_requests=60, window_seconds=60, ip_max_requests=180)
+# Konusma alistirmasinin TURLARI. Her tur bir EVREN cagrisi (olculen sure ~1 sn), yani bu kova
+# dogrudan maliyeti sinirliyor. Tavan: bir ogrenci dakikada en fazla 20 tur konusabilir; gercek
+# konusmada tur arasi en az birkac saniye surdugu icin bu bol bir pay. Kullanici basina.
+rate_limit_speaking_turn = make_user_rate_limiter_dependency(
+    "speaking_turn", max_requests=20, window_seconds=60, ip_max_requests=60)
 rate_limit_ai_speaking = make_rate_limiter_dependency("ai_speaking", max_requests=10, window_seconds=60)
 rate_limit_general = make_rate_limiter_dependency("general", max_requests=120, window_seconds=60)
 

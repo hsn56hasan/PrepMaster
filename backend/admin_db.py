@@ -32,6 +32,8 @@ USER_DATA_TABLES = (
     # maskeli kart numarasini tutuyor; ikisi de mali kayit degil, dolayisiyla saklanma
     # gerekcesi yok. (Mali kayit paytr_orders ve university_purchases'ta duruyor.)
     "email_verifications", "payment_3ds_sessions",
+    # 02.12.2026: konusma alistirmasi dokumu ogrencinin KENDI sozleri; hesap silinince gider.
+    "speaking_sessions",
 )
 
 

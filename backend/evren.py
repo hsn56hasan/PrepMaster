@@ -70,8 +70,18 @@ def yapilandirildi() -> bool:
 
 
 def sohbet(messages: List[Dict[str, str]], *, max_tokens: int = 1500,
-           temperature: float = 0.2, timeout: float = ZAMAN_ASIMI_SN) -> str:
+           temperature: float = 0.2, timeout: float = ZAMAN_ASIMI_SN,
+           dusunme: bool = True) -> str:
     """Tek bir sohbet isteği atar ve yanıt metnini döner.
+
+    dusunme=False: modelin yanıttan önce "reasoning" üretmesini KAPATIR. Karşılıklı konuşma
+    için şart. 02.12.2026'da ölçüldü (aynı üç kısa sohbet turu, qwen3.8-flash-next):
+        düşünme açık,  max_tokens 1200 -> ortalama 10.3 sn, en uzun 15.2 sn, boş 0/3
+        istemde "/no_think" eki       -> ortalama  5.6 sn ama boş 3/3 (geçit işareti tanımıyor
+                                         ve bütçeyi yine düşünmeye harcıyor)
+        enable_thinking=False         -> ortalama  1.0 sn, en uzun  1.3 sn, boş 0/3
+    Yani tek doğru yol geçide `chat_template_kwargs` göndermek; 10 kat hızlanıyor.
+    PUANLAMADA düşünme AÇIK bırakılır: kalite oradan geliyor (bkz. essay_puanla).
 
     Hata durumunda istisna fırlatır; çağıran yakalayıp kendi yedek yoluna düşmeli.
     Anahtar hiçbir istisna metnine girmez (httpx yalnızca URL'i yazar).
@@ -86,6 +96,10 @@ def sohbet(messages: List[Dict[str, str]], *, max_tokens: int = 1500,
         "temperature": temperature,
         "stream": False,
     }
+    if not dusunme:
+        # Qwen3 ailesinin sohbet şablonu bu anahtarı okuyor. Desteklemeyen bir model
+        # parametreyi yok sayar, yani zararı olmaz; yalnızca yavaş kalır.
+        govde["chat_template_kwargs"] = {"enable_thinking": False}
     with httpx.Client(timeout=timeout) as c:
         r = c.post(f"{base_url()}/chat/completions",
                    headers={"Authorization": f"Bearer {anahtar}",
