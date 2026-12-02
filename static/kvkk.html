@@ -182,6 +182,7 @@
             <tr><td class="p-2.5">Kendi üniversitenin paketinin ücretsiz açılması için öğrenciliğin doğrulanması</td><td class="p-2.5">(c) Sözleşmenin ifası</td></tr>
             <tr><td class="p-2.5">Ücretli paket satışı, ödeme, fatura ve muhasebe kayıtları</td><td class="p-2.5">(c) Sözleşmenin ifası; (ç) Hukuki yükümlülük (vergi ve tüketici mevzuatı)</td></tr>
             <tr><td class="p-2.5">Şifre sıfırlama, doğrulama kodu, hizmetle ilgili zorunlu bilgilendirmeler ve destek taleplerinin yanıtlanması</td><td class="p-2.5">(c) Sözleşmenin ifası</td></tr>
+            <tr><td class="p-2.5">Yazdığınız kompozisyonun dil modeliyle değerlendirilip puan, seviye tahmini ve Türkçe geri bildirim üretilmesi; bu puanın deneme sınavı sonucunuza işlenmesi</td><td class="p-2.5">(c) Sözleşmenin ifası (hizmetin kendisi bu değerlendirmedir)</td></tr>
             <tr><td class="p-2.5">Bilgi güvenliği, kötüye kullanımın ve saldırıların önlenmesi, onay kayıtlarının ispatı</td><td class="p-2.5">(f) Meşru menfaat; (e) Bir hakkın tesisi, kullanılması veya korunması</td></tr>
             <tr><td class="p-2.5">Yetkili kurumların talepleri</td><td class="p-2.5">(ç) Hukuki yükümlülük</td></tr>
           </tbody>
@@ -199,6 +200,7 @@
         <li><strong>Barındırma ve altyapı:</strong> Uygulamanın çalıştığı bulut sunucu sağlayıcısı (Railway). Sunucu bölgesi: ABD (US West).</li>
         <li><strong>E-posta gönderimi:</strong> Şifre sıfırlama ve bildirim e-postalarını ileten e-posta servis sağlayıcısı Brevo (Fransa).</li>
         <li><strong>Ödeme:</strong> Lisanslı ödeme kuruluşu PayTR (yalnızca ücretli paket alırsanız).</li>
+        <li><strong>Yazma değerlendirmesi (dil modeli):</strong> Yazdığınız kompozisyon metni, puanlama ve Türkçe geri bildirim üretilmesi için EVREN dil modeli geçidine (evren-llmapi.ssyz.org.tr) gönderilir. Bu iki durumda olur: (1) Writing bölümünde "Yapay Zeka ile Analiz Et" dediğinizde, (2) <strong>tam deneme sınavını bitirdiğinizde</strong> yazma bölümüne 30 kelimeden uzun bir metin yazmışsanız — bu ikincisi ayrı bir onay istemeden, sınav puanınız hesaplanabilsin diye otomatik yapılır. EVREN'in sunucuları Türkiye'dedir, yani bu aktarım yurt dışına çıkmaz. Metin yalnızca değerlendirme süresince işlenir; PrepKampüs sunucusunda saklanmaz, yalnızca ortaya çıkan puan ve geri bildirim kaydedilir. Değerlendirme istemiyorsanız Writing bölümündeki butona basmayın ve tam denemede yazma bölümünü boş bırakın; platformun diğer bölümleri bundan etkilenmez.</li>
         <li><strong>Sayfa bileşenleri:</strong> Yazı tipi ve arayüz dosyalarının yüklendiği içerik dağıtım ağları (Google Fonts, unpkg, Tailwind CDN; Writing bölümünde fotoğraf yüklerseniz yazı tanıma dosyaları için jsDelivr). Fotoğrafınız bu sağlayıcılara ya da PrepKampüs sunucusuna gönderilmez, tarayıcınızda okunur. Bu sağlayıcılar sayfayı açtığınızda teknik olarak IP adresinizi ve tarayıcı bilgisini görür.</li>
         <li><strong>Yetkili kamu kurum ve kuruluşları:</strong> Hukuki yükümlülük halinde.</li>
       </ul>
@@ -301,6 +303,7 @@
             <tr><td class="p-2.5"><code>prepmaster_token</code>, <code>auth_user</code></td><td class="p-2.5">Oturumunuzun açık kalması</td><td class="p-2.5">Çıkış yapana veya oturum süresi dolana kadar</td></tr>
             <tr><td class="p-2.5"><code>prepmaster_theme</code></td><td class="p-2.5">Aydınlık/karanlık görünüm tercihi</td><td class="p-2.5">Siz silene kadar</td></tr>
             <tr><td class="p-2.5">Seviye tespiti ve çevrimdışı ilerleme kayıtları</td><td class="p-2.5">İnternet kesildiğinde ilerlemenin kaybolmaması</td><td class="p-2.5">Sunucuyla eşitlenene kadar</td></tr>
+            <tr><td class="p-2.5"><code>prepmaster_writing_eval</code></td><td class="p-2.5">Süren yazma değerlendirmesinin kimliği: sayfayı yenilerseniz sonucun kaybolmaması</td><td class="p-2.5">15 dakika (sonuç gelince hemen silinir)</td></tr>
             <tr><td class="p-2.5"><code>pk_cookie_notice</code></td><td class="p-2.5">Bu bilgilendirmeyi gördüğünüzün hatırlanması</td><td class="p-2.5">Siz silene kadar</td></tr>
           </tbody>
         </table>

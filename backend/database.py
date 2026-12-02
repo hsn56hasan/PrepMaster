@@ -336,10 +336,44 @@ def init_db():
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (user_id, track_id)
         );
+
+        -- Yazma degerlendirmesi: EVREN cagrisi 38-60 saniye surdugu icin istek icinde beklenmiyor,
+        -- arka planda surdurulup sonucu buraya yaziliyor. Kural tabanli puan HEMEN yazilir, boylece
+        -- durum sorgusu her zaman eksiksiz bir sonuc dondurebiliyor.
+        --
+        -- KOMPOZISYON METNI BU TABLODA SAKLANMAZ. Metin yalnizca istek suresince bellekte durur ve
+        -- isciye argument olarak gecer. Sebebi: static/kvkk.html "Writing bolumune yukledginiz metin
+        -- sunucuda saklanmaz" diye taahhut veriyor; metni buraya yazmak o taahhudu yalanlardi.
+        -- Bunun bedeli: yeniden deneme ve yeniden baslatma sonrasi kurtarma YOK (bkz. app.py
+        -- startup_event icindeki supurme).
+        CREATE TABLE IF NOT EXISTS writing_evaluations (
+            id TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',
+            scorer TEXT NOT NULL DEFAULT 'rules',
+            result_json TEXT NOT NULL,
+            failed_reason TEXT NOT NULL DEFAULT '',
+            -- Tam deneme sinavinda kullanildi mi. TEK KULLANIMLIK: yoksa ogrenci yuksek puanli
+            -- tek bir degerlendirmeyi her sinav denemesinde yeniden gonderebilirdi.
+            exam_used INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            started_at TEXT,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_writing_evaluations_user ON writing_evaluations(user_id);
     """)
 
     # Ensure schema migrations on existing SQLite databases
     cursor = conn.cursor()
+
+    # writing_evaluations tablosu 01.12.2026'da eklendi; exam_used sütunu aynı gün SONRADAN
+    # eklendi. CREATE TABLE IF NOT EXISTS var olan tabloya sütun EKLEMEZ, bu yüzden göç şart:
+    # aradaki bir sürümü çalıştırmış herhangi bir veritabanı (yerel, test, geliştirme) sütunsuz kalır.
+    cursor.execute("PRAGMA table_info(writing_evaluations)")
+    we_cols = [r[1] for r in cursor.fetchall()]
+    if we_cols and "exam_used" not in we_cols:
+        conn.execute("ALTER TABLE writing_evaluations ADD COLUMN exam_used INTEGER NOT NULL DEFAULT 0")
+
     cursor.execute("PRAGMA table_info(users)")
     cols = [r[1] for r in cursor.fetchall()]
     if "verification_status" not in cols:
@@ -1170,6 +1204,186 @@ def prune_exam_sessions(user_id: int, keep: int = 10) -> None:
                 SELECT id FROM exam_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT ?
             )
         """, (user_id, user_id, keep))
+
+
+# ---------------- Yazma degerlendirmesi (arka plan) ----------------
+# Durumlar: 'pending' (EVREN'e gonderildi ya da siraya girdi), 'done' (sonuc yazildi),
+# 'failed' (EVREN'e ulasilamadi; result_json icindeki kural tabanli puan gecerli kalir).
+WRITING_EVAL_STATUSES = ("pending", "done", "failed")
+
+
+def create_writing_evaluation(eval_id: str, user_id: int, result: Dict[str, Any],
+                              status: str = "pending") -> None:
+    """Kural tabanli sonucu kaydeder. Metin saklanmaz, yalnizca sonuc.
+
+    status='pending' -> arka planda bir EVREN isi suruyor.
+    status='done'    -> EVREN hic cagrilmayacak (anahtar yok, istemci sorgulamiyor, sira dolu);
+                        satir yine acilir, cunku tam deneme sinavi yazma puanini BU KAYITTAN
+                        okuyor. Kimlik verilmezse o bolum hic puanlanmaz."""
+    if status not in WRITING_EVAL_STATUSES:
+        raise ValueError(f"Gecersiz durum: {status}")
+    conn = get_db()
+    with conn:
+        conn.execute(
+            "INSERT INTO writing_evaluations (id, user_id, status, scorer, result_json) "
+            "VALUES (?, ?, ?, 'rules', ?)",
+            (eval_id, user_id, status, json.dumps(result, ensure_ascii=False)))
+    conn.close()
+
+
+def get_writing_evaluation(eval_id: str, user_id: int) -> Optional[Dict[str, Any]]:
+    """Sahiplik SQL'in WHERE'inde: baskasinin degerlendirmesi 'bulunamadi' olur, 403 degil."""
+    conn = get_db()
+    row = conn.execute("SELECT * FROM writing_evaluations WHERE id = ? AND user_id = ?",
+                       (eval_id, user_id)).fetchone()
+    conn.close()
+    if not row:
+        return None
+    return _writing_evaluation_dict(row)
+
+
+def _writing_evaluation_dict(row) -> Dict[str, Any]:
+    return {"id": row["id"], "user_id": row["user_id"], "status": row["status"],
+            "scorer": row["scorer"], "result": json.loads(row["result_json"]),
+            "failed_reason": row["failed_reason"], "exam_used": bool(row["exam_used"]),
+            "created_at": row["created_at"], "started_at": row["started_at"],
+            "updated_at": row["updated_at"]}
+
+
+def consume_writing_evaluation(eval_id: str, user_id: int) -> Optional[Dict[str, Any]]:
+    """Tam deneme puanlamasi icin okur ve TEK KULLANIMLIK isaretler.
+
+    Isaretleme ve okuma tek islemde: ayni degerlendirme ikinci bir sinavda kullanilamaz, yoksa
+    ogrenci yuksek puan aldigi tek bir degerlendirmeyi her denemede yeniden gonderebilirdi.
+    Daha once kullanilmissa None doner (o zaman bolum puanlanmaz)."""
+    conn = get_db()
+    try:
+        with conn:
+            cur = conn.execute(
+                "UPDATE writing_evaluations SET exam_used = 1, updated_at = CURRENT_TIMESTAMP "
+                "WHERE id = ? AND user_id = ? AND exam_used = 0", (eval_id, user_id))
+            if cur.rowcount == 0:
+                return None
+        row = conn.execute("SELECT * FROM writing_evaluations WHERE id = ? AND user_id = ?",
+                           (eval_id, user_id)).fetchone()
+        return _writing_evaluation_dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def mark_writing_evaluation_started(eval_id: str) -> None:
+    """Isci gercekten calismaya baslayinca isaretlenir. Bayatligi created_at ile degil bununla olcuyoruz:
+    is siraya girip beklemis olabilir, o sure zaman asimi sayilmamali."""
+    conn = get_db()
+    with conn:
+        conn.execute("UPDATE writing_evaluations SET started_at = CURRENT_TIMESTAMP, "
+                     "updated_at = CURRENT_TIMESTAMP WHERE id = ?", (eval_id,))
+    conn.close()
+
+
+def finish_writing_evaluation(eval_id: str, result: Dict[str, Any], scorer: str = "evren") -> bool:
+    """Yalnizca 'pending' satiri gunceller. Kosul SART: bayatlik yuzunden 'failed' yazilmis ya da
+    acilista supurulmus bir satiri gec kalan isci 'done'a cevirmemeli; istemciye bir kez
+    "ulasilamadi" dedikten sonra puani sessizce degistirmek en kotu davranis olurdu."""
+    conn = get_db()
+    with conn:
+        cur = conn.execute("UPDATE writing_evaluations SET status = 'done', scorer = ?, result_json = ?, "
+                           "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'",
+                           (scorer, json.dumps(result, ensure_ascii=False), eval_id))
+        yazildi = cur.rowcount > 0
+    conn.close()
+    return yazildi
+
+
+def fail_writing_evaluation(eval_id: str, reason: str = "") -> None:
+    """Sonucu DEGISTIRMEZ: satirda duran kural tabanli puan gecerli kalir, yalnizca durum duser."""
+    conn = get_db()
+    with conn:
+        conn.execute("UPDATE writing_evaluations SET status = 'failed', failed_reason = ?, "
+                     "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'",
+                     (str(reason)[:200], eval_id))
+    conn.close()
+
+
+def fail_pending_writing_evaluations() -> int:
+    """Acilista cagrilir: onceki surecte yarim kalan isler kurtarilamaz (metin saklanmiyor), bu yuzden
+    sonsuza kadar 'pending' kalmasinlar.
+
+    DIKKAT: bu yalnizca TEK uvicorn iscisi oldugu icin guvenli (Dockerfile'da --workers yok). Birden
+    fazla isciye gecilirse bir iscinin acilisi, baska bir iscinin O ANDA isledigi satiri 'failed'
+    yapar; o gun bu supurme kaldirilmali ya da surece ozel bir isaretle yapilmali."""
+    conn = get_db()
+    with conn:
+        cur = conn.execute("UPDATE writing_evaluations SET status = 'failed', "
+                           "failed_reason = 'sunucu yeniden baslatildi', "
+                           "updated_at = CURRENT_TIMESTAMP WHERE status = 'pending'")
+        n = cur.rowcount
+    conn.close()
+    return n
+
+
+def prune_writing_evaluations(user_id: int, keep: int = 10) -> None:
+    """Sonuc icinde metinden cikmis kelime parcalari (detected_academic_words, informal_words_found)
+    var; bu yuzden gecmis kisa tutuluyor."""
+    conn = get_db()
+    with conn:
+        conn.execute("""
+            DELETE FROM writing_evaluations WHERE user_id = ? AND id NOT IN (
+                SELECT id FROM writing_evaluations WHERE user_id = ?
+                -- rowid ikinci siralama anahtari: created_at saniye duyarli, ayni saniyede
+                -- acilan iki satirda sira belirsiz kalir ve EN YENI satir silinebilirdi.
+                ORDER BY created_at DESC, rowid DESC LIMIT ?
+            )
+        """, (user_id, user_id, keep))
+    conn.close()
+
+
+def has_pending_writing_evaluation(user_id: int) -> bool:
+    """Bu kullanicinin suren bir EVREN isi var mi.
+
+    Kullanici basina eszamanli sinir 1: yoksa tek bir kullanici dort yuvanin hepsini tutup diger
+    ogrencileri aclikta birakabiliyordu (onlarin hakki harcanir, EVREN isi hic baslamazdi)."""
+    conn = get_db()
+    n = conn.execute("SELECT COUNT(*) FROM writing_evaluations WHERE user_id = ? AND status = 'pending'",
+                     (user_id,)).fetchone()[0]
+    conn.close()
+    return n > 0
+
+
+def writing_evaluations_started_since(baslangic: str) -> int:
+    """Verilen andan sonra GERCEKTEN baslatilan (yani EVREN'e gidilen) is sayisi.
+
+    Kuresel gunluk maliyet tavani icin. Bellekteki bir sayac yerine veritabanindan okunuyor ki
+    yeniden baslatma tavani sifirlamasin. DIKKAT: budama (prune_writing_evaluations) gecmisi
+    silebilir, yani bu sayi bir ALT sinir; maliyet korumasi icin yeterli, muhasebe icin degil."""
+    conn = get_db()
+    n = conn.execute("SELECT COUNT(*) FROM writing_evaluations WHERE started_at IS NOT NULL "
+                     "AND started_at >= ?", (baslangic,)).fetchone()[0]
+    conn.close()
+    return n
+
+
+def writing_evaluation_counts(bayatlik_sn: int = 150) -> Dict[str, int]:
+    """Yonetici paneli icin: EVREN anahtarinin tanimli olmasi cagrinin CALISTIGINI gostermiyor.
+
+    'pending' iki parcaya ayriliyor: gercekten suren isler ve bayatlik esigini asmis olanlar.
+    Ayirmazsak hic sorulmayan satirlar sonsuza kadar 'suruyor' diye sayilir ve sayac yaniltir."""
+    simdi = datetime.now(timezone.utc)
+    day_ago = (simdi - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
+    esik = (simdi - timedelta(seconds=bayatlik_sn)).strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_db()
+    pending = conn.execute(
+        "SELECT COUNT(*) FROM writing_evaluations WHERE status = 'pending' "
+        "AND COALESCE(started_at, created_at) >= ?", (esik,)).fetchone()[0]
+    stuck = conn.execute(
+        "SELECT COUNT(*) FROM writing_evaluations WHERE status = 'pending' "
+        "AND COALESCE(started_at, created_at) < ?", (esik,)).fetchone()[0]
+    failed = conn.execute("SELECT COUNT(*) FROM writing_evaluations WHERE status = 'failed' AND updated_at >= ?",
+                          (day_ago,)).fetchone()[0]
+    done = conn.execute("SELECT COUNT(*) FROM writing_evaluations WHERE status = 'done' AND updated_at >= ?",
+                        (day_ago,)).fetchone()[0]
+    conn.close()
+    return {"pending": pending, "stuck": stuck, "failed_24h": failed, "done_24h": done}
 
 
 def save_listening_notes(user_id: int, track_id: str, notes: str) -> None:

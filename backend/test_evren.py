@@ -221,9 +221,15 @@ class TestUc(unittest.TestCase):
         sec.rate_limiter.reset()
         self._eski_sohbet = evren.sohbet
         self._eski_anahtar = os.environ.get("EVREN_API_KEY")
+        # EVREN çağrısı artık arka planda; testte isteğin İÇİNDE sırayla koşsun. Yoksa tearDown
+        # gerçek `evren.sohbet`i geri koyarken iş parçacığı uyanıp GERÇEK ağa çıkabilir ve
+        # test bittikten sonra test veritabanına yazabilir.
+        self._eski_arka = app_module.EVREN_ARKA_PLAN
+        app_module.EVREN_ARKA_PLAN = False
 
     def tearDown(self):
         evren.sohbet = self._eski_sohbet
+        app_module.EVREN_ARKA_PLAN = self._eski_arka
         if self._eski_anahtar is None:
             os.environ.pop("EVREN_API_KEY", None)
         else:
@@ -237,37 +243,67 @@ class TestUc(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return {"Authorization": f"Bearer {r.json()['token']}"}
 
-    def _degerlendir(self, auth, essay=ESSAY):
-        r = self.client.post("/api/writing/evaluate", headers=auth,
+    def _degerlendir(self, auth, essay=ESSAY, sorgulayabilir=True):
+        """sorgulayabilir=True: istemci sonucu soracağını bildiriyor, yani EVREN işi başlatılır."""
+        h = dict(auth)
+        if sorgulayabilir:
+            h["X-Client-Features"] = "writing-poll"
+        r = self.client.post("/api/writing/evaluate", headers=h,
                              json={"essay": essay, "level": "B2", "university_id": "general"})
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def _durum(self, auth, eval_id):
+        r = self.client.get(f"/api/writing/evaluation/{eval_id}", headers=auth)
         self.assertEqual(r.status_code, 200, r.text)
         return r.json()
 
     def test_evren_kapaliyken_kural_tabanli(self):
         os.environ.pop("EVREN_API_KEY", None)
-        d = self._degerlendir(self._kayit())
+        auth = self._kayit()
+        d = self._degerlendir(auth)
         self.assertEqual(d["scorer"], "rules")
         self.assertIn("overall_score", d)
         self.assertGreater(d["word_count"], 30)
+        # Anahtar yoksa EVREN işi başlamaz, ama satır YİNE açılır: tam deneme sınavı yazma
+        # puanını bu kayıttan okuyor, kimlik verilmezse o bölüm hiç puanlanmazdı.
+        self.assertTrue(d["evaluation_id"])
+        self.assertFalse(d["evren_pending"])
+        s = self._durum(auth, d["evaluation_id"])
+        self.assertEqual(s["status"], "done")
+        self.assertEqual(s["scorer"], "rules")
 
     def test_evren_acikken_puanlar_ondan_gelir(self):
+        """POST artık BEKLEMİYOR: kural tabanlı puan hemen döner, EVREN puanı durum ucundan gelir."""
         os.environ["EVREN_API_KEY"] = "test_anahtari"
         evren.sohbet = lambda *a, **k: json.dumps(GECERLI)
-        d = self._degerlendir(self._kayit())
-        self.assertEqual(d["scorer"], "evren")
-        self.assertEqual(d["overall_score"], 74)
-        self.assertEqual(d["task_achievement_score"], 20)
+        auth = self._kayit()
+        d = self._degerlendir(auth)
+        self.assertEqual(d["scorer"], "rules", "POST EVREN'i beklemiyor")
+        self.assertTrue(d["evren_pending"])
+        self.assertTrue(d["evaluation_id"])
+
+        s = self._durum(auth, d["evaluation_id"])
+        self.assertEqual(s["status"], "done")
+        self.assertEqual(s["scorer"], "evren")
+        self.assertEqual(s["overall_score"], 74)
+        self.assertEqual(s["task_achievement_score"], 20)
+        self.assertFalse(s["evren_pending"])
 
     def test_olculebilir_alanlar_yerelde_kaliyor(self):
-        """Kelime/paragraf sayısını modele saydırmıyoruz; kod kesin biliyor."""
+        """Kelime/paragraf sayısını modele saydırmıyoruz; kod kesin biliyor.
+        Artık durum ucunda denetleniyor: EVREN sonucu oraya yazılıyor."""
         os.environ["EVREN_API_KEY"] = "test_anahtari"
         evren.sohbet = lambda *a, **k: json.dumps({**GECERLI, "word_count": 9999})
-        d = self._degerlendir(self._kayit())
-        self.assertNotEqual(d["word_count"], 9999)
-        self.assertGreater(d["word_count"], 30)
+        auth = self._kayit()
+        d = self._degerlendir(auth)
+        s = self._durum(auth, d["evaluation_id"])
+        self.assertEqual(s["scorer"], "evren", "EVREN gerçekten çalışmış olmalı")
+        self.assertNotEqual(s["word_count"], 9999)
+        self.assertGreater(s["word_count"], 30)
         for alan in ("paragraph_count", "avg_sentence_length", "detected_transitions",
                      "detected_academic_words", "informal_words_found"):
-            self.assertIn(alan, d, alan)
+            self.assertIn(alan, s, alan)
 
     def test_evren_patlayinca_ogrenci_yine_puan_alir(self):
         os.environ["EVREN_API_KEY"] = "test_anahtari"
@@ -275,18 +311,61 @@ class TestUc(unittest.TestCase):
         def patla(*a, **k):
             raise RuntimeError("EVREN kapalı")
         evren.sohbet = patla
-        d = self._degerlendir(self._kayit())
+        auth = self._kayit()
+        d = self._degerlendir(auth)
         self.assertEqual(d["scorer"], "rules")
         self.assertIn("overall_score", d)
+        # Durum 'failed' olsa bile kural tabanlı 15 alan EKSİKSİZ gelmeli: web o yanıtı
+        # korumasız okuyor ve eksik alan ekrandaki puanı yok ederdi.
+        s = self._durum(auth, d["evaluation_id"])
+        self.assertEqual(s["status"], "failed")
+        self.assertEqual(s["scorer"], "rules")
+        self.assertEqual(s["overall_score"], d["overall_score"])
 
     def test_yanit_sozlesmesi_iki_yolda_da_ayni(self):
-        auth = self._kayit()
-        os.environ.pop("EVREN_API_KEY", None)
-        kural = set(self._degerlendir(auth).keys())
+        """POST ile durum ucu AYNI alanları döndürür; durum ucunda yalnızca 'status' fazladır.
+        Eskiden iki POST karşılaştırılıyordu; asenkron akışta o karşılaştırma kendiliğinden
+        geçeceği için hiçbir şeyi korumuyordu."""
         os.environ["EVREN_API_KEY"] = "test_anahtari"
         evren.sohbet = lambda *a, **k: json.dumps(GECERLI)
-        evren_alan = set(self._degerlendir(auth).keys())
-        self.assertEqual(kural, evren_alan, "istemciler aynı alanları okuyor")
+        auth = self._kayit()
+        d = self._degerlendir(auth)
+        s = self._durum(auth, d["evaluation_id"])
+        self.assertEqual(set(s.keys()) - set(d.keys()), {"status"})
+        self.assertEqual(set(d.keys()) - set(s.keys()), set(), "istemciler aynı alanları okuyor")
+
+    def test_sorgulamayan_istemci_icin_is_baslatilmaz(self):
+        """Yayındaki 2.3 mobil sürümü sonucu sormuyor: onun için ücretli çağrı çöpe gider."""
+        os.environ["EVREN_API_KEY"] = "test_anahtari"
+        cagrildi = {"n": 0}
+
+        def say(*a, **k):
+            cagrildi["n"] += 1
+            return json.dumps(GECERLI)
+        evren.sohbet = say
+        d = self._degerlendir(self._kayit(), sorgulayabilir=False)
+        self.assertEqual(cagrildi["n"], 0, "sorgulamayan istemci için token harcanmamalı")
+        self.assertFalse(d["evren_pending"])
+        self.assertEqual(d["scorer"], "rules")
+        # Satır yine açılır (sınav puanı buradan okunuyor), ama EVREN'e gidilmez.
+        self.assertTrue(d["evaluation_id"])
+
+    def test_baskasinin_degerlendirmesi_okunamaz(self):
+        os.environ["EVREN_API_KEY"] = "test_anahtari"
+        evren.sohbet = lambda *a, **k: json.dumps(GECERLI)
+        sahip = self._kayit()
+        d = self._degerlendir(sahip)
+        yabanci = self._kayit()
+        r = self.client.get(f"/api/writing/evaluation/{d['evaluation_id']}", headers=yabanci)
+        self.assertEqual(r.status_code, 404)
+        # Olmayan kimlik de AYNI 404'ü vermeli: aksi halde varlık bilgisi sızar.
+        yok = self.client.get(f"/api/writing/evaluation/{'a' * 32}", headers=sahip)
+        self.assertEqual(yok.status_code, 404)
+        self.assertEqual(r.json()["detail"], yok.json()["detail"])
+
+    def test_durum_ucu_giris_ister(self):
+        r = self.client.get(f"/api/writing/evaluation/{'a' * 32}")
+        self.assertEqual(r.status_code, 401)
 
     def test_kisa_metinde_evren_cagrilmaz(self):
         """30 kelimenin altı kota harcamıyor; dolayısıyla modele de gitmemeli."""

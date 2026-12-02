@@ -54,6 +54,14 @@ BEKLENEN_ALANLAR = {
     "avg_sentence_length", "task_achievement_score", "coherence_cohesion_score",
     "lexical_resource_score", "grammatical_range_score", "detected_transitions",
     "detected_academic_words", "informal_words_found", "strengths_tr", "improvements_tr",
+    # 01.12.2026: EVREN değerlendirmesi arka plana alındı. İki alan BİLEREK eklendi:
+    #   evaluation_id  -> arka plan değerlendirmesinin kimliği, yoksa None
+    #                     (/api/writing/evaluation/{id} ile sonuç sorulur)
+    #   evren_pending  -> arka planda bir EVREN işi sürüyor mu
+    # Her ikisi de puanlamanın parçası değil, akışın durumu; ama istemciler okuduğu için
+    # sözleşmenin parçası. evaluation_id'nin varlığı _puanla içinde kilitli (değeri her istekte
+    # değiştiği için küme karşılaştırmasından önce çıkarılıyor).
+    "evren_pending",
 }
 
 
@@ -88,6 +96,11 @@ class TestYazmaPuanlayici(unittest.TestCase):
         self.assertEqual(d.pop("scorer", None), "rules",
                          "EVREN anahtarı tanımlıysa bu dosya kural tabanlıyı ölçemez; "
                          "testler EVREN_API_KEY olmadan çalışmalı")
+        # evaluation_id her istekte YENİ bir UUID: arka plan değerlendirmesinin kimliği, puanlamanın
+        # parçası değil. Varlığı burada kilitli kalıyor ama değeri karşılaştırmadan çıkarılıyor;
+        # yoksa "aynı girdi aynı çıktı" testleri kimliğin değişmesi yüzünden düşerdi.
+        self.assertIn("evaluation_id", d, "yanıt sözleşmesi: evaluation_id her zaman var")
+        d.pop("evaluation_id")
         return d
 
     # ------------------------------------------------------------ sabit çıktılar

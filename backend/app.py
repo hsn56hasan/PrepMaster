@@ -1,5 +1,6 @@
 import io
 import json
+import threading
 import unicodedata
 import uuid as _uuid
 import random
@@ -40,6 +41,11 @@ from database import (
     save_listening_notes, get_listening_notes,
     create_path_session, get_path_session, update_path_session, prune_path_sessions,
     create_exam_session, get_exam_session, finish_exam_session, prune_exam_sessions,
+    create_writing_evaluation, get_writing_evaluation, consume_writing_evaluation,
+    mark_writing_evaluation_started, has_pending_writing_evaluation,
+    writing_evaluations_started_since,
+    finish_writing_evaluation, fail_writing_evaluation, fail_pending_writing_evaluations,
+    prune_writing_evaluations, writing_evaluation_counts,
     admin_list_students, admin_update_student_access,
     admin_reset_student_password, admin_delete_student,
     create_support_ticket, list_support_tickets
@@ -124,6 +130,7 @@ from security import (
     rate_limit_login,
     rate_limit_register,
     rate_limit_ai_writing,
+    rate_limit_ai_writing_status,
     rate_limit_ai_speaking,
     rate_limit_general,
     sanitize_text,
@@ -613,6 +620,15 @@ def startup_event():
     global lesson_path
     lesson_path = LessonPath.load(DATA_DIR / "lessons.json")
     init_db()
+    # Önceki süreçte yarım kalan yazma değerlendirmeleri: kompozisyon metni saklanmadığı için
+    # kurtarılamazlar, bu yüzden sonsuza kadar 'pending' kalmasınlar. Satırdaki kural tabanlı puan
+    # geçerli kalır; yalnızca durum düşer.
+    try:
+        kalan = fail_pending_writing_evaluations()
+        if kalan:
+            _mon_log.warning("Yeniden başlatmada %s yarım yazma değerlendirmesi kapatıldı", kalan)
+    except Exception:
+        _mon_log.exception("Yarım yazma değerlendirmeleri kapatılamadı")
     # Günde bir otomatik veritabanı yedeği (veritabanının yanındaki backups/ klasörüne)
     try:
         from backup import start_backup_scheduler
@@ -2044,30 +2060,274 @@ def ai_quota_status(request: Request):
     return {"writing": get_ai_usage(uid, "writing"), "speaking": get_ai_usage(uid, "speaking")}
 
 
+# ---------------- Arka plan yazma değerlendirmesi ----------------
+# EVREN çağrısı 38-60 saniye sürüyor (ölçüm notu: backend/evren.py). Bu süreyi isteğin İÇİNDE
+# beklemek iki somut zarar veriyordu:
+#   1. Webde öğrenci bir dakika boyunca donmuş bir ekrana bakıyordu (static/js/writing_ai.js'te
+#      zaman aşımı yok, buton kilitli kalıyordu).
+#   2. Mobil istemci isteği 5 saniyede kesiyordu (mobile/lib/services/api_service.dart) ve EVREN
+#      sonucuna ASLA ulaşamıyordu; sunucu işi tamamladığı için öğrencinin GÜNLÜK HAKKI harcanmış,
+#      karşılığında zayıf yerel puan gösterilmiş oluyordu.
+# Çözüm: kural tabanlı puan HEMEN döner, EVREN çağrısı ayrı bir daemon iş parçacığında sürer ve
+# istemci sonucu /api/writing/evaluation/{id} ile sorar.
+#
+# NEDEN ThreadPoolExecutor DEĞİL: executor'un kuyruğu sınırsız (queue.SimpleQueue, maxsize yok), yani
+# "kuyruk dolarsa reddet" diye bir şey yok; ayrıca işçileri daemon değil ve atexit onları join ediyor,
+# bu yüzden uçan bir 90 saniyelik çağrı sürecin kapanmasını geciktirir. Projenin kendi deseni daemon
+# iş parçacığı (backend/backup.py, backend/monitoring.py) ve sınır burada AÇIK bir sayaç.
+# NEDEN asyncio DEĞİL: bu projede bütün uçlar senkron "def"; tek bir ucu async yapmak içindeki her
+# veritabanı çağrısını run_in_threadpool ile sarmayı gerektirirdi. Kazancı da yok: kendi daemon
+# parçacıklarımız anyio'nun 40 jetonundan hiçbirini tutmuyor (tutan şey FastAPI BackgroundTasks olurdu).
+EVREN_AZAMI_ESZAMANLI = 4
+# KÜRESEL GÜNLÜK ÇAĞRI TAVANI. Diğer bütün sınırlar kullanıcı ya da IP başına: günlük hak 20
+# (ai_quota.py), POST kovası 10/60 sn, eşzamanlı iş 4. Hiçbiri TOPLAM harcamayı sınırlamıyordu;
+# çok sayıda hesapla dört yuvayı gün boyu dolu tutmak mümkündü. Proje bu deseni e-posta için
+# zaten uyguluyor (get_email_budget); burada da aynı mantık.
+# Tavan aşılınca EVREN çağrılmaz, öğrenci kural tabanlı puan alır ve yöneticiye bir kez haber verilir.
+EVREN_GUNLUK_AZAMI = max(0, int(os.getenv("EVREN_DAILY_MAX_CALLS", "400") or 0))
+# İşçi BAŞLADIKTAN sonra bu süreyi aşarsa değerlendirme bayat sayılır. EVREN'in kendi zaman aşımı
+# 90 saniye; pay bırakılıyor ki yavaş ama BAŞARILI bir yanıt son anda yazılabilsin.
+EVREN_BAYATLIK_SN = 150
+# Testler bunu False yapar: iş isteğin içinde sırayla koşar, böylece hiçbir test zamanlamaya bağlı
+# değildir. Üretimde True. Modül düzeyinde, çünkü startup_event testlerde hiç çalışmıyor
+# (TestClient bağlam yöneticisi olmadan kuruluyor, lifespan tetiklenmiyor).
+EVREN_ARKA_PLAN = True
+
+_evren_sayac_kilidi = threading.Lock()
+_evren_aktif = 0
+
+
+_evren_tavan_uyarisi = {"gun": ""}
+
+
+def _evren_gun_basi_utc() -> str:
+    """Günlük tavanın penceresi, günlük hakla AYNI gün tanımını kullanır (Türkiye, UTC+3;
+    bkz. ai_quota.TURKEY_TZ). started_at UTC yazıldığı için sınır UTC'ye çevrilir."""
+    tr = timezone(timedelta(hours=3))
+    gun_basi = datetime.now(tr).replace(hour=0, minute=0, second=0, microsecond=0)
+    return gun_basi.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _evren_gunluk_tavan_asildi() -> bool:
+    """Küresel günlük çağrı tavanı doldu mu. Dolduysa EVREN çağrılmaz; öğrenci kural tabanlı
+    puanını alır ve yöneticiye GÜNDE BİR KEZ haber verilir."""
+    if not EVREN_GUNLUK_AZAMI:
+        return False  # 0 ya da tanımsız: tavan kapalı
+    try:
+        sayi = writing_evaluations_started_since(_evren_gun_basi_utc())
+    except Exception:
+        # Sayaç okunamadıysa özelliği kapatmıyoruz: ölçüm arızası yüzünden bütün öğrencileri
+        # kural tabanlı puana düşürmek, tavanı bir gün aşmaktan daha kötü.
+        _mon_log.exception("EVREN günlük sayacı okunamadı")
+        return False
+    if sayi < EVREN_GUNLUK_AZAMI:
+        return False
+    gun = _evren_gun_basi_utc()[:10]
+    if _evren_tavan_uyarisi["gun"] != gun:
+        _evren_tavan_uyarisi["gun"] = gun
+        _mon_log.warning("EVREN günlük çağrı tavanı doldu (%s/%s)", sayi, EVREN_GUNLUK_AZAMI)
+        try:
+            _alert_admin(
+                "PrepKampüs: EVREN günlük çağrı tavanı doldu",
+                f"Bugün {sayi} yazma değerlendirmesi başlatıldı ve tavan {EVREN_GUNLUK_AZAMI}.\n"
+                "Bugünün kalanında kompozisyonlar kural tabanlı puanlanacak.\n"
+                "Tavanı EVREN_DAILY_MAX_CALLS ortam değişkeniyle değiştirebilirsin.")
+        except Exception:
+            _mon_log.exception("EVREN tavan uyarısı gönderilemedi")
+    return True
+
+
+def _evren_yer_ayir() -> bool:
+    """Yer varsa ayırır. Geri basınç KUYRUKTA değil kabulde: yer yoksa iş hiç başlamaz, öğrenci kural
+    tabanlı puanını hemen alır. Kapasite: 4 x ~45 saniye, yani sürekli ~5 kompozisyon/dakika."""
+    global _evren_aktif
+    with _evren_sayac_kilidi:
+        if _evren_aktif >= EVREN_AZAMI_ESZAMANLI:
+            return False
+        _evren_aktif += 1
+        return True
+
+
+def _evren_yer_birak() -> None:
+    global _evren_aktif
+    with _evren_sayac_kilidi:
+        _evren_aktif = max(0, _evren_aktif - 1)
+
+
+def evren_aktif_is_sayisi() -> int:
+    with _evren_sayac_kilidi:
+        return _evren_aktif
+
+
+def _istemci_sorgulayabilir(request: Request) -> bool:
+    """Sonucu SORABİLEN istemci için EVREN işi başlatılır.
+
+    Sorgulamayan bir istemci (örneğin yayındaki 2.3 mobil sürümü) için iş başlatmak ücretli çağrıyı
+    çöpe atmak olur: satır hiç okunmaz, bayatlar, hak da boşa gider. Sürüm numarası yerine istemcinin
+    kendi bildirdiği YETENEK kullanılıyor, çünkü mobil sürüm sabiti elle güncelleniyor
+    (mobile/lib/app_version.dart) ve yanlış cevap verme riski var."""
+    ham = (request.headers.get("X-Client-Features") or "").lower()
+    return "writing-poll" in [p.strip() for p in ham.split(",")]
+
+
+def _evren_isci(eval_id: str, uid: int, essay: str, prompt: str, university: str, level: str) -> None:
+    """Tek bir değerlendirmeyi sürdürür. YENİDEN DENEME YOK: kompozisyon metni hiçbir yerde
+    saklanmıyor (KVKK taahhüdü), dolayısıyla iş kaybolursa kurtarılamaz.
+
+    İstisna FIRLATMAZ. Arka planda fırlatılan bir istisna @app.exception_handler(Exception) yolundan
+    GEÇMEZ; yani hata kaydı, yönetici bildirimi ve Railway logu olmadan tamamen sessiz kalırdı."""
+    try:
+        mark_writing_evaluation_started(eval_id)
+        sonuc = evren.essay_puanla(essay, prompt=prompt, university=university, level=level)
+        if not sonuc:
+            fail_writing_evaluation(eval_id, "EVREN sonuc dondurmedi")
+            return
+        kayit = get_writing_evaluation(eval_id, uid)
+        if not kayit:
+            return  # satır silinmiş (budama ya da hesap silme): yazacak yer yok
+        birlesik = dict(kayit["result"])
+        # EVREN yalnızca dört ölçüt puanını, CEFR'i, barajı ve Türkçe geri bildirimi ezer.
+        # ÖLÇÜLEBİLİR alanlar (kelime/paragraf sayısı, bağlaç ve kelime listeleri) kural
+        # tabanlı puanlayıcıdan geldiği gibi kalır: onları kod kesin biliyor, model sayamaz.
+        birlesik.update(sonuc)
+        finish_writing_evaluation(eval_id, birlesik, scorer="evren")
+    except Exception as exc:
+        # Hata kaydı ÖNCE: fail_writing_evaluation da veritabanına yazıyor ve o patlarsa
+        # (disk dolu, kilit) hatanın kendisi hiçbir yere kaydedilmemiş olurdu.
+        try:
+            mesaj = f"EVREN yazma değerlendirmesi başarısız: {type(exc).__name__}: {exc}"
+            _mon_log.error("EVREN işçisi düştü: %s", _scrub(mesaj, 500))
+            event = record_error("server", mesaj, "".join(_traceback.format_exception(
+                type(exc), exc, exc.__traceback__)), location="evren_isci", user_id=uid,
+                version=app_version())
+            send_error_alert(event, "server", mesaj, "evren_isci", _alert_admin)
+        except Exception:
+            _mon_log.exception("EVREN işçisinin hatası kaydedilemedi")
+        try:
+            fail_writing_evaluation(eval_id, type(exc).__name__)
+        except Exception:
+            # Satır 'pending' kalır; açılıştaki süpürme ve bayatlık denetimi onu yine kapatır.
+            _mon_log.exception("Değerlendirme 'failed' işaretlenemedi")
+    finally:
+        _evren_yer_birak()
+
+
+def _evren_isi_baslat(eval_id: str, uid: int, req: "EssayEvaluateRequest") -> None:
+    args = (eval_id, uid, req.essay, req.prompt or "", req.university_id or "general", req.level or "B2")
+    if EVREN_ARKA_PLAN:
+        threading.Thread(target=_evren_isci, args=args, name="prepmaster-evren", daemon=True).start()
+    else:
+        _evren_isci(*args)
+
+
+def _degerlendirme_bayat_mi(kayit: Dict[str, Any]) -> bool:
+    """Yaşı created_at ile DEĞİL started_at ile ölçüyoruz: iş sıraya girip beklemiş olabilir ve o süre
+    zaman aşımı sayılmamalı. started_at yoksa (iş hiç başlamadıysa) created_at'e düşüyoruz."""
+    ham = kayit.get("started_at") or kayit.get("created_at")
+    if not ham:
+        return False
+    try:
+        t = datetime.strptime(str(ham)[:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return False
+    return (datetime.now(timezone.utc) - t).total_seconds() > EVREN_BAYATLIK_SN
+
+
+def _degerlendirme_yaniti(kayit: Dict[str, Any], uid: int) -> Dict[str, Any]:
+    """Satırdan istemcinin okuyacağı yanıtı kurar. daily_quota HER ZAMAN veritabanından tazelenir;
+    result_json içinde taşınsaydı öğrenci saatler önceki 'kalan hak' sayısını görürdü."""
+    durum = kayit["status"]
+    if durum == "pending" and _degerlendirme_bayat_mi(kayit):
+        fail_writing_evaluation(kayit["id"], "zaman asimi")
+        durum = "failed"
+    out = dict(kayit["result"])
+    out["status"] = durum
+    out["scorer"] = kayit["scorer"] if durum == "done" else "rules"
+    out["evaluation_id"] = kayit["id"]
+    out["evren_pending"] = durum == "pending"
+    out["daily_quota"] = get_ai_usage(uid, "writing")
+    return out
+
+
 @app.post("/api/writing/evaluate")
 def evaluate_essay_endpoint(req: EssayEvaluateRequest, request: Request, _=Depends(rate_limit_ai_writing)):
-    # Giriş zorunlu: değerlendirme dış dil modeline bağlandığında her istek ücretli olacak.
+    # Giriş zorunlu: değerlendirme dış dil modeline bağlı ve her istek ücretli.
     uid = _current_user_id(request)
     yeterince_uzun = len(re.findall(r"\b[A-Za-z0-9'-]+\b", req.essay)) >= WRITING_MIN_WORDS_FOR_QUOTA
+    # Hak HER istekte tam bir kez harcanır; bekleyen bir değerlendirmenin varlığı bunu değiştirmez ve
+    # başarısızlıkta İADE YAPILMAZ. Bu, EVREN'den önceki davranışın aynısı (test_ai_quota.py bunu
+    # kilitliyor) ve bilerek böyle: iade eklemek günlük sayacı gece yarısını aşan işlerde yanlış güne
+    # yazma riskini de getiriyor.
     if yeterince_uzun:
         quota = _ai_quota(uid, "writing")
     else:
         quota = get_ai_usage(uid, "writing")
 
-    # Önce kural tabanlı puanlayıcı çalışır: ÖLÇÜLEBİLİR alanların tamamını (kelime ve
-    # paragraf sayısı, ortalama cümle uzunluğu, bağlaç/akademik/gayri resmi kelime
-    # listeleri) o üretir. EVREN yalnızca dört ölçüt puanını, CEFR'i ve Türkçe geri
-    # bildirimi ÜZERİNE yazar. Böylece yanıt sözleşmesi (15 alan) her iki yolda da aynı
-    # kalır ve EVREN'e ulaşılamazsa öğrenci yine puan alır.
+    # Kural tabanlı puanlayıcı ÖLÇÜLEBİLİR alanların tamamını üretir (kelime ve paragraf sayısı,
+    # ortalama cümle uzunluğu, bağlaç/akademik/gayri resmi kelime listeleri). Öğrenci bu sonucu
+    # anında görür; EVREN gelirse dört ölçüt puanı, CEFR, baraj ve Türkçe geri bildirim güncellenir.
     result = _evaluate_essay(req, request)
-    evren_sonuc = evren.essay_puanla(
-        req.essay, prompt=req.prompt or "", university=req.university_id or "general",
-        level=req.level or "B2") if yeterince_uzun else None
-    if evren_sonuc:
-        result.update(evren_sonuc)
-    result["scorer"] = "evren" if evren_sonuc else "rules"
+    result["scorer"] = "rules"
+    result["evaluation_id"] = None
+    result["evren_pending"] = False
+
+    # SATIR, EVREN işi başlatılmasa bile açılır. Sebebi: tam deneme sınavında yazma puanı artık
+    # SUNUCUDAN okunuyor (bkz. /api/exam/full/submit) ve kimlik verilmezse o bölüm hiç
+    # puanlanmıyor. Yani evaluation_id "EVREN var mı" sorusunun değil, "puan sunucuda duruyor mu"
+    # sorusunun cevabı. 30 kelimenin altında satır açılmaz: EVREN de çağrılmıyor, hak da gitmiyor
+    # ve o yol farklı alanlar döndürüyor (feedback_summary_tr var, avg_sentence_length yok).
+    if yeterince_uzun:
+        # EVREN işi YALNIZCA beşi birlikte sağlanırsa başlar. Sıra önemli: yer ayırma EN SONDA,
+        # yoksa önceki koşullardan biri elediğinde yuva boşuna tutulmuş olurdu.
+        #   evren.yapilandirildi()        -> anahtar yoksa çağrı ağa hiç çıkmıyor.
+        #   _istemci_sorgulayabilir       -> sonucu sormayacak istemci için ücretli çağrı çöpe gider.
+        #   has_pending_writing_...       -> kullanıcı başına eşzamanlı sınır 1; bir kullanıcı dört
+        #                                    yuvanın hepsini tutup diğerlerini açlıkta bırakmasın.
+        #   _evren_gunluk_tavan_asildi    -> küresel maliyet tavanı.
+        #   _evren_yer_ayir()             -> eşzamanlı iş sınırı.
+        basladi = (evren.yapilandirildi() and _istemci_sorgulayabilir(request)
+                   and not has_pending_writing_evaluation(uid)
+                   and not _evren_gunluk_tavan_asildi()
+                   and _evren_yer_ayir())
+        eval_id = _uuid.uuid4().hex
+        try:
+            create_writing_evaluation(eval_id, uid, result,
+                                      status="pending" if basladi else "done")
+            prune_writing_evaluations(uid)
+        except Exception:
+            if basladi:
+                _evren_yer_birak()
+            raise
+        result["evaluation_id"] = eval_id
+        if basladi:
+            result["evren_pending"] = True
+            try:
+                _evren_isi_baslat(eval_id, uid, req)
+            except Exception:
+                # İş parçacığı HİÇ başlamadıysa (örneğin işletim sistemi parçacık vermedi)
+                # ayrılan yer sızmasın ve satır sonsuza kadar 'pending' kalmasın.
+                # _evren_isci kendi içinde yeri bırakıyor; buraya ancak start() patlarsa düşülür.
+                _evren_yer_birak()
+                fail_writing_evaluation(eval_id, "is baslatilamadi")
+                result["evren_pending"] = False
+                _mon_log.exception("EVREN iş parçacığı başlatılamadı")
+
     result["daily_quota"] = quota
     return result
+
+
+@app.get("/api/writing/evaluation/{evaluation_id}")
+def writing_evaluation_status_endpoint(evaluation_id: str, request: Request,
+                                       _=Depends(rate_limit_ai_writing_status)):
+    """Arka plan değerlendirmesinin durumu. Sahiplik SQL'in WHERE'inde (id + user_id); başkasının
+    değerlendirmesi ile olmayan bir kimlik AYNI 404'ü verir, yani varlık bilgisi sızmaz."""
+    uid = _current_user_id(request)
+    if not re.fullmatch(r"[a-f0-9]{8,64}", evaluation_id or ""):
+        raise HTTPException(status_code=404, detail="Değerlendirme bulunamadı.")
+    kayit = get_writing_evaluation(evaluation_id, uid)
+    if not kayit:
+        raise HTTPException(status_code=404, detail="Değerlendirme bulunamadı.")
+    return _degerlendirme_yaniti(kayit, uid)
 
 
 def _evaluate_essay(req: EssayEvaluateRequest, request: Request) -> Dict[str, Any]:
@@ -3327,6 +3587,11 @@ class FullExamSubmitRequest(BaseModel):
     # (writing/speaking evaluate) değerlendirilir, sonucu buraya gelir. Verilmeyen bölüm
     # puanlanmamış sayılır ve ağırlığı toplamdan DÜŞÜLÜR.
     open_scores: Dict[str, float] = Field(default_factory=dict)
+    # Yazma bölümünün puanı artık istemciden GELMEZ: istemci yalnızca değerlendirmenin kimliğini
+    # gönderir, sunucu puanı kendi kaydından okur. Böylece yazma puanının kaynağı istemcinin
+    # gönderdiği bir sayı olmaktan çıkıyor ve arka plandaki EVREN sonucu da sınava girebiliyor.
+    writing_evaluation_id: Optional[str] = Field(default=None, min_length=8, max_length=64,
+                                                 pattern=r"^[a-f0-9]+$")
 
     @field_validator("answers")
     @classmethod
@@ -3398,7 +3663,34 @@ def full_exam_submit(req: FullExamSubmitRequest, request: Request):
     # yoksa istemci çoktan seçmeli bölüme de 100 yazdırabilirdi.
     acik_adlar = {b["name"] for b in exam["sections"]
                   if b["kind"] in full_exam.OPEN_KINDS and not full_exam.section_items(b)}
-    acik = {k: v for k, v in (req.open_scores or {}).items() if k in acik_adlar}
+    # Yazma bölümünün puanı İSTEMCİDEN HİÇ KABUL EDİLMEZ. Eskiden istemci bu bölüm için bir sayı
+    # gönderiyordu ve o sayı karneye kalıcı yazılıyordu; hiç kompozisyon yazmayan biri bölümün
+    # bütün ağırlığını alabilirdi. Artık istemci yalnızca değerlendirmenin kimliğini gönderir,
+    # puanı sunucu kendi kaydından okur. (Konuşma bölümü hâlâ istemciden geliyor: oraya henüz
+    # sunucu tarafı bir değerlendirme bağlanmadı.)
+    yazma_adlari = [b["name"] for b in exam["sections"]
+                    if b["kind"] == "writing" and b["name"] in acik_adlar]
+    acik = {k: v for k, v in (req.open_scores or {}).items()
+            if k in acik_adlar and k not in yazma_adlari}
+
+    # Değerlendirme hâlâ 'pending' ise satırdaki kural tabanlı puan kullanılır: EVREN'i beklemek
+    # sınavı süresiz askıya alamaz. Kayıt TEK KULLANIMLIK okunur, yoksa aynı yüksek puanlı
+    # değerlendirme her sınav denemesinde yeniden gönderilebilirdi.
+    # try/except ŞART: bu okuma finish_exam_session'dan SONRA geliyor, yani oturum çoktan
+    # tüketilmiş durumda. Burada fırlatılan bir veritabanı hatası 500 döndürür ve öğrenci
+    # aynı sınavı tekrar gönderemez (409) — bütün cevapları kaybeder. Yazma puanını kaybetmek
+    # sınavı kaybetmekten iyidir.
+    yazma_kaynagi = ""
+    if req.writing_evaluation_id and yazma_adlari:
+        try:
+            kayit = consume_writing_evaluation(req.writing_evaluation_id, uid)
+            if kayit:
+                puan = kayit["result"].get("overall_score")
+                if isinstance(puan, (int, float)) and 0 <= float(puan) <= 100:
+                    acik[yazma_adlari[0]] = float(puan)
+                    yazma_kaynagi = kayit["scorer"] if kayit["status"] == "done" else "rules"
+        except Exception:
+            _mon_log.exception("Yazma değerlendirmesi sınav puanına eklenemedi")
 
     sonuc = full_exam.score_exam(exam, req.answers or {}, open_scores=acik, check=check_answer)
 
@@ -3422,7 +3714,9 @@ def full_exam_submit(req: FullExamSubmitRequest, request: Request):
                       correct_count=sum(s["correct"] for s in sonuc["sections"]),
                       duration_seconds=int(exam.get("duration_minutes") or 0) * 60,
                       answers=req.answers or {})
-    return {"status": "ok", "exam_title": exam["exam_title"], **sonuc}
+    # writing_scorer: yazma puanı kimden geldi ("evren" / "rules"), boşsa yazma puanlanmadı.
+    # Sonuç ekranı bunu yazıyor ki öğrenci iki puanlayıcıyı karıştırmasın.
+    return {"status": "ok", "exam_title": exam["exam_title"], "writing_scorer": yazma_kaynagi, **sonuc}
 
 
 # --- Student Summary Report Card (PDF/Print View) ---
@@ -4055,6 +4349,12 @@ def admin_overview_endpoint(request: Request):
         "evren_configured": evren.yapilandirildi(),
         "evren_base_url": evren.base_url(),
         "evren_model": evren.model_adi(),
+        # Anahtarın tanımlı olması çağrının ÇALIŞTIĞINI göstermiyor. Arka plan değerlendirmesi
+        # sessizce düşerse öğrenci yine puan aldığı için kimse fark etmez; bu sayaçlar farkı
+        # görünür kılıyor. İşçi hataları ayrıca Hatalar sekmesinde "Sunucu" filtresiyle görünür
+        # (record_error("server", location="evren_isci")).
+        **{f"evren_{k}": v for k, v in writing_evaluation_counts(EVREN_BAYATLIK_SN).items()},
+        "evren_daily_max": EVREN_GUNLUK_AZAMI,
     }
     return data
 

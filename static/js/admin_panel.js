@@ -137,7 +137,7 @@
       <div class="flex justify-between py-1.5 text-xs"><span class="text-slate-400">Ortam</span>${flag(s.production && !s.demo_mode, "Canlı", s.demo_mode ? "Demo modu" : "Geliştirme")}</div>
       <div class="flex justify-between py-1.5 text-xs"><span class="text-slate-400">EVREN yazma puanlaması</span>${flag(s.evren_configured, "Bağlı", "Anahtar yok")}</div>
       ${s.evren_configured
-        ? `<div class="text-[10px] text-slate-500 text-right">${esc(s.evren_model || "")}</div>`
+        ? `<div class="text-[10px] text-slate-500 text-right">${esc(s.evren_model || "")} • son 24 saat: ${esc(s.evren_done_24h ?? 0)} değerlendirme, ${esc(s.evren_failed_24h ?? 0)} başarısız${(s.evren_pending ?? 0) ? ` • ${esc(s.evren_pending)} sürüyor` : ""}</div>`
         : `<div class="text-[10px] text-slate-500 text-right">Kompozisyonlar kural tabanlı puanlanıyor</div>`}`;
   }
 

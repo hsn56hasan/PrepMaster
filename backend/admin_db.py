@@ -25,6 +25,13 @@ USER_DATA_TABLES = (
     # 01.12.2026'da eklendi: bunlar da kişisel çalışma verisi ve hesap silinince gitmeliydi,
     # listede olmadıkları için kalıyorlardı.
     "path_sessions", "listening_notes", "exam_sessions",
+    # 01.12.2026: arka plan yazma degerlendirmeleri de kisisel veri (puan ve geri bildirim).
+    "writing_evaluations",
+    # 02.12.2026: bu ikisi user_id tasiyor ama hesap silinirken HICBIR YERDE silinmiyordu.
+    # email_verifications e-posta adresini, payment_3ds_sessions kart sahibinin adini ve
+    # maskeli kart numarasini tutuyor; ikisi de mali kayit degil, dolayisiyla saklanma
+    # gerekcesi yok. (Mali kayit paytr_orders ve university_purchases'ta duruyor.)
+    "email_verifications", "payment_3ds_sessions",
 )
 
 
@@ -342,6 +349,11 @@ def admin_delete_user_everywhere(user_id: int) -> Dict[str, Any]:
             for table in ("student_otps", "password_resets"):
                 if "email" in _cols(conn, table):
                     conn.execute(f"DELETE FROM {table} WHERE lower(email) = lower(?)", (row["email"],))
+        # Hata kayıtları SİLİNMEZ (arıza teşhisi için gerekli) ama KİŞİSEL BAĞ koparılır.
+        # error_events sütunu `last_user_id`; yukarıdaki döngü birebir "user_id" aradığı için
+        # bu tabloyu hiç görmüyordu ve silinen öğrencinin kimliği kayıtlarda kalıyordu.
+        if "last_user_id" in _cols(conn, "error_events"):
+            conn.execute("UPDATE error_events SET last_user_id = NULL WHERE last_user_id = ?", (user_id,))
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
     conn.close()
     return {"success": True, "message": f"{row['full_name'] or row['email']} adlı öğrenci kaydı silindi."}

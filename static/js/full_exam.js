@@ -1,4 +1,4 @@
-// PrepKampüs — TAM DENEME SINAVI (v1.0)
+// PrepKampüs — TAM DENEME SINAVI (v1.1)
 //
 // Eski "tam deneme" düz bir çoktan seçmeli listesiydi: sunucu dinleme/yazma/konuşma da
 // gönderiyordu ama exam.js yalnızca `sections.multiple_choice` okuyup gerisini atıyordu,
@@ -232,6 +232,36 @@
 
   // ---------------- bitiş ----------------
 
+  // Arka plan değerlendirmesini kısa süre bekler. 95 saniye SEÇİLDİ çünkü EVREN'in kendi zaman
+  // aşımı 90 saniye (backend/evren.py ZAMAN_ASIMI_SN): daha kısa beklemek, ÖDENMİŞ ve son anda
+  // gelen bir sonucun sınava girememesine yol açıyordu. Sunucudaki bayatlık eşiği 150 saniye,
+  // yani sınav ekranı ondan önce vazgeçiyor; süre dolarsa sunucu kural tabanlı puanı kullanır.
+  const EVREN_BEKLEME_MS = 95000;
+  const EVREN_ARALIK_MS = 3000;
+
+  // Yazma görevinin metni: başlık, örnek konu ve açıklamadan tek bir metin kurar.
+  function yazmaGorevMetni(bolum) {
+    const p = (bolum.prompts || []).find((x) => (x.prompt_kind || bolum.kind) === "writing")
+      || (bolum.prompts || [])[0];
+    if (!p) return "";
+    return [p.title, p.sample_topic, p.description].filter(Boolean).join(" — ").slice(0, 1000);
+  }
+
+  async function evrenBekle(evalId) {
+    const bitis = Date.now() + EVREN_BEKLEME_MS;
+    while (Date.now() < bitis) {
+      await new Promise((r) => setTimeout(r, EVREN_ARALIK_MS));
+      try {
+        const r = await fetch(`/api/writing/evaluation/${encodeURIComponent(evalId)}`);
+        if (!r.ok) return;
+        const d = await r.json();
+        if (d.status !== "pending") return;
+      } catch (_) {
+        return;
+      }
+    }
+  }
+
   async function bitir() {
     if (S.bitti) return;
     S.bitti = true;
@@ -239,27 +269,50 @@
     kat().innerHTML = `<div class="min-h-full flex items-center justify-center p-8">
         <p class="text-sm font-bold text-slate-500">Sınavın değerlendiriliyor...</p></div>`;
 
+    // Yazma bölümünün puanını artık İSTEMCİ GÖNDERMİYOR: yalnızca değerlendirmenin kimliği
+    // gönderiliyor, puanı sunucu kendi kaydından okuyor. Eskiden buradan gelen sayı karneye
+    // kalıcı yazılıyordu ve kaynağı istemciydi.
     const acik = {};
+    let yazmaId = null;
     const yazmaBolumu = S.exam.sections.find((b) => b.kind === "writing" && (b.prompts || []).length);
-    if (yazmaBolumu && S.essay.trim().split(/\s+/).length >= 30) {
+    // Kelime sayımı SUNUCUYLA aynı kuralı kullanır (backend/app.py WRITING_MIN_WORDS_FOR_QUOTA,
+    // aynı düzenli ifade). Farklı sayarsa sınırdaki kompozisyon için istemci isteği hiç atmaz ve
+    // o bölüm sessizce puanlanmazdı.
+    const kelimeSayisi = (S.essay.match(/\b[A-Za-z0-9'-]+\b/g) || []).length;
+    if (yazmaBolumu && kelimeSayisi >= 30) {
       try {
         const r = await fetch("/api/writing/evaluate", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ essay: S.essay, level: S.exam.level, university_id: S.exam.university_id }),
+          method: "POST",
+          // X-Client-Features: sonucu soracağımızı sunucuya bildirir. Bu başlık olmadan sunucu
+          // EVREN işini hiç başlatmaz (sormayan istemci için ücretli çağrı çöpe gider).
+          headers: { "Content-Type": "application/json", "X-Client-Features": "writing-poll" },
+          body: JSON.stringify({
+            essay: S.essay, level: S.exam.level, university_id: S.exam.university_id,
+            // Görev metni GÖNDERİLMELİ: EVREN'in Task Achievement puanı "öğrenci verilen görevi
+            // yerine getirmiş mi" sorusunu ölçüyor. Görev gitmezse o ölçüt havada kalıyor.
+            // Bölüm hem yazma hem konuşma görevi taşıyabilir (secondary_kind), o yüzden
+            // prompt_kind'e bakılıyor.
+            prompt: yazmaGorevMetni(yazmaBolumu),
+          }),
         });
         const d = await r.json();
-        // Alan adı `overall_score`; `overall` DEĞİL. Yanlış ad okununca değerlendirme
-        // başarıyla dönse bile bölüm "puanlanmadı" görünüyordu.
-        // Değerlendirme gerçekten başarısızsa (hak dolmuş, bağlantı yok) bölüm puanlanmaz:
-        // sunucu o bölümün ağırlığını toplamdan düşer, uydurma puan yazılmaz.
-        if (r.ok && typeof d.overall_score === "number") acik[yazmaBolumu.name] = d.overall_score;
+        if (r.ok && d.evaluation_id) {
+          yazmaId = d.evaluation_id;
+          // EVREN 38-60 saniye sürüyor. Ekran zaten "Sınavın değerlendiriliyor..." gösteriyor ve
+          // eski akışta da aynı süre bekleniyordu, yani bu bir gecikme eklemiyor. Süre dolarsa
+          // sunucu satırdaki kural tabanlı puanı kullanır; sınav süresiz askıda kalmaz.
+          await evrenBekle(yazmaId);
+        }
       } catch (_) {}
     }
 
     try {
       const r = await fetch("/api/exam/full/submit", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: S.sessionId, answers: S.answers, open_scores: acik }),
+        body: JSON.stringify({
+          session_id: S.sessionId, answers: S.answers, open_scores: acik,
+          writing_evaluation_id: yazmaId,
+        }),
       });
       const d = await r.json();
       if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : "Sınav değerlendirilemedi.");
@@ -297,7 +350,7 @@
                   <div class="h-full ${b.percent >= 60 ? "bg-emerald-500" : "bg-amber-500"}" style="width:${b.scored ? b.percent : 0}%"></div>
                 </div>
                 <div class="mt-1 text-[10px] text-slate-400">
-                  ${esc(TUR_ETIKET[b.kind] || b.kind)} · ağırlık %${b.weight_percent}${b.total ? ` · ${b.correct}/${b.total} doğru` : ""}</div>
+                  ${esc(TUR_ETIKET[b.kind] || b.kind)} · ağırlık %${b.weight_percent}${b.total ? ` · ${b.correct}/${b.total} doğru` : ""}${b.kind === "writing" && d.writing_scorer ? ` · ${d.writing_scorer === "evren" ? "EVREN değerlendirmesi" : "kural tabanlı puan"}` : ""}</div>
               </div>`).join("")}
           </div>
 

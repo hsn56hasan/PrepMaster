@@ -15,6 +15,19 @@ class EssayEvaluationResult {
   final List<String> strengthsTr;
   final List<String> improvementsTr;
 
+  // Arka plan degerlendirmesi (01.12.2026). EVREN cagrisi 38-60 saniye surdugu icin sunucu
+  // kural tabanli puani hemen donuyor, ayrintili degerlendirmeyi arka planda surduruyor.
+  //   evaluationId -> durumu sorulacak kayit; yoksa null (kisa metin, anahtar yok, sira dolu)
+  //   evrenPending -> arka planda bir EVREN isi suruyor mu
+  //   status       -> yalnizca durum ucundan gelir: 'pending' | 'done' | 'failed'
+  //   scorer       -> puan kimden geldi: 'rules' | 'evren'
+  final String? evaluationId;
+  final bool evrenPending;
+  final String status;
+  final String scorer;
+
+  bool get evrenPuani => scorer == 'evren';
+
   EssayEvaluationResult({
     required this.overallScore,
     required this.estimatedCefr,
@@ -31,6 +44,10 @@ class EssayEvaluationResult {
     required this.informalWordsFound,
     required this.strengthsTr,
     required this.improvementsTr,
+    this.evaluationId,
+    this.evrenPending = false,
+    this.status = 'done',
+    this.scorer = 'rules',
   });
 
   factory EssayEvaluationResult.fromJson(Map<String, dynamic> json) {
@@ -50,6 +67,29 @@ class EssayEvaluationResult {
       informalWordsFound: (json['informal_words_found'] as List? ?? []).map((e) => e.toString()).toList(),
       strengthsTr: (json['strengths_tr'] as List? ?? []).map((e) => e.toString()).toList(),
       improvementsTr: (json['improvements_tr'] as List? ?? []).map((e) => e.toString()).toList(),
+      evaluationId: json['evaluation_id'] as String?,
+      evrenPending: json['evren_pending'] == true,
+      // POST yaniti 'status' tasimaz; orada is henuz baslamis ya da hic baslamamistir.
+      status: (json['status'] as String?) ?? (json['evren_pending'] == true ? 'pending' : 'done'),
+      scorer: (json['scorer'] as String?) ?? 'rules',
     );
   }
+}
+
+/// Arka plan yazma degerlendirmesinin durum sorgusunun sonucu.
+///
+/// `sonuc` null ise istek basarisiz oldu ve `durumKodu` neden oldugunu soyler:
+///   404 / 401 -> KALICI: kayit yok, baskasina ait ya da oturum dustu; bir daha denemenin
+///                anlami yok.
+///   429       -> HIZ SINIRI: gecici. "Bos deneme" sayilmamali, yoksa ayni cikis IP'si
+///                arkasindaki ogrenci odenmis EVREN sonucunu kalici olarak kaybeder.
+///   5xx / 0   -> gecici sunucu ya da ag hatasi; bir sonraki turda yine denenir.
+class YazmaDurumYaniti {
+  final EssayEvaluationResult? sonuc;
+  final int durumKodu; // 0 = ag hatasi ya da zaman asimi
+
+  const YazmaDurumYaniti({this.sonuc, this.durumKodu = 0});
+
+  bool get kalici => durumKodu == 404 || durumKodu == 401;
+  bool get hizSiniri => durumKodu == 429;
 }

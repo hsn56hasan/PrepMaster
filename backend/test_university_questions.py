@@ -28,10 +28,23 @@ class TestUniversityQuestions(unittest.TestCase):
             for lvl in LEVELS:
                 self.assertEqual(counts[(u, lvl)], 4, (u, lvl))
 
-    def test_pool_per_university_is_204(self):
+    def test_pool_per_university_asgari_204(self):
+        """02.12.2026: okul havuzlari 1000 soruya cikariliyor (uretim: tools/soru_birlestir.py,
+        kalite kapisi: tools/soru_denetle.py). Bu test eskiden "TAM 204" diyordu; 204 ilk toplu
+        uretimin boyutuydu, bir UST SINIR degil. Artik asgari sinir cakiliyor: havuzun
+        KUCULMESI (soru kaybi, bozuk birlestirme) hala hata, buyumesi degil."""
         per_uni = collections.Counter(q["university_id"] for q in self.all)
         for u in self.universities:
-            self.assertEqual(per_uni[u], 204, u)
+            self.assertGreaterEqual(per_uni[u], 204, u)
+
+    def test_hedefe_ulasan_havuzlar_bin_soruda(self):
+        """204'un uzerine cikmis bir havuz, hedefin (1000) altinda YARIM kalmamali: yarim
+        birlestirme ya da yarida kesilmis uretim boyle gorunur."""
+        per_uni = collections.Counter(q["university_id"] for q in self.all)
+        for u in sorted(self.universities):
+            n = per_uni[u]
+            if n > 204:
+                self.assertGreaterEqual(n, 1000, f"{u}: havuz buyumeye baslamis ama {n} soruda kalmis")
 
     def test_each_question_is_well_formed(self):
         for q in self.uni:

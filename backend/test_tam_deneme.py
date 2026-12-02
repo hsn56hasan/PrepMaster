@@ -268,6 +268,186 @@ class TestUclar(unittest.TestCase):
         bolum = next(b for b in r.json()["sections"] if b["name"] == otomatik)
         self.assertEqual(bolum["percent"], 0.0, "çoktan seçmeli bölüme dışarıdan puan geçmemeli")
 
+    def test_yazma_puani_istemciden_degil_sunucudan_geliyor(self):
+        """Yazma bölümünün puanı eskiden istemcinin gönderdiği bir sayıydı ve karneye kalıcı
+        yazılıyordu. Artık istemci yalnızca değerlendirmenin kimliğini gönderir; puanı sunucu
+        kendi kaydından okur ve o bölüm için gelen open_scores değerini YOK SAYAR."""
+        import json as _json
+
+        import evren as evren_mod
+
+        auth, uid = self._kayit()
+        d = self.client.post("/api/exam/full/start",
+                             json={"university_id": "general", "level": "B2"}, headers=auth).json()
+        yazma = next((b["name"] for b in d["sections"]
+                      if b["kind"] == "writing" and not b["questions"] and not b["tracks"]), None)
+        if not yazma:
+            self.skipTest("general sınavında öge içermeyen yazma bölümü yok")
+
+        eski_sohbet, eski_anahtar = evren_mod.sohbet, os.environ.get("EVREN_API_KEY")
+        eski_arka = app_module.EVREN_ARKA_PLAN
+        try:
+            os.environ["EVREN_API_KEY"] = "test_anahtari"
+            app_module.EVREN_ARKA_PLAN = False  # iş isteğin içinde koşsun: test zamanlamaya bağlı olmasın
+            evren_mod.sohbet = lambda *a, **k: _json.dumps({
+                "task_achievement_score": 20, "coherence_cohesion_score": 18,
+                "lexical_resource_score": 17, "grammatical_range_score": 19,
+                "estimated_cefr": "C1", "strengths_tr": ["Tez açık."],
+                "improvements_tr": ["Örnek ekle.", "Sonucu genişlet."]})
+            essay = ("Universities require a proficiency exam before departmental courses begin. " * 8)
+            ev = self.client.post("/api/writing/evaluate", headers={
+                **auth, "X-Client-Features": "writing-poll"},
+                json={"essay": essay, "level": "B2", "university_id": "general"})
+            self.assertEqual(ev.status_code, 200, ev.text)
+            eval_id = ev.json()["evaluation_id"]
+            self.assertTrue(eval_id, "arka plan değerlendirmesi açılmalıydı")
+        finally:
+            evren_mod.sohbet = eski_sohbet
+            app_module.EVREN_ARKA_PLAN = eski_arka
+            if eski_anahtar is None:
+                os.environ.pop("EVREN_API_KEY", None)
+            else:
+                os.environ["EVREN_API_KEY"] = eski_anahtar
+
+        kayit = db.get_writing_evaluation(eval_id, uid)
+        self.assertEqual(kayit["status"], "done")
+        gercek = kayit["result"]["overall_score"]
+        self.assertEqual(gercek, 74)
+
+        r = self.client.post("/api/exam/full/submit", headers=auth, json={
+            "session_id": d["session_id"], "answers": {},
+            "open_scores": {yazma: 100.0},          # istemcinin uydurduğu puan
+            "writing_evaluation_id": eval_id})
+        self.assertEqual(r.status_code, 200, r.text)
+        gelen = r.json()
+        bolum = next(b for b in gelen["sections"] if b["name"] == yazma)
+        self.assertEqual(bolum["percent"], float(gercek),
+                         "yazma puanı sunucudaki kayıttan gelmeli, istemciden değil")
+        self.assertEqual(gelen["writing_scorer"], "evren")
+
+    def test_istemci_yazma_bolumune_puan_yazdiramaz(self):
+        """Yazma puanı İSTEMCİDEN HİÇ KABUL EDİLMEZ. Eskiden kimlik gönderilmediğinde
+        open_scores'taki sayı aynen geçiyordu: hiç kompozisyon yazmayan biri bölümün bütün
+        ağırlığını alıyor ve puan karneye kalıcı yazılıyordu."""
+        auth, _ = self._kayit()
+        d = self.client.post("/api/exam/full/start",
+                             json={"university_id": "general", "level": "B2"}, headers=auth).json()
+        yazma = next((b for b in d["sections"]
+                      if b["kind"] == "writing" and not b["questions"] and not b["tracks"]), None)
+        if not yazma:
+            self.skipTest("general sınavında öge içermeyen yazma bölümü yok")
+        r = self.client.post("/api/exam/full/submit", headers=auth, json={
+            "session_id": d["session_id"], "answers": {}, "open_scores": {yazma["name"]: 100.0}})
+        self.assertEqual(r.status_code, 200, r.text)
+        gelen = r.json()
+        bolum = next(b for b in gelen["sections"] if b["name"] == yazma["name"])
+        self.assertFalse(bolum["scored"], "yazma bölümü istemcinin sayısıyla puanlanmamalı")
+        self.assertEqual(bolum["percent"], 0.0)
+        self.assertEqual(gelen["writing_scorer"], "", "kaynak yoksa etiket de boş olmalı")
+        # Ağırlık toplamdan düşmeli, yani istemci bu bölümden puan KAZANMAMALI.
+        self.assertLessEqual(gelen["scored_weight"], 100 - yazma["weight_percent"])
+
+    def test_ayni_degerlendirme_ikinci_sinavda_kullanilamaz(self):
+        """Tek kullanımlık: yoksa öğrenci yüksek puanlı tek bir değerlendirmeyi her denemede
+        yeniden gönderip yazma bölümünü bedavaya alırdı."""
+        import json as _json
+
+        import evren as evren_mod
+
+        auth, uid = self._kayit()
+        eski_sohbet, eski_anahtar = evren_mod.sohbet, os.environ.get("EVREN_API_KEY")
+        eski_arka = app_module.EVREN_ARKA_PLAN
+        try:
+            os.environ["EVREN_API_KEY"] = "test_anahtari"
+            app_module.EVREN_ARKA_PLAN = False
+            evren_mod.sohbet = lambda *a, **k: _json.dumps({
+                "task_achievement_score": 20, "coherence_cohesion_score": 18,
+                "lexical_resource_score": 17, "grammatical_range_score": 19,
+                "estimated_cefr": "C1", "strengths_tr": ["Tez açık."],
+                "improvements_tr": ["Örnek ekle.", "Sonucu genişlet."]})
+            essay = ("Universities require a proficiency exam before departmental courses begin. " * 8)
+            ev = self.client.post("/api/writing/evaluate", headers={
+                **auth, "X-Client-Features": "writing-poll"},
+                json={"essay": essay, "level": "B2", "university_id": "general"})
+            eval_id = ev.json()["evaluation_id"]
+        finally:
+            evren_mod.sohbet = eski_sohbet
+            app_module.EVREN_ARKA_PLAN = eski_arka
+            if eski_anahtar is None:
+                os.environ.pop("EVREN_API_KEY", None)
+            else:
+                os.environ["EVREN_API_KEY"] = eski_anahtar
+
+        puanlar = []
+        for _ in range(2):
+            d = self.client.post("/api/exam/full/start",
+                                 json={"university_id": "general", "level": "B2"}, headers=auth).json()
+            yazma = next((b["name"] for b in d["sections"]
+                          if b["kind"] == "writing" and not b["questions"] and not b["tracks"]), None)
+            if not yazma:
+                self.skipTest("general sınavında öge içermeyen yazma bölümü yok")
+            r = self.client.post("/api/exam/full/submit", headers=auth, json={
+                "session_id": d["session_id"], "answers": {}, "writing_evaluation_id": eval_id})
+            self.assertEqual(r.status_code, 200, r.text)
+            gelen = r.json()
+            puanlar.append((gelen["writing_scorer"],
+                            next(b["scored"] for b in gelen["sections"] if b["name"] == yazma)))
+        self.assertEqual(puanlar[0], ("evren", True), "ilk sınavda puan geçmeli")
+        self.assertEqual(puanlar[1], ("", False), "ikinci sınavda aynı kimlik kullanılamaz")
+
+    def _yazma_bolumu_ve_oturum(self, auth):
+        d = self.client.post("/api/exam/full/start",
+                             json={"university_id": "general", "level": "B2"}, headers=auth).json()
+        yazma = next((b["name"] for b in d["sections"]
+                      if b["kind"] == "writing" and not b["questions"] and not b["tracks"]), None)
+        if not yazma:
+            self.skipTest("general sınavında öge içermeyen yazma bölümü yok")
+        return d["session_id"], yazma
+
+    def test_baskasinin_degerlendirmesi_sinava_yazilamaz(self):
+        """Sahiplik yalnızca SQL'in WHERE'inde duruyor. Biri o koşulu düşürürse öğrenci
+        arkadaşından aldığı 32 haneli kimliği gönderip onun puanını karnesine yazdırabilirdi."""
+        auth1, uid1 = self._kayit()
+        auth2, _ = self._kayit()
+        eval_id = uuid.uuid4().hex
+        db.create_writing_evaluation(eval_id, uid1, {"overall_score": 95}, status="done")
+        oturum, yazma = self._yazma_bolumu_ve_oturum(auth2)
+        r = self.client.post("/api/exam/full/submit", headers=auth2, json={
+            "session_id": oturum, "answers": {}, "writing_evaluation_id": eval_id})
+        self.assertEqual(r.status_code, 200, r.text)
+        gelen = r.json()
+        bolum = next(b for b in gelen["sections"] if b["name"] == yazma)
+        self.assertFalse(bolum["scored"], "başkasının değerlendirmesi puan vermemeli")
+        self.assertEqual(gelen["writing_scorer"], "")
+
+    def test_bekleyen_degerlendirme_kural_tabanli_puanla_giriyor(self):
+        """EVREN hâlâ sürüyorsa sınav süresiz askıya alınmaz: satırdaki kural tabanlı puan
+        kullanılır ve etiket 'rules' olur."""
+        auth, uid = self._kayit()
+        eval_id = uuid.uuid4().hex
+        db.create_writing_evaluation(eval_id, uid, {"overall_score": 61})  # pending
+        oturum, yazma = self._yazma_bolumu_ve_oturum(auth)
+        r = self.client.post("/api/exam/full/submit", headers=auth, json={
+            "session_id": oturum, "answers": {}, "writing_evaluation_id": eval_id})
+        gelen = r.json()
+        bolum = next(b for b in gelen["sections"] if b["name"] == yazma)
+        self.assertTrue(bolum["scored"])
+        self.assertEqual(bolum["percent"], 61.0)
+        self.assertEqual(gelen["writing_scorer"], "rules")
+
+    def test_basarisiz_degerlendirme_de_kural_tabanli_puanla_giriyor(self):
+        auth, uid = self._kayit()
+        eval_id = uuid.uuid4().hex
+        db.create_writing_evaluation(eval_id, uid, {"overall_score": 58})
+        db.fail_writing_evaluation(eval_id, "zaman asimi")
+        oturum, yazma = self._yazma_bolumu_ve_oturum(auth)
+        r = self.client.post("/api/exam/full/submit", headers=auth, json={
+            "session_id": oturum, "answers": {}, "writing_evaluation_id": eval_id})
+        gelen = r.json()
+        bolum = next(b for b in gelen["sections"] if b["name"] == yazma)
+        self.assertEqual(bolum["percent"], 58.0)
+        self.assertEqual(gelen["writing_scorer"], "rules")
+
     def test_ayni_sinav_iki_kez_gonderilemez(self):
         auth, _ = self._kayit()
         d = self.client.post("/api/exam/full/start", json={"university_id": "general"}, headers=auth).json()

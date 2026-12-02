@@ -20,11 +20,14 @@ geri bildirim. Sebebi: saydırılan bir sayıyı model yanlış sayabilir ve bu 
 öğrencinin puanına girer; oysa aynı sayıyı kod kesin biliyor.
 """
 import json
+import logging
 import os
 import re
 from typing import Any, Dict, List, Optional
 
 import httpx
+
+log = logging.getLogger("prepmaster.evren")
 
 VARSAYILAN_BASE_URL = "https://evren-llmapi.ssyz.org.tr/v1"
 VARSAYILAN_MODEL = "deepseek-v4.1-flash"
@@ -209,27 +212,38 @@ def essay_puanla(essay: str, prompt: str = "", university: str = "general",
             {"role": "user", "content": _istek_metni(essay, prompt or "General academic essay",
                                                      university or "general", level or "B2")},
         ], max_tokens=4096)
-    except Exception:
+    except Exception as exc:
+        # Sessiz yutma HATA DEĞİL (çağıran kural tabanlıya düşsün), ama sebebi hiçbir yerde
+        # kalmazsa canlıda "neden hep kural tabanlı?" sorusu cevaplanamaz. Yalnızca istisnanın
+        # TÜRÜ ve kısaltılmış metni yazılıyor; anahtar httpx istisnalarına girmez.
+        log.warning("EVREN çağrısı düştü: %s: %s", type(exc).__name__, str(exc)[:200])
         return None
 
     d = _json_ayikla(yanit)
     if not d:
+        log.warning("EVREN yanıtından JSON çıkarılamadı (%s karakter)", len(yanit or ""))
         return None
 
     puanlar: Dict[str, Any] = {}
     for alan in OLCUTLER:
         n = _tam_sayi(d.get(alan), 0, 25)
         if n is None:
-            return None  # eksik ölçüt: yarım sonuç yerine kural tabanlıya düş
+            # Eksik ölçüt: yarım sonuç yerine kural tabanlıya düş. Sebebi günlüğe yazılır,
+            # yoksa canlıda "neden hep kural tabanlı?" sorusu cevaplanamaz.
+            log.warning("EVREN yanıtında %s ölçütü yok ya da sayı değil", alan)
+            return None
         puanlar[alan] = n
 
     cefr = str(d.get("estimated_cefr") or "").strip().upper()[:2]
     if cefr not in CEFR_ETIKET:
+        log.warning("EVREN geçersiz CEFR döndü: %r", str(d.get("estimated_cefr"))[:40])
         return None
 
     guclu = _turkce_liste(d.get("strengths_tr"), 3)
     gelistir = _turkce_liste(d.get("improvements_tr"), 4)
     if not guclu or not gelistir:
+        log.warning("EVREN geri bildirim listeleri eksik (güçlü=%s, geliştir=%s)",
+                    len(guclu), len(gelistir))
         return None
 
     # overall = dört ölçütün toplamı. Bu ilişki yanıt sözleşmesinin parçası ve testle

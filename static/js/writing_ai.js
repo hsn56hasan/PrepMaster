@@ -31,6 +31,26 @@ function initAIWritingEvaluator() {
   const container = document.getElementById("ai-writing-evaluator-section");
   if (!container) return;
 
+  // Kurulum koruması: app.js switchTab('writing') bu işlevi KOŞULSUZ çağırıyor (ve
+  // reloadUserData da switchTab'a düşüyor). Kutuyu her seferinde sıfırdan yazmak öğrencinin
+  // yazdığı metni ve ekrandaki sonucu siliyordu; arka plan sorgusunun yazacağı yer de kalmazdı.
+  //
+  // Koruma KULLANICIYA BAĞLI olmak zorunda. Yalnızca "kurulmuş mu" diye bakmak, paylaşılan bir
+  // bilgisayarda (yurt, laboratuvar, sınıf) ikinci öğrenciye birincinin kompozisyon metnini,
+  // puanını ve kalan günlük hakkını gösteriyordu: oturum düşünce giriş paneli sayfayı
+  // YENİLEMEDEN açılıyor (static/js/auth_fetch.js) ve submitLogin de yenilemiyor
+  // (static/js/app.js); yalnızca logoutUser reload ediyor.
+  const uid = String(window.appState?.currentUser?.id ?? "");
+  if (container.dataset.ready === "1" && container.dataset.uid === uid) {
+    if (window.lucide) window.lucide.createIcons();
+    return;
+  }
+  if (container.dataset.ready === "1") {
+    // Kullanıcı değişti: süren sorguyu durdur, hatırlanan kimliği at, kutuyu sıfırdan kur.
+    aiEvalDurdur();
+    aiEvalKaydet(null);
+  }
+
   container.innerHTML = `
     <div class="bg-gradient-to-br from-indigo-900 via-slate-900 to-blue-950 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
       <div class="max-w-2xl">
@@ -118,7 +138,14 @@ function initAIWritingEvaluator() {
     </div>
   `;
 
+  container.dataset.ready = "1";
+  container.dataset.uid = uid;
   if (window.lucide) window.lucide.createIcons();
+
+  // Sayfa yenilendiğinde ya da sekmeden çıkıp dönüldüğünde süren değerlendirmeyi sürdür:
+  // EVREN 38-60 saniye sürüyor, bu sürede sayfa yenilenirse sonuç kaybolmasın.
+  const kalanId = aiEvalOku();
+  if (kalanId) aiEvalSurdur(kalanId);
 }
 
 // --- Essay dosya yükleme: yalnızca fotoğraf veya PDF ---
@@ -280,6 +307,163 @@ function updateEssayWordCount(val) {
   }
 }
 
+// ---------------- Arka plan değerlendirmesi (EVREN) ----------------
+// Sunucu kural tabanlı puanı HEMEN döner; EVREN değerlendirmesi 38-60 saniye sonra hazır olur
+// (ölçüm: backend/evren.py). Bu yüzden sonuç İKİ AŞAMADA çizilir.
+//
+// İlk aşamada BARAJ KARARI GÖSTERİLMEZ. Sebebi: ön puan 72 iken EVREN puanı 65 çıkabilir; o zaman
+// ekran "Muafiyet Barajını Geçti" yeşilinden "Barajın Altında Kaldı" kırmızısına atlardı ve öğrenci
+// neyin değiştiğini anlamazdı. Baraj yalnızca kesin sonuçta çiziliyor, puan değişimi de ekranda
+// kalıcı olarak yazılıyor.
+// EVREN'in ürettiği Türkçe geri bildirim ve metinden çıkmış kelime parçaları innerHTML'e giriyor.
+// Model çıktısı öğrencinin YAZDIĞI metinden etkileniyor: kompozisyona HTML gömüp modelin onu
+// yankılamasını sağlamak mümkün. Kaçırmadan basmak kendi kendine XSS'e kapı açardı.
+// Bu işlev app.js'teki escHtml ile aynı işi yapıyor ama burada yerel: güvenlik denetimi
+// betik yükleme sırasına bağlı olmamalı (app.js bu dosyadan SONRA yükleniyor).
+function aiEsc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+const AI_EVAL_ARALIK_MS = 3000;
+// Sunucudaki bayatlık eşiğiyle aynı sabit: backend/app.py EVREN_BAYATLIK_SN = 150.
+const AI_EVAL_AZAMI_MS = 150000;
+const AI_EVAL_STORE_KEY = "prepmaster_writing_eval";
+const AI_EVAL_HATIRLAMA_MS = 15 * 60 * 1000;
+
+let aiEvalAktifId = null;
+let aiEvalTimer = null;
+let aiEvalBitisAni = 0;
+
+function aiEvalDurdur() {
+  if (aiEvalTimer) clearTimeout(aiEvalTimer);
+  aiEvalTimer = null;
+  aiEvalAktifId = null;
+}
+
+function aiEvalKaydet(id) {
+  try {
+    if (id) {
+      // uid de yazılır: paylaşılan bir tarayıcıda başka öğrenci giriş yaparsa önceki kimlik
+      // sürdürülmeye çalışılmasın. (Sunucu sahipliği zaten denetliyor ve 404 veriyor; bu
+      // kontrol gereksiz bir istekten ve yanlış yazılmış bir "sürdürülüyor" halinden kurtarıyor.)
+      localStorage.setItem(AI_EVAL_STORE_KEY, JSON.stringify({
+        id: id, t: Date.now(), uid: String(window.appState?.currentUser?.id ?? ""),
+      }));
+    } else {
+      localStorage.removeItem(AI_EVAL_STORE_KEY);
+    }
+  } catch (_) {}
+}
+
+function aiEvalOku() {
+  try {
+    const raw = localStorage.getItem(AI_EVAL_STORE_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (!d || !d.id || Date.now() - (d.t || 0) > AI_EVAL_HATIRLAMA_MS) return null;
+    if ((d.uid || "") !== String(window.appState?.currentUser?.id ?? "")) return null;
+    return d.id;
+  } catch (_) {
+    return null;
+  }
+}
+
+// Eksik bir yanıtla render çağırmak TypeError atar ve öğrencinin EKRANDA DURAN puanını yok eder
+// (sablon tek seferde kurulduğu için innerHTML hiç yazılmaz). Bu yüzden tazelemeden önce denetim.
+function aiEvalSonucTam(d) {
+  if (!d || typeof d.overall_score !== "number") return false;
+  const olcutler = ["task_achievement_score", "coherence_cohesion_score",
+                    "lexical_resource_score", "grammatical_range_score"];
+  for (let i = 0; i < olcutler.length; i++) {
+    if (typeof d[olcutler[i]] !== "number") return false;
+  }
+  return Array.isArray(d.strengths_tr) && Array.isArray(d.improvements_tr);
+}
+
+function aiEvalBasla(evalId, oncekiPuan) {
+  aiEvalDurdur();
+  aiEvalAktifId = evalId;
+  aiEvalBitisAni = Date.now() + AI_EVAL_AZAMI_MS;
+  aiEvalTimer = setTimeout(function () { aiEvalSor(evalId, oncekiPuan); }, AI_EVAL_ARALIK_MS);
+}
+
+async function aiEvalSor(evalId, oncekiPuan) {
+  // İkinci bir kompozisyon gönderilmişse bu döngü geçersiz: yeni sonucun üzerine yazmasın.
+  if (evalId !== aiEvalAktifId) return;
+  try {
+    const r = await fetch(`/api/writing/evaluation/${encodeURIComponent(evalId)}`);
+    if (evalId !== aiEvalAktifId) return;
+    if (r.status === 404 || r.status === 401) {
+      aiEvalDurdur();
+      aiEvalKaydet(null);
+      return;
+    }
+    if (r.ok) {
+      const d = await r.json();
+      if (evalId !== aiEvalAktifId) return;
+      if (d.status !== "pending") {
+        aiEvalDurdur();
+        aiEvalKaydet(null);
+        if (aiEvalSonucTam(d)) renderAIEvaluationResults(d, { oncekiPuan: oncekiPuan });
+        return;
+      }
+    }
+  } catch (_) {
+    // Geçici ağ hatası döngüyü bitirmez; süre sınırı zaten var.
+  }
+  if (Date.now() > aiEvalBitisAni) {
+    aiEvalDurdur();
+    aiEvalKaydet(null);
+    const el = document.getElementById("ai-eval-status");
+    if (el) {
+      el.className = "p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800";
+      el.innerText = "EVREN değerlendirmesi zamanında gelmedi. Yukarıdaki kural tabanlı puan geçerli.";
+    }
+    return;
+  }
+  aiEvalTimer = setTimeout(function () { aiEvalSor(evalId, oncekiPuan); }, AI_EVAL_ARALIK_MS);
+}
+
+// Sayfa yenilendikten sonra süren bir değerlendirmeyi kaldığı yerden sürdürür.
+async function aiEvalSurdur(evalId) {
+  // Nöbeti HEMEN kur: arada yeni bir kompozisyon gönderilirse bu sürdürme vazgeçmeli, yoksa
+  // eski değerlendirmenin sonucu yeni sonucun üzerine yazar ve yeni döngüyü de iptal eder.
+  aiEvalDurdur();
+  aiEvalAktifId = evalId;
+  try {
+    const r = await fetch(`/api/writing/evaluation/${encodeURIComponent(evalId)}`);
+    if (evalId !== aiEvalAktifId) return;
+    if (r.status === 404 || r.status === 401) {
+      // Kalıcı: kayıt yok, başkasına ait ya da oturum düştü. Hatırlanan kimlik atılır.
+      aiEvalDurdur();
+      aiEvalKaydet(null);
+      return;
+    }
+    if (!r.ok) {
+      // GEÇİCİ hata (429, 5xx): kimliği SAKLA. Tek bir hız sınırı yanıtı, ödenmiş bir
+      // değerlendirmeyi kalıcı olarak kaybettirmemeli; sekmeye tekrar girince yine denenir.
+      aiEvalDurdur();
+      return;
+    }
+    const d = await r.json();
+    if (evalId !== aiEvalAktifId) return;
+    if (!aiEvalSonucTam(d)) {
+      aiEvalDurdur();
+      return;
+    }
+    renderAIEvaluationResults(d, {});
+    if (d.status === "pending") {
+      aiEvalBasla(evalId, d.overall_score);
+    } else {
+      aiEvalDurdur();
+      aiEvalKaydet(null);
+    }
+  } catch (_) {
+    aiEvalDurdur();
+  }
+}
+
 async function submitEssayForEvaluation() {
   const inputEl = document.getElementById("ai-essay-input");
   const essayText = inputEl ? inputEl.value : "";
@@ -291,6 +475,10 @@ async function submitEssayForEvaluation() {
     return;
   }
 
+  // Yeni gönderim eski sorgu döngüsünü iptal eder; yoksa eski döngü yeni sonucun üzerine yazardı.
+  aiEvalDurdur();
+  aiEvalKaydet(null);
+
   if (btn) {
     btn.disabled = true;
     btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Analiz Ediliyor...`;
@@ -299,12 +487,14 @@ async function submitEssayForEvaluation() {
   try {
     const res = await fetch('/api/writing/evaluate', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      // X-Client-Features: sonucu soracağımızı sunucuya bildirir. Bu başlık olmadan sunucu EVREN
+      // işini hiç başlatmaz, çünkü sormayan bir istemci için ücretli çağrı çöpe gider.
+      headers: { 'Content-Type': 'application/json', 'X-Client-Features': 'writing-poll' },
       body: JSON.stringify({
         essay: essayText,
         prompt: document.getElementById("ai-essay-prompt-text")?.innerText || "General Essay",
-        university_id: window.appState.currentUniversity?.id || "itu",
-        level: window.appState.currentLevel || "B2"
+        university_id: window.appState?.currentUniversity?.id || "itu",
+        level: window.appState?.currentLevel || "B2"
       })
     });
 
@@ -317,7 +507,11 @@ async function submitEssayForEvaluation() {
       }
       return;
     }
-    renderAIEvaluationResults(data);
+    renderAIEvaluationResults(data, {});
+    if (data.evren_pending && data.evaluation_id) {
+      aiEvalKaydet(data.evaluation_id);
+      aiEvalBasla(data.evaluation_id, data.overall_score);
+    }
   } catch (err) {
     console.error("Evaluation error:", err);
     alert("Yapay zeka analizi sırasında bir hata oluştu.");
@@ -330,29 +524,71 @@ async function submitEssayForEvaluation() {
   }
 }
 
-function renderAIEvaluationResults(data) {
+function renderAIEvaluationResults(data, opts) {
   const container = document.getElementById("ai-eval-results-container");
   if (!container) return;
+  opts = opts || {};
 
   container.classList.remove("hidden");
 
   const isPassed = data.is_passing;
+  // Baraj kararı YALNIZCA kesin sonuçta çizilir. Arka planda EVREN sürüyorsa puan daha değişebilir.
+  const kesin = !data.evren_pending;
+  const evrenGeldi = data.scorer === "evren";
+  const dustu = data.status === "failed";
+  // Puan değişti mi? Öğrenciye sessizce yeni bir sayı göstermek yerine değişimi yazıyoruz.
+  const onceki = typeof opts.oncekiPuan === "number" ? opts.oncekiPuan : null;
+  const degisti = onceki !== null && onceki !== data.overall_score;
+
+  const gecisler = Array.isArray(data.detected_transitions) ? data.detected_transitions : [];
+  const akademik = Array.isArray(data.detected_academic_words) ? data.detected_academic_words : [];
+  const guclu = Array.isArray(data.strengths_tr) ? data.strengths_tr : [];
+  const gelistir = Array.isArray(data.improvements_tr) ? data.improvements_tr : [];
+
+  const rozet = kesin
+    ? `<span class="px-3 py-1 rounded-full text-xs font-extrabold ${isPassed ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-400/30' : 'bg-rose-500/30 text-rose-300 border border-rose-400/30'} uppercase">
+         ${isPassed ? '✓ Muafiyet Barajını Geçti' : '⚠️ Barajın Altında Kaldı'}
+       </span>`
+    : `<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-blue-500/30 text-blue-200 border border-blue-400/30 uppercase">
+         Ön puan • baraj kararı EVREN sonucuyla verilecek
+       </span>`;
+
+  const durumSatiri = data.evren_pending
+    ? `<div id="ai-eval-status" role="status" aria-live="polite" class="p-3 rounded-2xl bg-blue-50 border border-blue-200 text-xs font-bold text-blue-800 flex items-center gap-2">
+         <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+         EVREN ayrıntılı değerlendirmeyi hazırlıyor (yaklaşık bir dakika). Beklemek zorunda değilsin; puan hazır olunca bu ekran kendisi güncellenir.
+       </div>`
+    : dustu
+      ? `<div id="ai-eval-status" role="status" aria-live="polite" class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800">
+           EVREN'e ulaşılamadı; aşağıdaki kural tabanlı puan geçerli.
+         </div>`
+      : `<div id="ai-eval-status" role="status" aria-live="polite" class="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-600">
+           ${evrenGeldi ? "Bu puan EVREN dil modeli değerlendirmesidir." : "Bu puan kural tabanlı puanlayıcıdan geldi."}
+         </div>`;
+
+  const degisimSatiri = degisti
+    ? `<p class="text-xs text-slate-300 mt-1">
+         Ön puan <span class="line-through text-slate-400">${onceki}</span> → EVREN puanı
+         <strong class="text-white">${data.overall_score}</strong>. Geçerli puan EVREN puanıdır.
+       </p>`
+    : "";
 
   container.innerHTML = `
+    ${durumSatiri}
+
     <!-- Ana Skor Rozeti -->
-    <div class="p-6 bg-gradient-to-r ${isPassed ? 'from-emerald-900 to-slate-900' : 'from-rose-900 to-slate-900'} text-white rounded-3xl shadow-lg flex flex-col sm:flex-row items-center justify-between gap-6">
+    <div class="p-6 bg-gradient-to-r ${kesin ? (isPassed ? 'from-emerald-900 to-slate-900' : 'from-rose-900 to-slate-900') : 'from-indigo-900 to-slate-900'} text-white rounded-3xl shadow-lg flex flex-col sm:flex-row items-center justify-between gap-6">
       <div>
-        <span class="px-3 py-1 rounded-full text-xs font-extrabold ${isPassed ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-400/30' : 'bg-rose-500/30 text-rose-300 border border-rose-400/30'} uppercase">
-          ${isPassed ? '✓ Muafiyet Barajını Geçti' : '⚠️ Barajın Altında Kaldı'}
-        </span>
+        ${rozet}
         <h3 class="text-2xl font-black mt-2">Genel Puan: ${data.overall_score} / 100</h3>
         <p class="text-xs text-slate-300 mt-1">
-          Tahmini CEFR Seviyesi: <strong class="text-white">${data.estimated_cefr}</strong> • Kelime: ${data.word_count} • Paragraf: ${data.paragraph_count}
+          Tahmini CEFR Seviyesi: <strong class="text-white">${aiEsc(data.estimated_cefr)}</strong> • Kelime: ${data.word_count} • Paragraf: ${data.paragraph_count}
         </p>
+        ${degisimSatiri}
       </div>
 
       <div class="text-center sm:text-right shrink-0">
-        <div class="text-4xl font-black ${isPassed ? 'text-emerald-400' : 'text-rose-400'}">
+        <div class="text-4xl font-black ${kesin ? (isPassed ? 'text-emerald-400' : 'text-rose-400') : 'text-blue-300'}">
           ${data.overall_score}
         </div>
         <span class="text-[11px] text-slate-400 uppercase tracking-widest font-bold">Toplam Not</span>
@@ -390,22 +626,22 @@ function renderAIEvaluationResults(data) {
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div class="p-4 bg-blue-50/70 border border-blue-200 rounded-2xl space-y-2">
         <h4 class="text-xs font-extrabold text-blue-900 flex items-center gap-1.5">
-          <i data-lucide="link" class="w-3.5 h-3.5 text-blue-600"></i> Tespit Edilen Geçiş Bağlaçları (${data.detected_transitions.length})
+          <i data-lucide="link" class="w-3.5 h-3.5 text-blue-600"></i> Tespit Edilen Geçiş Bağlaçları (${gecisler.length})
         </h4>
         <div class="flex flex-wrap gap-1.5">
-          ${data.detected_transitions.length ? data.detected_transitions.map(t => `
-            <span class="px-2 py-0.5 bg-blue-100 text-blue-800 text-[11px] font-bold rounded-md">${t}</span>
+          ${gecisler.length ? gecisler.map(t => `
+            <span class="px-2 py-0.5 bg-blue-100 text-blue-800 text-[11px] font-bold rounded-md">${aiEsc(t)}</span>
           `).join('') : '<span class="text-xs text-slate-400">Hiç bağlaç tespit edilemedi.</span>'}
         </div>
       </div>
 
       <div class="p-4 bg-purple-50/70 border border-purple-200 rounded-2xl space-y-2">
         <h4 class="text-xs font-extrabold text-purple-900 flex items-center gap-1.5">
-          <i data-lucide="book-open" class="w-3.5 h-3.5 text-purple-600"></i> Akademik Kelime Kullanımı (${data.detected_academic_words.length})
+          <i data-lucide="book-open" class="w-3.5 h-3.5 text-purple-600"></i> Akademik Kelime Kullanımı (${akademik.length})
         </h4>
         <div class="flex flex-wrap gap-1.5">
-          ${data.detected_academic_words.length ? data.detected_academic_words.map(w => `
-            <span class="px-2 py-0.5 bg-purple-100 text-purple-800 text-[11px] font-bold rounded-md">${w}</span>
+          ${akademik.length ? akademik.map(w => `
+            <span class="px-2 py-0.5 bg-purple-100 text-purple-800 text-[11px] font-bold rounded-md">${aiEsc(w)}</span>
           `).join('') : '<span class="text-xs text-slate-400">Daha fazla akademik kelime kullanmalısınız.</span>'}
         </div>
       </div>
@@ -418,7 +654,7 @@ function renderAIEvaluationResults(data) {
           <i data-lucide="check" class="w-4 h-4 text-emerald-600"></i> Güçlü Yönleriniz
         </h4>
         <ul class="text-xs text-emerald-800 space-y-1.5 list-disc list-inside">
-          ${data.strengths_tr.map(s => `<li>${s}</li>`).join('')}
+          ${guclu.map(s => `<li>${aiEsc(s)}</li>`).join('')}
         </ul>
       </div>
 
@@ -427,7 +663,7 @@ function renderAIEvaluationResults(data) {
           <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600"></i> Geliştirilmesi Gereken Noktalar
         </h4>
         <ul class="text-xs text-amber-800 space-y-1.5 list-disc list-inside">
-          ${data.improvements_tr.map(imp => `<li>${imp}</li>`).join('')}
+          ${gelistir.map(imp => `<li>${aiEsc(imp)}</li>`).join('')}
         </ul>
       </div>
     </div>

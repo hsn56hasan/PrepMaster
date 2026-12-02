@@ -779,7 +779,12 @@ class ApiService {
           'university_id': universityId ?? 'itu',
           'level': level ?? 'B2',
         }),
-      ).timeout(const Duration(seconds: 5));
+      // 01.12.2026: 5 saniyeydi. Sunucu EVREN'i isteğin içinde beklediği için (38-60 saniye)
+      // bu zaman aşımı HER ZAMAN doluyordu: öğrenci zayıf yerel puanı görüyor, üstüne sunucu
+      // isteği tamamladığı için GÜNLÜK HAKKI da harcanmış oluyordu. Artık sunucu kural tabanlı
+      // puanı hemen dönüyor; ayrıntılı değerlendirme yazmaDegerlendirmeDurumu() ile sorulur.
+      // 20 saniye yalnızca yavaş bağlantı payı; yerel yedek gerçek çevrimdışılık için kaldı.
+      ).timeout(const Duration(seconds: 20));
 
       if (res.statusCode == 200) {
         final Map<String, dynamic> data = json.decode(utf8.decode(res.bodyBytes));
@@ -789,6 +794,26 @@ class ApiService {
 
     // Offline Local Evaluator
     return _localEvaluateEssay(essay);
+  }
+
+  /// Arka plan yazma degerlendirmesinin durumu. Sonuc henuz hazir degilse status 'pending' doner.
+  /// Istek basarisiz olursa `sonuc` null doner ve durum kodu cagirana tasinir: 429'u "bos
+  /// deneme" saymak, ayni NAT arkasindaki ogrencinin odenmis sonucunu kalici kaybettiriyordu.
+  Future<YazmaDurumYaniti> yazmaDegerlendirmeDurumu(String evaluationId) async {
+    try {
+      final res = await AuthHttp.instance
+          .get(Uri.parse('$baseUrl/api/writing/evaluation/$evaluationId'))
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200) {
+        final Map<String, dynamic> data = json.decode(utf8.decode(res.bodyBytes));
+        return YazmaDurumYaniti(
+            sonuc: EssayEvaluationResult.fromJson(data), durumKodu: 200);
+      }
+      return YazmaDurumYaniti(durumKodu: res.statusCode);
+    } catch (_) {}
+    // Uydurma bir sonuc DONDURULMEZ: EssayEvaluationResult.fromJson({}) kurmak overallScore'u
+    // 0 yapar ve ekranda duran gercek puani silerdi.
+    return const YazmaDurumYaniti();
   }
 
   EssayEvaluationResult _localEvaluateEssay(String text) {

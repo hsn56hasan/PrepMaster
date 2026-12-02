@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -77,6 +78,8 @@ class _WritingScreenState extends State<WritingScreen>
 
   @override
   void dispose() {
+    // Arka plan sorgusu ekran kapandıktan sonra setState çağırmasın.
+    _evrenSorguDurdur();
     _tabController.dispose();
     _essayController.dispose();
     super.dispose();
@@ -222,7 +225,13 @@ class _WritingScreenState extends State<WritingScreen>
       return;
     }
 
-    setState(() => _isEvaluating = true);
+    // Yeni gönderim eski sorguyu iptal eder; yoksa eski sonuç yeninin üzerine yazardı.
+    _evrenSorguDurdur();
+    setState(() {
+      _isEvaluating = true;
+      _evrenVazgecildi = false;
+      _onPuan = null;
+    });
 
     try {
       final result = await ApiService().evaluateEssay(
@@ -236,7 +245,11 @@ class _WritingScreenState extends State<WritingScreen>
         setState(() {
           _evalResult = result;
           _isEvaluating = false;
+          _onPuan = result.evrenPending ? result.overallScore : null;
         });
+        if (result.evrenPending && (result.evaluationId ?? '').isNotEmpty) {
+          _evrenSorguBaslat(result.evaluationId!);
+        }
       }
     } catch (_) {
       if (mounted) {
@@ -248,6 +261,87 @@ class _WritingScreenState extends State<WritingScreen>
         );
       }
     }
+  }
+
+  // ---------------- Arka plan değerlendirmesi (EVREN) ----------------
+  // Sunucu kural tabanlı puanı hemen döndürüyor; EVREN'in ayrıntılı değerlendirmesi 38-60 saniye
+  // sonra hazır oluyor (ölçüm: backend/evren.py). Hazır olunca ekrandaki puan tazelenir ve ön
+  // puanla farkı yazılır, çünkü puan düşebilir (ön puan 72, EVREN puanı 65 gibi).
+  static const Duration _evrenAralik = Duration(seconds: 3);
+  // Sunucudaki bayatlık eşiğiyle aynı: backend/app.py EVREN_BAYATLIK_SN = 150.
+  static const int _evrenAzamiDeneme = 50;
+  // Üst üste bu kadar boş yanıt (ağ hatası, 429, 5xx) gelirse vazgeçilir. 3 fazla sıkıydı:
+  // tek bir hız sınırı yanıt dizisi, ödenmiş bir değerlendirmeyi kaybettirmemeli.
+  static const int _evrenAzamiBosDeneme = 5;
+
+  Timer? _evrenTimer;
+  String? _evrenAktifId;
+  int _evrenDeneme = 0;
+  int _evrenBosDeneme = 0;
+  int? _onPuan;
+  // Sorgulama vazgeçtiğinde ekran "hazırlanıyor" demeye devam edip sonsuza kadar dönerdi.
+  bool _evrenVazgecildi = false;
+
+  /// Ekranda hâlâ bekleniyor mu. Vazgeçildiyse baraj kararı kural tabanlı puanla verilir.
+  bool get _evrenBekliyor => (_evalResult?.evrenPending ?? false) && !_evrenVazgecildi;
+
+  void _evrenSorguDurdur() {
+    _evrenTimer?.cancel();
+    _evrenTimer = null;
+    _evrenAktifId = null;
+    _evrenDeneme = 0;
+    _evrenBosDeneme = 0;
+  }
+
+  /// Sorgulama sonuç getirmeden bitti: ekranı güncelle, yoksa spinner kalıcı döner.
+  void _evrenVazgec() {
+    _evrenSorguDurdur();
+    if (mounted) setState(() => _evrenVazgecildi = true);
+  }
+
+  void _evrenSorguBaslat(String evaluationId) {
+    _evrenSorguDurdur();
+    _evrenAktifId = evaluationId;
+    _evrenVazgecildi = false;
+    _evrenTimer = Timer.periodic(_evrenAralik, (t) => _evrenSor(evaluationId));
+  }
+
+  Future<void> _evrenSor(String evaluationId) async {
+    // Ekran kapandıysa ya da başka bir değerlendirme başladıysa bu sorgu geçersiz.
+    if (!mounted || evaluationId != _evrenAktifId) {
+      _evrenTimer?.cancel();
+      return;
+    }
+    _evrenDeneme++;
+    final yanit = await ApiService().yazmaDegerlendirmeDurumu(evaluationId);
+    if (!mounted || evaluationId != _evrenAktifId) return;
+
+    final sonuc = yanit.sonuc;
+    if (sonuc == null) {
+      if (yanit.kalici) {
+        // Kayıt yok, başkasına ait ya da oturum düştü: bir daha denemenin anlamı yok.
+        _evrenVazgec();
+        return;
+      }
+      if (!yanit.hizSiniri) {
+        // Ağ ya da sunucu hatası: üst üste birkaç denemeden sonra vazgeç.
+        _evrenBosDeneme++;
+        if (_evrenBosDeneme >= _evrenAzamiBosDeneme) _evrenVazgec();
+      }
+      // Hız sınırı "boş deneme" SAYILMAZ: pencere en çok bir dakikada açılır ve bizim toplam
+      // süremiz 150 saniye. Saymak, aynı çıkış IP'si arkasındaki öğrencinin ödenmiş EVREN
+      // sonucunu dokuz saniyede kalıcı olarak kaybettiriyordu.
+      if (_evrenDeneme >= _evrenAzamiDeneme) _evrenVazgec();
+      return;
+    }
+    _evrenBosDeneme = 0;
+
+    if (sonuc.status == 'pending') {
+      if (_evrenDeneme >= _evrenAzamiDeneme) _evrenVazgec();
+      return;
+    }
+    _evrenSorguDurdur();
+    setState(() => _evalResult = sonuc);
   }
 
   Widget _buildImportBox() {
@@ -601,6 +695,7 @@ class _WritingScreenState extends State<WritingScreen>
         // Evaluation Results
         if (_evalResult != null) ...[
           const SizedBox(height: 16),
+          _buildEvrenDurumSatiri(_evalResult!),
           _buildEvaluationResultCard(_evalResult!),
         ],
 
@@ -609,20 +704,86 @@ class _WritingScreenState extends State<WritingScreen>
     );
   }
 
+  /// Hangi puanlayıcının çalıştığını ve arka planda bir iş sürüp sürmediğini söyler.
+  /// Öğrenci kural tabanlı ön puanı EVREN puanıyla karıştırmasın diye ayrı bir satır.
+  Widget _buildEvrenDurumSatiri(EssayEvaluationResult r) {
+    late final Color zemin;
+    late final Color yazi;
+    late final String metin;
+    if (_evrenBekliyor) {
+      zemin = const Color(0xFFEFF6FF);
+      yazi = const Color(0xFF1E40AF);
+      metin = 'Ön puan hazır. EVREN ayrıntılı değerlendirmeyi hazırlıyor '
+          '(yaklaşık bir dakika); hazır olunca puan kendisi güncellenir.';
+    } else if (_evrenVazgecildi) {
+      zemin = const Color(0xFFFFFBEB);
+      yazi = const Color(0xFF92400E);
+      metin = 'EVREN sonucu gelmedi; aşağıdaki kural tabanlı puan geçerli.';
+    } else if (r.status == 'failed') {
+      zemin = const Color(0xFFFFFBEB);
+      yazi = const Color(0xFF92400E);
+      metin = "EVREN'e ulaşılamadı; aşağıdaki kural tabanlı puan geçerli.";
+    } else if (r.evrenPuani) {
+      zemin = const Color(0xFFF1F5F9);
+      yazi = const Color(0xFF334155);
+      metin = 'Bu puan EVREN dil modeli değerlendirmesidir.'
+          '${_onPuan != null && _onPuan != r.overallScore ? ' Ön puan $_onPuan, geçerli puan ${r.overallScore}.' : ''}';
+    } else {
+      zemin = const Color(0xFFF1F5F9);
+      yazi = const Color(0xFF334155);
+      metin = 'Bu puan kural tabanlı puanlayıcıdan geldi.';
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: zemin,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: yazi.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_evrenBekliyor)
+            Padding(
+              padding: const EdgeInsets.only(right: 10, top: 2),
+              child: SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 2, color: yazi),
+              ),
+            ),
+          Expanded(
+            child: Text(
+              metin,
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: yazi),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildEvaluationResultCard(EssayEvaluationResult r) {
+    // Baraj kararı YALNIZCA kesin sonuçta çizilir: arka planda EVREN sürerken puan değişebilir
+    // ve ekran yeşilden kırmızıya sessizce atlardı.
+    final bool kesin = !_evrenBekliyor;
+    final bool gecti = kesin && r.isPassing;
+    final Color cerceve = kesin
+        ? (r.isPassing ? AppTheme.accentEmerald : AppTheme.accentRose)
+        : const Color(0xFF3B82F6);
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: r.isPassing ? AppTheme.accentEmerald : AppTheme.accentRose,
+          color: cerceve,
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: (r.isPassing ? AppTheme.accentEmerald : AppTheme.accentRose)
-                .withValues(alpha: 0.1),
+            color: cerceve.withValues(alpha: 0.1),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),
@@ -636,9 +797,11 @@ class _WritingScreenState extends State<WritingScreen>
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: r.isPassing
-                    ? [const Color(0xFF065F46), const Color(0xFF047857)]
-                    : [const Color(0xFF881337), const Color(0xFFBE123C)],
+                colors: !kesin
+                    ? [const Color(0xFF1E3A8A), const Color(0xFF0F172A)]
+                    : (gecti
+                        ? [const Color(0xFF065F46), const Color(0xFF047857)]
+                        : [const Color(0xFF881337), const Color(0xFFBE123C)]),
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -651,9 +814,11 @@ class _WritingScreenState extends State<WritingScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      r.isPassing
-                          ? '✓ Muafiyet Barajını Geçti'
-                          : '⚠️ Barajın Altında Kaldı',
+                      !kesin
+                          ? 'Ön puan • baraj kararı EVREN sonucuyla verilecek'
+                          : (gecti
+                              ? '✓ Muafiyet Barajını Geçti'
+                              : '⚠️ Barajın Altında Kaldı'),
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,

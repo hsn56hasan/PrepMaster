@@ -328,12 +328,59 @@ def make_rate_limiter_dependency(scope: str, max_requests: int, window_seconds: 
     return _rate_limiter_dep
 
 
+def make_user_rate_limiter_dependency(scope: str, max_requests: int, window_seconds: int,
+                                      ip_max_requests: Optional[int] = None):
+    """Oturum açmış kullanıcı için KULLANICI BAŞINA, açmamış için IP başına sınırlar.
+
+    Neden gerekti: yalnızca IP başına sınırlamak okul, yurt ve mobil operatör NAT'ı arkasında
+    yanlış cevap veriyor. Aynı çıkış IP'sinden gelen beşinci öğrenci, kendisi hiçbir şeyi aşırı
+    kullanmamışken 429 alıyordu; oysa sınırın amacı TEK bir kullanıcının aşırı yüklenmesini
+    engellemek. Somut zarar: arka plan yazma değerlendirmesinin durum sorgusu 429 alınca mobil
+    istemci vazgeçiyor ve öğrenci ödenmiş EVREN sonucunu hiç görmüyor.
+
+    IP katmanı KALDIRILMIYOR, yalnızca tavanı yükseltiliyor (varsayılan 3 katı): çok hesapla
+    aynı IP'den yapılan toplu kötüye kullanım yine sınırlı kalsın.
+    """
+    ip_tavan = ip_max_requests if ip_max_requests is not None else max_requests * 3
+
+    async def _dep(request: Request):
+        uid = None
+        try:
+            kullanici = get_current_user_from_request(request)
+            uid = (kullanici or {}).get("user_id")
+        except Exception:
+            uid = None
+        # IP katmanı her zaman çalışır (kimliksiz istekler de bu uçları tüketebiliyor).
+        enforce_rate_limit(request, f"{scope}_ip", ip_tavan, window_seconds)
+        if not uid:
+            return
+        anahtar = f"rl:uid:{scope}:{uid}"
+        izin, _sayi, bekle = rate_limiter.is_allowed(anahtar, max_requests, window_seconds)
+        if not izin:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Çok fazla istek yapıldı ({scope}). Lütfen {bekle} saniye sonra tekrar deneyin.",
+                headers={"Retry-After": str(bekle)},
+            )
+    return _dep
+
+
 # Preset rate limiters for endpoints
 rate_limit_otp_request = make_rate_limiter_dependency("otp_request", max_requests=5, window_seconds=60)
 rate_limit_otp_verify = make_rate_limiter_dependency("otp_verify", max_requests=10, window_seconds=60)
 rate_limit_login = make_rate_limiter_dependency("auth_login", max_requests=5, window_seconds=60)
 rate_limit_register = make_rate_limiter_dependency("auth_register", max_requests=5, window_seconds=60)
-rate_limit_ai_writing = make_rate_limiter_dependency("ai_writing", max_requests=10, window_seconds=60)
+# Yazma degerlendirmesi KULLANICI basina sinirlanir (IP katmani 3 kat tavanla durmaya devam eder):
+# bir okul laboratuvarinda 11 ogrenci tam denemeyi ayni dakikada bitirdiginde 11.'nin kompozisyonu
+# degerlendirilemiyor ve yazma bolumunun agirligi sessizce toplamdan dusuyordu.
+rate_limit_ai_writing = make_user_rate_limiter_dependency("ai_writing", max_requests=10, window_seconds=60)
+# Arka plan degerlendirmesinin DURUM sorgusu. Kendi kovasi var, cunku ai_writing 10/60 sn ve
+# 40-60 saniyelik bir isi 3 saniyede bir sormak tek ogrenciyi kendi ekraninda 429 yapardi.
+# Tavan hesabi: sorgulama en kotu durumda 150 saniye surer (app.py EVREN_BAYATLIK_SN) ve 3 saniyede
+# bir sorulur -> ogrenci basina dakikada ~20 istek. 60 = ayni ogrencinin ucuncu bir cihazi bile
+# sigacak pay; IP tavani 180 ise ayni NAT arkasinda dokuz ogrenciye yeter.
+rate_limit_ai_writing_status = make_user_rate_limiter_dependency(
+    "ai_writing_status", max_requests=60, window_seconds=60, ip_max_requests=180)
 rate_limit_ai_speaking = make_rate_limiter_dependency("ai_speaking", max_requests=10, window_seconds=60)
 rate_limit_general = make_rate_limiter_dependency("general", max_requests=120, window_seconds=60)
 
