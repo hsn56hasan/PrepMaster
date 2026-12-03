@@ -610,3 +610,41 @@ html.dark #auth-modal.landing-shell .auth-sheet-close:hover { background: var(--
 
 /* Giriş yapmış öğrenci / ziyaretçi düğmeleri: hidden özniteliği .pk-btn gibi sınıfların display değerini ezer */
 .pk [hidden] { display: none !important; }
+
+/* ---------- Instagram düğmesi ---------- */
+/* Tanıtım sayfasının sol altında duran yüzen cam düğme. Yüzey renklerini cam
+   katmanından (cam.css) alır; o katman kaldırılırsa yedek değerler devreye
+   girer ve düğme yine okunur kalır. */
+.pk-ig {
+  position: fixed; left: 18px; bottom: 18px; z-index: 45;
+  display: inline-flex; align-items: center; gap: 9px;
+  height: 44px; padding: 0 16px 0 13px; border-radius: var(--radius-pill);
+  font-family: var(--font-sans); font-size: .8125rem; font-weight: 650; letter-spacing: -.01em;
+  color: var(--color-foreground); text-decoration: none;
+  background: var(--cam-yuzey-yogun, rgba(255, 255, 255, .82));
+  border: 1px solid var(--cam-kenar, var(--color-hairline));
+  box-shadow: var(--cam-golge, 0 18px 44px -24px rgba(11, 26, 21, .38));
+  -webkit-backdrop-filter: var(--cam-bulanik-hafif, blur(14px) saturate(150%));
+  backdrop-filter: var(--cam-bulanik-hafif, blur(14px) saturate(150%));
+  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+}
+.pk-ig svg { width: 19px; height: 19px; flex: none; }
+/* Aynı hesap alt bilgide de duruyor: yüzen düğmeyi görmeyen ya da kapatan
+   ziyaretçi için. Orada sessiz bir metin bağlantısı, kutu değil. */
+.pk-foot-grid .pk-foot-ig { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 5px 0; font-weight: 600; }
+.pk-foot-grid .pk-foot-ig svg { width: 17px; height: 17px; flex: none; }
+.pk-ig:hover { transform: translateY(-2px); box-shadow: var(--cam-golge-yuksek, 0 36px 80px -30px rgba(11, 26, 21, .5)); }
+.pk-ig:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+
+@media (max-width: 639px) {
+  /* Telefonda yalnızca simge: alt şerit dar, yazı yer kaplıyor. */
+  .pk-ig { left: 14px; bottom: 14px; width: 44px; padding: 0; justify-content: center; }
+  .pk-ig span { display: none; }
+  /* Çerez bildirimi telefonda alt şeridin tamamını kaplıyor; kapatılana kadar bekle. */
+  body:has(#cookie-notice:not(.hidden)) .pk-ig { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-ig { transition: none; }
+  .pk-ig:hover { transform: none; }
+}

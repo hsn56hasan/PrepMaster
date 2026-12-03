@@ -5,6 +5,7 @@
 import collections
 import json
 import os
+import re
 import sys
 import unittest
 from datetime import timedelta
@@ -317,6 +318,24 @@ class TestQuickFixes(unittest.TestCase):
         # Saydamlığı azalt tercihi ve eski tarayıcı için geri düşme halleri
         self.assertIn("prefers-reduced-transparency", css)
         self.assertIn("@supports not", css)
+
+    # Instagram düğmesi (03.12): tanıtımda sol altta yüzer
+    def test_instagram_dugmesi_tanitimda_ve_guvenli_aciliyor(self):
+        html = (BASE_DIR / "static" / "index.html").read_text(encoding="utf-8")
+        css = (BASE_DIR / "static" / "css" / "premium.css").read_text(encoding="utf-8")
+        eslesme = re.search(r'<a class="pk-ig"[^>]*>', html)
+        self.assertIsNotNone(eslesme, "tanıtımda pk-ig bağlantısı yok")
+        etiket = eslesme.group(0)
+        self.assertIn("instagram.com/", etiket)
+        # Yeni sekmede açılan bağlantı opener sızdırmamalı, ekran okuyucuya ad vermeli
+        self.assertIn('target="_blank"', etiket)
+        self.assertIn('rel="noopener"', etiket)
+        self.assertIn("aria-label=", etiket)
+        # Düğme #pk-landing içinde dursun ki giriş yapınca panelde görünmesin
+        landing = html.index('id="pk-landing"')
+        self.assertGreater(eslesme.start(), landing)
+        self.assertIn(".pk-ig", css)
+        self.assertIn("position: fixed", css[css.index(".pk-ig"):])
 
 
 if __name__ == "__main__":
