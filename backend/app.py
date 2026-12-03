@@ -4116,9 +4116,9 @@ def get_mobile_app_info():
     return {
         "available": apk_path is not None,
         "app_name": "PrepKampüs Mobil (Android)",
-        "version": "2.3.6",
+        "version": "2.4.0",
         "build_type": "Release (ARM64)",
-        "filename": "PrepKampus-v2.3-Android.apk",
+        "filename": "PrepKampus-v2.4-Android.apk",
         "size_mb": size_mb,
         "min_android": "Android 8.0+ (API 26+)",
         "download_url": "/api/download/apk",
@@ -4129,7 +4129,9 @@ def get_mobile_app_info():
             "Seviyene göre Günlük Görevler, görev serisi ve Kur Yolculuğu",
             "Konu Yolu: A1–C2 arası 240 gündelik hayat dersi, örnek konuşmalar, sesli pratik, kalp, yıldız ve XP",
             "26 Üniversite Muafiyet Deneme Sınavı (30 Soru/Kur) & 24 Akademik Dinleme (MP3)",
-            "E-Devlet Öğrenci Belgesi Tarama ve AI Writing / Speaking Değerlendirme"
+            "E-Devlet Öğrenci Belgesi Tarama ve AI Writing / Speaking Değerlendirme",
+            "EVREN yapay zeka ile etkileşimli konuşma pratiği: Sesli sohbet ve anında geri bildirim",
+            "Tam deneme kipi: Reading, Listening, Writing ve Speaking tek oturumda"
         ]
     }
 
@@ -4145,9 +4147,9 @@ def download_android_apk():
     return FileResponse(
         path=apk_path,
         media_type="application/vnd.android.package-archive",
-        filename="PrepKampus-v2.3-Android.apk",
+        filename="PrepKampus-v2.4-Android.apk",
         headers={
-            "Content-Disposition": 'attachment; filename="PrepKampus-v2.3-Android.apk"',
+            "Content-Disposition": 'attachment; filename="PrepKampus-v2.4-Android.apk"',
             "Cache-Control": "public, max-age=3600"
         }
     )

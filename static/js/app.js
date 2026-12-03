@@ -3129,10 +3129,18 @@ async function openApkDownloadModal() {
     const res = await fetch("/api/mobile-app/info");
     if (res.ok) {
       const info = await res.json();
-      const sizeEl = document.getElementById("apk-modal-size-badge");
+      // Boyut, surum ve dosya adi sunucudan geliyor: yeni APK yayinlandiginda
+      // HTML'deki yedek degerler degil, gercek dosyanin bilgisi gorunuyor.
       const verEl = document.getElementById("apk-modal-version-badge");
-      if (sizeEl && info.size_mb) sizeEl.innerText = `${info.size_mb} MB`;
+      const adEl = document.getElementById("apk-modal-filename");
+      if (info.size_mb) {
+        ["apk-modal-size-badge", "apk-modal-size-inline"].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.innerText = `${info.size_mb} MB`;
+        });
+      }
       if (verEl && info.version) verEl.innerText = `v${info.version}`;
+      if (adEl && info.filename) adEl.innerText = info.filename;
     }
   } catch (_) {}
 
@@ -3145,7 +3153,10 @@ function closeApkDownloadModal() {
 }
 
 function trackApkDownloadClick() {
-  showNotification("📱 PrepKampüs Android APK (19.2 MB) indiriliyor...", "emerald");
+  // Boyutu ekranda yazan degerden okuyoruz: iki yerde ayri ayri eskimesin.
+  const boyut = document.getElementById("apk-modal-size-badge");
+  const etiket = boyut && boyut.innerText.trim() ? ` (${boyut.innerText.trim()})` : "";
+  showNotification(`📱 PrepKampüs Android APK${etiket} indiriliyor...`, "emerald");
 }
 
 async function copyApkDownloadLink() {
