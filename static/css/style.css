@@ -174,24 +174,36 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 }
 .top-nav-link:hover { color: #0b1a15; }
 .top-nav-link.is-active { color: #047857; border-bottom-color: #059669; }
-/* Açılır menü: üst çubuğun altında yüzen bir balon. Dikey yerini açılırken
-   JS ölçüp yazıyor (çubuğun ikinci satırı ekrana göre büyüyüp küçülüyor);
-   buradaki değer yalnızca yedek. Ucundaki ok, hangi düğmeden açıldığını
-   gösteriyor. */
+/* Açılır grup, çubuğun altına inen bir balon değil: çubuğun KENDİ içinde
+   açılan bir şerit. Bir gruba basılınca geri kalan bağlantılar yazılarını
+   içeri çekip baloncuğa dönüşüyor, boşalan yere o grubun seçenekleri
+   yan yana kayıyor. Genişliği JS açarken ölçüyor (yazı uzunlukları ve ekran
+   boyu değişken), buradaki değer yalnızca yedek. */
 .nav-dropdown {
-  position: absolute; top: calc(100% + 10px); left: 0; min-width: 210px; z-index: 60;
-  background: #fff; border: 1px solid #ece9df; border-radius: 14px;
-  box-shadow: 0 20px 48px -20px rgba(11, 26, 21, .40), 0 4px 12px -6px rgba(11, 26, 21, .16);
-  padding: 6px;
+  display: flex; align-items: center; align-self: center; gap: 4px;
+  /* Şerit esneyebilir kalsın: dar ekranda sıkışan tek öğe o olsun, yoksa
+     çubuk hesap düğmelerini ekranın dışına itiyor. */
+  margin-left: 7px; padding: 3px; border-radius: 999px;
+  max-width: 760px; opacity: 1; visibility: visible;
+  background: rgba(5, 150, 105, .07);
+  border: 1px solid rgba(5, 150, 105, .14);
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
 }
-.nav-dropdown::before {
-  content: ""; position: absolute; top: -8px; left: 20px; width: 18px; height: 9px;
-  background: inherit; clip-path: polygon(50% 0, 100% 100%, 0 100%);
-}
+.nav-dropdown::-webkit-scrollbar { display: none; }
 .nav-menu-item {
   width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
   padding: 8px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #2b3a34;
 }
+/* Şeridin içindeki seçenekler menü satırı değil, yan yana duran hapler. */
+#top-nav .nav-menu-item {
+  width: auto; flex: none; white-space: nowrap;
+  gap: 7px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px;
+  background: rgba(255, 255, 255, .86);
+}
+#top-nav .nav-menu-item:hover { background: #eef7f2; color: #0b1a15; }
+#top-nav .nav-menu-item.is-active { background: #d5f0e2; color: #046c4e; }
+#top-nav .nav-menu-item i, #top-nav .nav-menu-item svg { flex: none; opacity: .72; }
+#top-nav .nav-menu-item.is-active i, #top-nav .nav-menu-item.is-active svg { opacity: 1; }
 .nav-menu-item:hover { background: #f5f3ec; }
 .nav-menu-item.is-active { background: #ecfdf5; color: #047857; }
 .level-segment { display: inline-flex; border: 1px solid #ece9df; border-radius: 8px; overflow: hidden; background: #fff; }
@@ -228,6 +240,11 @@ html.dark .nav-dropdown, html.dark .level-segment, html.dark .toolbar-chip, html
 html.dark .nav-menu-item { color: #ece9df; }
 html.dark .nav-menu-item:hover, html.dark .level-segment button:hover, html.dark .toolbar-chip:hover { background: #2b3a34; }
 html.dark .nav-menu-item.is-active { background: #064e3b; color: #d1fae5; }
+html.dark .nav-dropdown { background: rgba(52, 211, 153, .10); border-color: rgba(52, 211, 153, .18); }
+html.dark #top-nav .nav-menu-item { background: #1b2f27; }
+html.dark #top-nav .nav-menu-item:hover { background: #2b3a34; color: #f5f3ec; }
+html.dark #top-nav .nav-menu-item.is-active { background: #064e3b; color: #d1fae5; }
+html.dark #top-nav .top-nav-link.nav-acik { color: #6ee7b7; background: rgba(52, 211, 153, .14); }
 html.dark .level-segment button { color: #8e9993; border-color: #2b3a34; }
 html.dark .level-segment button.is-active, html.dark .toolbar-chip-primary { background: #059669; border-color: #059669; color: #fff; }
 html.dark .toolbar-chip { color: #ece9df; }
@@ -279,18 +296,99 @@ button.panel-row:hover { background: #fbfaf6; }
 .progress-fill { transition: width .9s cubic-bezier(.2, .8, .2, 1); }
 .seg-tabs button { transition: background .15s ease, color .15s ease, box-shadow .15s ease; }
 .top-nav-link { transition: color .15s, border-color .15s, background .15s; }
-/* Balon açılırken ve KAPANIRKEN yumuşasın. display'in de geçişe katılması
-   (allow-discrete) sayesinde kapanış karesi görünüyor; desteklemeyen eski
-   tarayıcıda menü eskisi gibi anında kayboluyor, bozulmuyor. */
+/* Şerit açılırken ve KAPANIRKEN aynı yolu yürüsün: genişlik sıfırdan
+   ölçülen değere açılır, seçenekler sırayla belirir. Kapalıyken visibility
+   ile sekme sırasından da çıkıyor, görünmez bir düğmeye odak kaçmasın. */
+/* İç boşluk geçişe KATILMAZ: şerit açılırken genişliği JS ölçüyor ve ölçü
+   anında boşluk hâlâ sıfırdan süzülüyor olsaydı şerit 6 piksel dar çıkardı. */
 .nav-dropdown {
-  transform-origin: top left;
-  transition: opacity .16s ease, transform .18s cubic-bezier(.22, 1, .36, 1),
-              display .18s allow-discrete;
+  transition: max-width .3s cubic-bezier(.22, 1, .36, 1), opacity .18s ease,
+              margin .3s cubic-bezier(.22, 1, .36, 1),
+              border-color .2s ease, background-color .2s ease, visibility 0s;
 }
-.nav-dropdown.hidden { display: none; opacity: 0; transform: translateY(-6px) scale(.98); }
-@starting-style {
-  .nav-dropdown:not(.hidden) { opacity: 0; transform: translateY(-6px) scale(.98); }
+.nav-dropdown.hidden {
+  display: flex; max-width: 0; opacity: 0; visibility: hidden;
+  margin-left: 0; padding-left: 0; padding-right: 0;
+  border-color: transparent; background-color: transparent;
+  transition: max-width .26s cubic-bezier(.22, 1, .36, 1), opacity .14s ease,
+              margin .26s cubic-bezier(.22, 1, .36, 1),
+              border-color .2s ease, background-color .2s ease, visibility 0s linear .26s;
 }
+#top-nav .nav-menu-item {
+  opacity: 0; transform: translateX(-10px) scale(.94); transition-delay: 0s;
+  transition: opacity .2s ease, transform .28s cubic-bezier(.22, 1, .36, 1),
+              background .15s ease, color .15s ease;
+}
+/* Kimlik, temel kuralda (#top-nav .nav-menu-item) da var: açık durum onu
+   yenebilmek için aynı kimliği taşımak zorunda. */
+#top-nav .nav-dropdown:not(.hidden) .nav-menu-item { opacity: 1; transform: none; }
+#top-nav .nav-dropdown:not(.hidden) .nav-menu-item:nth-child(1) { transition-delay: .05s; }
+#top-nav .nav-dropdown:not(.hidden) .nav-menu-item:nth-child(2) { transition-delay: .09s; }
+#top-nav .nav-dropdown:not(.hidden) .nav-menu-item:nth-child(3) { transition-delay: .13s; }
+#top-nav .nav-dropdown:not(.hidden) .nav-menu-item:nth-child(4) { transition-delay: .17s; }
+
+/* Odak kipi: şerit açıkken çubuktaki her yazı yerini seçeneklere bırakıyor.
+   Simge kalıyor, böylece bağlantılar tıklanabilir birer baloncuk oluyor. */
+.nav-yazi, .nav-marka-yazi, #top-nav .nav-ok {
+  display: inline-block; max-width: 220px; overflow: hidden;
+  transition: max-width .3s cubic-bezier(.22, 1, .36, 1), opacity .18s ease,
+              margin .3s cubic-bezier(.22, 1, .36, 1), transform .25s ease;
+}
+/* Tek satıra zorlamak YALNIZCA odak kipinde: yazı içeri çekilirken sarması
+   düğmeyi iki satıra düşürürdü. Normal halde çubuk eskisi gibi davranıyor,
+   dar ekranda yazılar bugünkü düzeninde kalıyor. */
+#app-top-navbar.nav-odakli .nav-yazi,
+#app-top-navbar.nav-odakli .nav-marka-yazi { white-space: nowrap; }
+#app-top-navbar.nav-odakli :is(.nav-marka-yazi,
+  #top-nav .top-nav-link:not(.nav-acik) .nav-yazi,
+  #top-nav .top-nav-link:not(.nav-acik) .nav-ok) {
+  max-width: 0; opacity: 0; margin-left: -6px;
+}
+/* Odak kipi için eklenen simgeler normalde yer kaplamaz: çubuk bugünkü
+   genişliğinde kalsın, dar ekranda hesap alanına binmesin. Yazı içeri
+   çekilirken simge açılıyor, bağlantı yuvarlak bir baloncuğa dönüşüyor. */
+#top-nav .nav-simge-odak {
+  width: 0; overflow: hidden; opacity: 0; margin-right: -6px;
+  transition: width .3s cubic-bezier(.22, 1, .36, 1), opacity .18s ease,
+              margin .3s cubic-bezier(.22, 1, .36, 1);
+}
+#app-top-navbar.nav-odakli #top-nav .nav-simge-odak {
+  width: 1rem; opacity: .85; margin-right: 0;
+}
+#app-top-navbar.nav-odakli #top-nav .top-nav-link:not(.nav-acik) {
+  padding: 0 9px; opacity: .6; border-radius: 999px;
+}
+#app-top-navbar.nav-odakli #top-nav .top-nav-link:not(.nav-acik):hover { opacity: 1; }
+#app-top-navbar.nav-odakli .nav-hesap-yazi {
+  max-width: 0; opacity: 0; margin-left: -8px; overflow: hidden;
+  transition: max-width .3s cubic-bezier(.22, 1, .36, 1), opacity .18s ease, margin .3s;
+}
+.nav-hesap-yazi { max-width: 9rem; transition: max-width .3s cubic-bezier(.22, 1, .36, 1), opacity .18s ease, margin .3s; }
+#app-top-navbar.nav-odakli #header-auth-btn { padding-right: .25rem; }
+#top-nav .top-nav-link { transition: color .15s, border-color .15s, background .15s, padding .25s ease, opacity .2s ease; }
+/* Sıkışma şeride ulaşsın: grup kutusu daralabilmeli, yoksa şerit kendi
+   kutusundan taşıp hesap düğmelerinin üstüne biniyor. Bağlantıların en küçük
+   genişliğine dokunulmuyor, yazılar eskisi gibi davranıyor. */
+#top-nav > [data-nav-group] { min-width: 0; }
+/* Dar masaüstünde dört seçenek + yedi baloncuk aynı satıra sığmıyor: bir grup
+   açıkken baloncuklar da çekiliyor, çubuk tamamen o gruba ayrılıyor. Menü
+   kapanınca hepsi geri geliyor. */
+@media (max-width: 1023px) {
+  #app-top-navbar.nav-odakli #top-nav .top-nav-link:not(.nav-acik) {
+    max-width: 0; padding: 0; margin: 0; opacity: 0; overflow: hidden;
+    transition: max-width .26s cubic-bezier(.22, 1, .36, 1), padding .26s ease,
+                opacity .16s ease;
+  }
+  /* Seçenekler de biraz toparlanıyor: dört haplik en uzun grup da sığsın. */
+  #top-nav .nav-menu-item { padding: 6px 9px; gap: 6px; font-size: 12px; }
+  .nav-dropdown { gap: 3px; margin-left: 5px; }
+}
+/* Açık grubun adı kısalmaz: yer sıkışırsa baskıyı şerit karşılar. */
+#top-nav .top-nav-link.nav-acik {
+  color: #047857; background: rgba(5, 150, 105, .10); border-radius: 999px;
+  border-bottom-color: transparent; flex: none;
+}
+#top-nav .top-nav-link.nav-acik .nav-ok { transform: rotate(180deg); opacity: .8; }
 
 .icon-badge { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; }
 .icon-badge-lg { width: 48px; height: 48px; border-radius: 14px; box-shadow: var(--primary-glow); }
@@ -323,7 +421,10 @@ html.dark .journey-mark { background: #f5f3ec; }
 html.dark .toolbar-chip:hover { border-color: #46554e; }
 
 @media (prefers-reduced-motion: reduce) {
-  .toolbar-chip, .kpi-tile, .alert-row, .week-dot, .progress-fill, .journey-fill, .nav-dropdown { transition: none !important; animation: none !important; }
+  .toolbar-chip, .kpi-tile, .alert-row, .week-dot, .progress-fill, .journey-fill,
+  .nav-dropdown, .nav-menu-item, .nav-yazi, .nav-marka-yazi, .nav-hesap-yazi,
+  .top-nav-link { transition: none !important; animation: none !important; }
+  #top-nav .nav-dropdown:not(.hidden) .nav-menu-item { transform: none !important; }
   .toolbar-chip:hover, .kpi-tile:hover, .week-dot:hover, button.alert-row:hover { transform: none !important; }
 }
 html.dark .icon-badge.bg-blue-50 { background: #064e3b; color: #a7f3d0; }

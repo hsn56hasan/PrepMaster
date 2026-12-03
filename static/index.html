@@ -92,11 +92,11 @@
   <script src="https://unpkg.com/lucide@1.81.0/dist/umd/lucide.min.js"></script>
 
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="/static/css/style.css?v=4.6">
+  <link rel="stylesheet" href="/static/css/style.css?v=6.0">
   <link rel="stylesheet" href="/static/css/premium.css?v=1.3">
   <!-- Cam katmanı EN SONDA yüklenir: saydam zemin ve yüzen pencereler, üstteki
        üç sayfanın yüzey renklerini kendi üstüne alır. -->
-  <link rel="stylesheet" href="/static/css/cam.css?v=1.1">
+  <link rel="stylesheet" href="/static/css/cam.css?v=1.3">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -115,19 +115,19 @@
 
       <button type="button" data-nav-tab="dashboard" data-nav-style="brand" class="flex items-center gap-2 shrink-0" title="Panel">
         <img src="/static/img/logo.png?v=2" alt="PrepKampüs Logo" class="w-8 h-8 rounded-lg object-cover">
-        <span class="font-extrabold text-[15px] tracking-tight text-slate-900">PrepKampüs</span>
+        <span class="nav-marka-yazi font-extrabold text-[15px] tracking-tight text-slate-900">PrepKampüs</span>
       </button>
 
       <!-- Masaüstü menü (telefonda alt çubuk kullanılır) -->
-      <nav id="top-nav" class="hidden md:flex items-stretch self-stretch gap-0.5" aria-label="Ana menü">
-        <button type="button" data-nav-tab="dashboard" data-nav-style="top" class="top-nav-link">Panel</button>
-        <button type="button" data-nav-tab="path" data-nav-style="top" class="top-nav-link"><i data-lucide="route" class="w-4 h-4 opacity-70"></i>Konu Yolu</button>
+      <nav id="top-nav" class="hidden md:flex items-stretch self-stretch gap-0.5 min-w-0" aria-label="Ana menü">
+        <button type="button" data-nav-tab="dashboard" data-nav-style="top" class="top-nav-link" title="Panel"><i data-lucide="layout-dashboard" class="nav-simge-odak w-4 h-4 opacity-70"></i><span class="nav-yazi">Panel</span></button>
+        <button type="button" data-nav-tab="path" data-nav-style="top" class="top-nav-link" title="Konu Yolu"><i data-lucide="route" class="w-4 h-4 opacity-70"></i><span class="nav-yazi">Konu Yolu</span></button>
 
         <div class="relative flex" data-nav-group="exams mistakes">
           <button type="button" class="top-nav-link" data-nav-group-btn aria-haspopup="true" aria-expanded="false">
-            Sınavlar
+            <i data-lucide="file-check" class="nav-simge-odak w-4 h-4 opacity-70"></i><span class="nav-yazi">Sınavlar</span>
             <span id="nav-mistakes-badge" class="hidden min-w-[18px] h-[18px] px-1 bg-rose-500 text-white text-[10px] font-bold rounded-full items-center justify-center">0</span>
-            <i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-60"></i>
+            <i data-lucide="chevron-down" class="nav-ok w-3.5 h-3.5 opacity-60"></i>
           </button>
           <div class="nav-dropdown hidden" role="menu">
             <button type="button" role="menuitem" data-nav-tab="exams" data-nav-style="menu" class="nav-menu-item"><i data-lucide="file-text" class="w-4 h-4"></i><span>Okul denemeleri</span></button>
@@ -138,7 +138,7 @@
 
         <div class="relative flex" data-nav-group="listening speaking writing">
           <button type="button" class="top-nav-link" data-nav-group-btn aria-haspopup="true" aria-expanded="false">
-            Beceriler <i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-60"></i>
+            <i data-lucide="sparkles" class="nav-simge-odak w-4 h-4 opacity-70"></i><span class="nav-yazi">Beceriler</span><i data-lucide="chevron-down" class="nav-ok w-3.5 h-3.5 opacity-60"></i>
           </button>
           <div class="nav-dropdown hidden" role="menu">
             <button type="button" role="menuitem" data-nav-tab="listening" data-nav-style="menu" class="nav-menu-item"><i data-lucide="headphones" class="w-4 h-4"></i><span>Dinleme</span></button>
@@ -148,11 +148,11 @@
           </div>
         </div>
 
-        <button type="button" data-nav-tab="konusma" data-nav-style="top" class="top-nav-link"><i data-lucide="message-circle" class="w-4 h-4 opacity-70"></i>Konuşma Pratiği</button>
+        <button type="button" data-nav-tab="konusma" data-nav-style="top" class="top-nav-link" title="Konuşma Pratiği"><i data-lucide="message-circle" class="w-4 h-4 opacity-70"></i><span class="nav-yazi">Konuşma Pratiği</span></button>
 
         <div class="relative flex" data-nav-group="flashcards practice">
           <button type="button" class="top-nav-link" data-nav-group-btn aria-haspopup="true" aria-expanded="false">
-            Kelime <i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-60"></i>
+            <i data-lucide="book-open" class="nav-simge-odak w-4 h-4 opacity-70"></i><span class="nav-yazi">Kelime</span><i data-lucide="chevron-down" class="nav-ok w-3.5 h-3.5 opacity-60"></i>
           </button>
           <div class="nav-dropdown hidden" role="menu">
             <button type="button" role="menuitem" data-nav-tab="flashcards" data-nav-style="menu" class="nav-menu-item"><i data-lucide="layers" class="w-4 h-4"></i><span>Kelime kartları</span></button>
@@ -160,7 +160,7 @@
           </div>
         </div>
 
-        <button type="button" data-nav-tab="analytics" data-nav-style="top" class="top-nav-link">Analiz</button>
+        <button type="button" data-nav-tab="analytics" data-nav-style="top" class="top-nav-link" title="Analiz"><i data-lucide="bar-chart-2" class="nav-simge-odak w-4 h-4 opacity-70"></i><span class="nav-yazi">Analiz</span></button>
       </nav>
 
       <div class="flex-1"></div>
@@ -169,7 +169,7 @@
       <div class="flex items-center gap-2 shrink-0">
         <button onclick="openAuthModal()" id="header-auth-btn" class="hidden sm:flex items-center gap-2 pl-1 pr-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 transition max-w-[14rem]" title="Hesabım">
           <span class="w-7 h-7 rounded-full bg-blue-50 text-blue-700 flex items-center justify-center shrink-0"><i data-lucide="user" class="w-4 h-4"></i></span>
-          <span class="flex flex-col items-start min-w-0 leading-tight">
+          <span class="nav-hesap-yazi flex flex-col items-start min-w-0 leading-tight">
             <span id="header-user-name" class="text-xs font-bold text-slate-800 truncate max-w-[9rem]">Giriş Yap</span>
             <span id="header-profile-sub" class="text-[11px] text-slate-500 truncate max-w-[9rem]">İTÜ · B2</span>
           </span>
@@ -2527,7 +2527,7 @@
   <script src="/static/js/speaking_chat.js?v=1.4"></script>
   <script src="/static/js/writing_ai.js?v=2.3"></script>
   <script src="/static/js/announcement.js?v=1.1"></script>
-  <script src="/static/js/app.js?v=5.0"></script>
+  <script src="/static/js/app.js?v=5.4"></script>
   <script src="/static/js/league.js?v=1.2"></script>
   <script src="/static/js/placement.js?v=1.4"></script>
   <script src="/static/js/path.js?v=2.1"></script>

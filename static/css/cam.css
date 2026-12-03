@@ -231,12 +231,10 @@ html.dark .bg-white.shadow-2xl {
   background-color: var(--cam-yuzey-kip) !important;
 }
 
-/* Açılır menüler de aynı sebeple yoğun cam: 13 piksellik menü yazısı %40
-   saydam bir yüzeyde altındaki içeriğe karışıyor. Balon, çubuğun altında
-   tek başına yüzdüğü için kendi bulanıklığını da taşır. */
-.nav-dropdown,
+/* Hamburger menüsü yoğun cam: 13 piksellik menü yazısı %40 saydam bir
+   yüzeyde altındaki içeriğe karışıyor. Sayfanın üstünde tek başına yüzdüğü
+   için kendi bulanıklığını da taşır. */
 #header-menu,
-html.dark .nav-dropdown,
 html.dark #header-menu {
   background-color: var(--cam-yuzey-kip) !important;
   -webkit-backdrop-filter: var(--cam-bulanik-hafif);
@@ -244,6 +242,10 @@ html.dark #header-menu {
   border-color: var(--cam-kenar) !important;
   box-shadow: var(--cam-golge-yuksek);
 }
+
+/* Üst menü şeridi çubuğun içinde açılıyor: kendi bulanıklığı yok, zaten camın
+   üstünde duruyor. Haplerin zemini style.css'te; buraya !important yazmak
+   seçili ve üzerinde durulan halleri de ezerdi. */
 
 /* Perde: arkasındaki sayfayı siler değil, bulanıklaştırır. */
 :is(.bg-black\/50, .bg-black\/60, .bg-black\/70, .bg-slate-900\/60, .bg-slate-900\/70) {

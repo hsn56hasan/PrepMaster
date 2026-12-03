@@ -337,22 +337,28 @@ class TestQuickFixes(unittest.TestCase):
         self.assertIn(".pk-ig", css)
         self.assertIn("position: fixed", css[css.index(".pk-ig"):])
 
-    # Balon menü (03.12): üst çubuk açılır menüyü kesmemeli
-    def test_ust_cubuk_acilir_menuyu_kesmiyor(self):
+    # Şerit menü (03.12): seçenekler çubuğun içinde, açılan grubun yanında açılır
+    def test_ust_menu_seridi_cubugun_icinde_aciliyor(self):
         cam = (BASE_DIR / "static" / "css" / "cam.css").read_text(encoding="utf-8")
         stil = (BASE_DIR / "static" / "css" / "style.css").read_text(encoding="utf-8")
         js = (BASE_DIR / "static" / "js" / "app.js").read_text(encoding="utf-8")
-        # Çubuğun kendi bloğunda overflow kısıtlaması olmamalı: menü dışarı taşarak açılıyor
+        html = (BASE_DIR / "static" / "index.html").read_text(encoding="utf-8")
+        # Çubuğun kendi bloğunda overflow kısıtlaması olmamalı
         blok = re.search(r"#app-top-navbar\s*\{([^}]*)\}", cam)
         self.assertIsNotNone(blok, "cam.css içinde #app-top-navbar bloğu yok")
         self.assertNotIn("overflow", blok.group(1))
-        # Menü balon gibi yüzsün: mutlak konum, kapanırken de canlansın
-        kural = stil[stil.index(".nav-dropdown"):]
-        self.assertIn("position: absolute", kural[:400])
-        self.assertIn("allow-discrete", stil)
-        self.assertIn("@starting-style", stil)
-        # Yeri açılırken ölçülüyor; çubuğun ikinci satırı ekrana göre büyüyüp küçülüyor
-        self.assertIn("konumlaNavBalonu", js)
+        # Şerit satır içi açılır: mutlak konumlanan eski balon geri gelmemeli
+        kural = stil[stil.index(".nav-dropdown {"):]
+        self.assertIn("display: flex", kural[:400])
+        self.assertNotIn("position: absolute", kural[:400])
+        # Odak kipi: açık grubun dışındaki bağlantılar yazılarını içeri çeker
+        self.assertIn(".nav-odakli", stil)
+        self.assertIn(".nav-yazi", stil)
+        self.assertIn('class="nav-yazi"', html)
+        # Genişlik açılırken ölçülüyor; seçenek adları ve ekran boyu değişken
+        self.assertIn("olcNavSeridi", js)
+        self.assertIn("isaretleNavOdak", js)
+        self.assertIn("nav-odakli", js)
 
 
 if __name__ == "__main__":

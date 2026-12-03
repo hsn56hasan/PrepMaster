@@ -3328,24 +3328,56 @@ window.toggleHeaderMenu = toggleHeaderMenu;
 window.closeHeaderMenu = closeHeaderMenu;
 
 // ---------------- ÜST MENÜ AÇILIR GRUPLARI (Sınavlar, Beceriler, Kelime) ----------------
+// Seçenekler çubuğun altına inmiyor, çubuğun İÇİNDE açılıyor: açılan grubun
+// yanında bir şerit beliriyor, diğer bağlantılar yazılarını içeri çekip
+// baloncuğa dönüşerek yer açıyor. Odak kipini çubuğun kendi sınıfı taşır.
+function isaretleNavOdak() {
+  const cubuk = document.getElementById("app-top-navbar");
+  if (!cubuk) return;
+  const acik = !!cubuk.querySelector("[data-nav-group] .nav-dropdown:not(.hidden)");
+  cubuk.classList.toggle("nav-odakli", acik);
+}
+
+function kapatNavSeridi(menu, btn) {
+  if (menu) {
+    // Genişlik satır içi yazıldığı için sıfırı da satır içi yazmak gerekiyor;
+    // yoksa stil dosyasındaki 0 değerini satır içi değer eziyor.
+    menu.style.maxWidth = "0px";
+    menu.classList.add("hidden");
+  }
+  if (btn) {
+    btn.classList.remove("nav-acik");
+    btn.setAttribute("aria-expanded", "false");
+  }
+}
+
 function closeNavDropdowns(except) {
   document.querySelectorAll("[data-nav-group]").forEach(group => {
     if (group === except) return;
-    const menu = group.querySelector(".nav-dropdown");
-    const btn = group.querySelector("[data-nav-group-btn]");
-    if (menu) menu.classList.add("hidden");
-    if (btn) btn.setAttribute("aria-expanded", "false");
+    kapatNavSeridi(group.querySelector(".nav-dropdown"), group.querySelector("[data-nav-group-btn]"));
   });
+  isaretleNavOdak();
 }
-// Balon üst çubuğun TAMAMININ altında açılsın. Çubuğun ikinci satırı (kur
-// seçici, okul, hızlı eylemler) ekrana göre büyüyüp küçüldüğü için yüksekliği
-// CSS'e sabit yazmak yerine açılırken ölçüyoruz.
-function konumlaNavBalonu(group, menu) {
-  const cubuk = group.closest("#app-top-navbar");
-  if (!cubuk) return;
-  const g = group.getBoundingClientRect();
-  const c = cubuk.getBoundingClientRect();
-  menu.style.top = Math.round(c.bottom - g.top + 10) + "px";
+
+// Şeridin genişliği sabit yazılamaz: seçenek adları ve ekran boyu değişken.
+// Açarken içeriği ölçüyoruz, böylece açılış ve kapanış aynı mesafeyi yürüyor.
+// Ölçü AÇIK haldeyken alınmalı: kapalıyken iç boşluk sıfıra iniyor ve şerit
+// kendi dolgusu kadar dar çıkıyor. max-width kenarlık kutusunu sınırladığı
+// için çerçeve payı (offsetWidth - clientWidth) da ekleniyor.
+function olcNavSeridi(menu) {
+  menu.style.maxWidth = "none";
+  return Math.ceil(menu.scrollWidth + (menu.offsetWidth - menu.clientWidth)) + 1;
+}
+
+function acNavSeridi(menu, btn) {
+  menu.classList.remove("hidden");
+  const genislik = olcNavSeridi(menu);
+  // Geçiş sıfırdan başlasın: ölçüden sonra sıfırı yazıp tarayıcıya saydırıyoruz.
+  menu.style.maxWidth = "0px";
+  void menu.offsetWidth;
+  menu.style.maxWidth = genislik + "px";
+  btn.classList.add("nav-acik");
+  btn.setAttribute("aria-expanded", "true");
 }
 
 document.addEventListener("click", (ev) => {
@@ -3353,18 +3385,20 @@ document.addEventListener("click", (ev) => {
   if (btn) {
     const group = btn.closest("[data-nav-group]");
     const menu = group.querySelector(".nav-dropdown");
-    const open = menu.classList.contains("hidden");
+    const acilacak = menu.classList.contains("hidden");
     closeNavDropdowns(group);
-    // Yeri sınıf değişmeden önce yazılmalı; yoksa balon yanlış noktadan açılıyor.
-    if (open) konumlaNavBalonu(group, menu);
-    menu.classList.toggle("hidden", !open);
-    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (acilacak) acNavSeridi(menu, btn);
+    else kapatNavSeridi(menu, btn);
+    isaretleNavOdak();
     return;
   }
   if (!(ev.target.closest && ev.target.closest(".nav-dropdown"))) closeNavDropdowns();
 });
-// Ekran boyu değişince ölçü eskir; açık balonu kapatmak en temizi.
-window.addEventListener("resize", () => closeNavDropdowns());
+// Ekran boyu değişince ölçü eskiyor: açık şeridi yeniden ölçmek yeterli.
+window.addEventListener("resize", () => {
+  const menu = document.querySelector("[data-nav-group] .nav-dropdown:not(.hidden)");
+  if (menu) menu.style.maxWidth = olcNavSeridi(menu) + "px";
+});
 document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape") closeNavDropdowns();
 });
