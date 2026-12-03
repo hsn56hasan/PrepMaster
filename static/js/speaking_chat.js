@@ -1,4 +1,4 @@
-// PrepKampüs — KONUŞAN YAPAY ZEKA (konuşma alıştırması) v1.0
+// PrepKampüs — KONUŞAN YAPAY ZEKA (konuşma alıştırması) v1.4 — kendi sekmesi, yalnız yazı
 //
 // Döngü: öğrenci mikrofona konuşur -> tarayıcı sesi metne çevirir (SpeechRecognition)
 // -> sunucu -> EVREN -> tarayıcı robotun yanıtını seslendirir (speechSynthesis).
@@ -48,6 +48,29 @@ function kcYetenekleriOlc() {
   kcDurum.sesDestegi = typeof window.speechSynthesis !== "undefined";
 }
 
+// ---------------- yapay zekanın hali (yalnızca yazı) ----------------
+//
+// EKRANDA ROBOT YOK. Konuşan bir yüz (3B model ya da SVG silüeti) denendi ve kaldırıldı:
+// Öğrencinin ekranda takip etmesi gereken şey kendi dökümü ve mikrofon düğmesi; hareketli
+// bir yüz bunların ikisinden de dikkat alıyordu. Bilgi olarak taşıdığı tek şey SIRANIN
+// KİMDE olduğuydu, o da aşağıdaki durum satırında yazıyor.
+
+const KC_HAL_YAZISI = {
+  konusuyor: "Yapay zeka konuşuyor",
+  dinliyor: "Seni dinliyor",
+  dusunuyor: "Düşünüyor",
+  bos: "Hazır",
+};
+
+/// Panelin durum satırı: "bos" | "konusuyor" | "dinliyor" | "dusunuyor".
+function kcHaliYaz(hal) {
+  const el = kcEl("kc-hal");
+  if (!el) return;
+  const yazi = KC_HAL_YAZISI[hal] || KC_HAL_YAZISI.bos;
+  el.dataset.hal = KC_HAL_YAZISI[hal] ? hal : "bos";
+  el.innerText = yazi;
+}
+
 // Robotun konuşması. Öğrenci konuşmaya başlayınca kesilir: üst üste konuşmasınlar.
 function kcSeslendir(metin) {
   if (!kcDurum.sesDestegi || !metin) return;
@@ -56,8 +79,13 @@ function kcSeslendir(metin) {
     const u = new SpeechSynthesisUtterance(metin);
     u.lang = "en-US";
     u.rate = 0.95;
+    u.onstart = () => kcHaliYaz("konusuyor");
+    u.onend = () => kcHaliYaz("bos");
+    u.onerror = () => kcHaliYaz("bos");
     window.speechSynthesis.speak(u);
-  } catch (_) {}
+  } catch (_) {
+    kcHaliYaz("bos");
+  }
 }
 
 function kcSesiKes() {
@@ -67,42 +95,55 @@ function kcSesiKes() {
 
 // ---------------- ekran ----------------
 
+// Konuşma KENDİ PANELİNDE açılıyor: sekmenin içine gömülü değil, tam ekran bir katman.
+// Tam deneme sınavıyla aynı desen (static/js/full_exam.js): body'ye eklenen `fixed inset-0`
+// katman + sayfa kaydırmasının kapatılması. Sebebi: konuşma sırasında ekranda dökümden,
+// durum satırından ve mikrofon düğmesinden başka bir şey olmamalı; sekme menüsü ve kenar
+// içerik dikkat dağıtıyor ve mikrofon düğmesi katlanan sayfada kayboluyordu.
+// Katmanı açan yer artık KENDİ sekmesi: "Konuşma Pratiği" (tab-content-konusma).
+const KC_KATMAN_ID = "konusma-overlay";
+
+function kcKatman() { return kcEl(KC_KATMAN_ID); }
+
 function kcGorunumAc() {
-  ["speaking-hub-view", "speaking-runner-view"].forEach((id) => {
-    const el = kcEl(id);
-    if (el) el.classList.add("hidden");
-  });
-  const k = kcEl("speaking-chat-view");
-  if (k) k.classList.remove("hidden");
+  kcGorunumKapat(false);
+  const o = document.createElement("div");
+  o.id = KC_KATMAN_ID;
+  o.className = "fixed inset-0 z-50 bg-slate-50 dark:bg-slate-950 overflow-y-auto";
+  document.body.appendChild(o);
+  document.body.style.overflow = "hidden";
+  return o;
 }
 
-function kcGorunumKapat() {
-  kcSesiKes();
-  kcDinlemeyiDurdur();
-  if (kcDurum.timer) clearTimeout(kcDurum.timer);
-  kcDurum.timer = null;
-  kcDurum.oturum = null;
-  const k = kcEl("speaking-chat-view");
-  if (k) k.classList.add("hidden");
-  const h = kcEl("speaking-hub-view");
-  if (h) h.classList.remove("hidden");
+function kcGorunumKapat(temizle = true) {
+  if (temizle) {
+    kcSesiKes();
+    kcDinlemeyiDurdur();
+    if (kcDurum.timer) clearTimeout(kcDurum.timer);
+    kcDurum.timer = null;
+    kcDurum.oturum = null;
+  }
+  const o = kcKatman();
+  if (o) o.remove();
+  document.body.style.overflow = "";
 }
 
 function kcIskelet() {
-  const k = kcEl("speaking-chat-view");
+  const k = kcKatman() || kcGorunumAc();
   if (!k) return;
   const kipAdi = kcDurum.kip === "exam" ? "Sınav provası" : "Serbest sohbet";
   const gorevBaslik = kcDurum.gorev ? kcEsc(kcDurum.gorev.title || "") : "";
   k.innerHTML = `
-    <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm space-y-5">
-      <div class="flex items-center justify-between pb-4 border-b border-slate-100 flex-wrap gap-2">
+    <div class="max-w-3xl mx-auto p-4 sm:p-6">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800 flex-wrap gap-2">
         <div>
           <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">${kcEsc(kipAdi)}</span>
-          <h3 class="text-lg font-extrabold text-slate-800">Konuşan yapay zeka</h3>
+          <h3 class="text-lg font-extrabold text-slate-800 dark:text-white">Konuşan yapay zeka</h3>
           ${gorevBaslik ? `<p class="text-[11px] text-slate-500 mt-0.5">${gorevBaslik}</p>` : ""}
         </div>
         <div class="flex items-center gap-3">
-          <span id="kc-tur-rozeti" class="px-3 py-1 bg-slate-100 text-slate-600 border border-slate-200 rounded-full text-xs font-bold">
+          <span id="kc-tur-rozeti" class="px-3 py-1 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-full text-xs font-bold">
             0 / ${kcDurum.azamiTur} tur
           </span>
           <button type="button" onclick="kcCik()" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl transition" title="Kapat">
@@ -111,10 +152,15 @@ function kcIskelet() {
         </div>
       </div>
 
+      <div class="flex items-center justify-center">
+        <span id="kc-hal" data-hal="bos" role="status" aria-live="polite"
+              class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">Hazır</span>
+      </div>
+
       ${kcDurum.gorev && kcDurum.gorev.instructions_tr ? `
-      <div class="p-4 bg-indigo-50/50 rounded-2xl border border-indigo-100">
+      <div class="p-4 bg-indigo-50/50 dark:bg-slate-800 rounded-2xl border border-indigo-100 dark:border-slate-800">
         <span class="text-[11px] font-bold text-indigo-700 uppercase tracking-wider block mb-1">Görev</span>
-        <p class="text-xs text-slate-700 leading-relaxed">${kcEsc(kcDurum.gorev.instructions_tr)}</p>
+        <p class="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">${kcEsc(kcDurum.gorev.instructions_tr)}</p>
       </div>` : ""}
 
       <div id="kc-durum-satiri" role="status" aria-live="polite" class="hidden p-3 rounded-2xl text-xs font-bold"></div>
@@ -123,24 +169,25 @@ function kcIskelet() {
       <div id="kc-dokum" class="space-y-3 max-h-80 overflow-y-auto p-1" aria-live="polite"></div>
 
       <!-- Öğrencinin o anda tanınan sözü -->
-      <div id="kc-canli" class="hidden p-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-500 italic"></div>
+      <div id="kc-canli" class="hidden p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-2xl text-xs text-slate-500 dark:text-slate-300 italic"></div>
 
       <!-- Konuşma tanıma yoksa yazarak gönderme -->
       <div id="kc-yazma" class="hidden space-y-2">
         <label for="kc-metin" class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Söylediğini yaz</label>
-        <textarea id="kc-metin" rows="3" maxlength="2000" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="I think public transport in Istanbul..."></textarea>
+        <textarea id="kc-metin" rows="3" maxlength="2000" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs text-slate-800 dark:text-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="I think public transport in Istanbul..."></textarea>
       </div>
 
       <div class="flex items-center justify-between gap-3 flex-wrap pt-2">
         <button type="button" id="kc-mikrofon" onclick="kcMikrofon()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-indigo-500/25 transition flex items-center gap-2">
           <i data-lucide="mic" class="w-4 h-4"></i> <span id="kc-mikrofon-yazi">Konuşmaya başla</span>
         </button>
-        <button type="button" id="kc-bitir" onclick="kcBitir()" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition flex items-center gap-2">
+        <button type="button" id="kc-bitir" onclick="kcBitir()" class="px-5 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-bold text-xs rounded-xl transition flex items-center gap-2">
           <i data-lucide="square-check" class="w-4 h-4"></i> Bitir ve puanla
         </button>
       </div>
 
-      <div id="kc-sonuc" class="hidden pt-6 border-t border-slate-200 space-y-4"></div>
+      <div id="kc-sonuc" class="hidden pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4"></div>
+    </div>
     </div>`;
   if (window.lucide) window.lucide.createIcons();
   if (!kcDurum.tanimaDestegi) {
@@ -178,9 +225,9 @@ function kcBalon(rol, metin) {
   div.className = robot ? "flex justify-start" : "flex justify-end";
   div.innerHTML = `
     <div class="max-w-md p-3 rounded-2xl text-xs leading-relaxed ${robot
-      ? "bg-indigo-50 border border-indigo-100 text-slate-800"
-      : "bg-slate-800 text-white"}">
-      <span class="block text-[10px] font-bold uppercase tracking-wider mb-1 ${robot ? "text-indigo-600" : "text-slate-400"}">${robot ? "Yapay zeka" : "Sen"}</span>
+      ? "bg-indigo-50 dark:bg-slate-800 border border-indigo-100 dark:border-slate-700 text-slate-800 dark:text-slate-100"
+      : "bg-slate-800 dark:bg-indigo-600 text-white"}">
+      <span class="block text-[10px] font-bold uppercase tracking-wider mb-1 ${robot ? "text-indigo-600 dark:text-indigo-300" : "text-slate-400 dark:text-indigo-100"}">${robot ? "Yapay zeka" : "Sen"}</span>
       ${kcEsc(metin)}
     </div>`;
   d.appendChild(div);
@@ -217,10 +264,26 @@ function kcTanimaKur() {
     }
   };
   t.onerror = (e) => {
+    const hata = (e && e.error) || "";
     // "no-speech" ve "aborted" olagan: kullanici konusmadi ya da biz durdurduk.
-    if (e && e.error && !["no-speech", "aborted"].includes(e.error)) {
-      kcNot("uyari", "Mikrofon dinlenemedi: " + e.error + ". Tarayıcı mikrofon iznini kontrol et.");
+    if (!hata || ["no-speech", "aborted"].includes(hata)) return;
+    // KALICI hatalar: mikrofon izni yok ya da ses yakalanamiyor. Bu durumda dinlemeyi
+    // BIRAKMAK gerekiyor; yoksa robot "seni dinliyor" diyip bekliyor, dugme "Bitirdim,
+    // gonder" yaziyor ve ogrenci bos bir mikrofona konusuyor.
+    const kaliciHatalar = ["not-allowed", "service-not-allowed", "audio-capture"];
+    if (kaliciHatalar.includes(hata)) {
+      kcDinlemeyiDurdur();
+      kcDurum.tanimaDestegi = false;
+      const y = kcEl("kc-yazma");
+      if (y) y.classList.remove("hidden");
+      const m = kcEl("kc-mikrofon-yazi");
+      if (m) m.innerText = "Gönder";
+      kcNot("uyari", hata === "not-allowed" || hata === "service-not-allowed"
+        ? "Mikrofon izni verilmedi. Tarayıcı adres çubuğundaki kilit simgesinden izni açabilir ya da söylediğini yazarak gönderebilirsin."
+        : "Mikrofona ulaşılamadı. Başka bir uygulama kullanıyor olabilir; söylediğini yazarak da gönderebilirsin.");
+      return;
     }
+    kcNot("uyari", "Mikrofon dinlenemedi: " + hata + ". Tekrar deneyebilirsin.");
   };
   t.onend = () => {
     // continuous=true olsa bile tarayici kendiliginden bitirebiliyor; dinlemeye devam
@@ -238,6 +301,7 @@ function kcDinlemeyiBaslat() {
   kcDurum.biriken = "";
   kcDurum.dinliyor = true;
   kcSesiKes();  // robot konusuyorsa kesilsin, ustune konusmasinlar
+  kcHaliYaz("dinliyor");
   try { kcDurum.tanima.start(); } catch (_) {}
   const b = kcEl("kc-mikrofon");
   const y = kcEl("kc-mikrofon-yazi");
@@ -252,6 +316,7 @@ function kcDinlemeyiBaslat() {
 }
 
 function kcDinlemeyiDurdur() {
+  if (kcDurum.dinliyor) kcHaliYaz("bos");
   kcDurum.dinliyor = false;
   if (kcDurum.tanima) {
     try { kcDurum.tanima.stop(); } catch (_) {}
@@ -319,6 +384,7 @@ async function kcTurGonder(metin) {
   kcDurum.gonderiliyor = true;
   kcBalon("ogrenci", soz);
   kcNotuGizle();
+  kcHaliYaz("dusunuyor");
   try {
     const res = await fetch("/api/speaking/chat/turn", {
       method: "POST",
@@ -327,6 +393,7 @@ async function kcTurGonder(metin) {
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) {
+      kcHaliYaz("bos");
       kcNot("uyari", (d && typeof d.detail === "string") ? d.detail : "Yanıt alınamadı.");
       return;
     }
@@ -341,6 +408,7 @@ async function kcTurGonder(metin) {
       kcNot("info", "Tur sınırına ulaştın. Şimdi konuşmayı bitirip puanını alabilirsin.");
     }
   } catch (_) {
+    kcHaliYaz("bos");
     kcNot("hata", "Bağlantı koptu. Tekrar dene.");
   } finally {
     kcDurum.gonderiliyor = false;
@@ -373,6 +441,7 @@ async function kcBitir() {
   kcSesiKes();
   const b = kcEl("kc-bitir");
   if (b) b.disabled = true;
+  kcHaliYaz("dusunuyor");
   kcNot("info", "Konuşman puanlanıyor...");
   try {
     const res = await fetch(`/api/speaking/chat/${encodeURIComponent(kcDurum.oturum)}/finish`, {
@@ -513,6 +582,7 @@ function kcSonucCiz(d) {
       </button>
     </div>`;
   kutu.classList.remove("hidden");
+  kcHaliYaz("bos");
   kcNotuGizle();
   const m = kcEl("kc-mikrofon");
   if (m) m.disabled = true;
@@ -528,6 +598,7 @@ function kcSonucCiz(d) {
 
 function kcCik() {
   kcGorunumKapat();
+  // Panel kapanirken hub'i tazele: ogrenci gunluk hakkini harcamis olabilir.
   if (window.loadSpeakingHub) window.loadSpeakingHub();
 }
 

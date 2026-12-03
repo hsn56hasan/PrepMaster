@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>PrepKampüs robot</title>
+<!--
+  3B konuşan robot, mobil uygulamanın WebView'i içinde.
+
+  Robotun KENDİSİ web ile AYNI dosyada (robot3d.js); bu sayfa yalnızca onu kurup Flutter'dan
+  gelen komutları iletiyor. Kaynak static/js/robot3d.js; buradaki kopya
+  scripts/sync_mobile_assets.py ile tazeleniyor, elle düzenlenmez.
+
+  Flutter -> sayfa:  window.pkHal("konusuyor") / window.pkVizem("a")
+  Sayfa -> Flutter:  PKRobotKanal.postMessage("hazir" | "webgl-yok")
+
+  İnternet GEREKMEZ: three.js ve robot3d.js uygulamanın içinden yükleniyor.
+-->
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%; background: transparent; overflow: hidden;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  #tuval { display: block; width: 100%; height: 100%; }
+  /* WebGL yoksa robot yerine bu yazı görünür; ekran boş kalmasın. */
+  #yedek {
+    display: none; height: 100%; align-items: center; justify-content: center;
+    font: 600 12px -apple-system, Roboto, sans-serif; color: #64748B; text-align: center;
+    padding: 0 16px;
+  }
+</style>
+</head>
+<body>
+<canvas id="tuval"></canvas>
+<div id="yedek">Bu cihazda 3B görüntü açılamadı; konuşma yine çalışıyor.</div>
+<script src="three.min.js"></script>
+<script src="robot3d.js"></script>
+<script>
+(function () {
+  var tuval = document.getElementById("tuval");
+  var robot = null;
+
+  function bildir(mesaj) {
+    try {
+      if (window.PKRobotKanal && window.PKRobotKanal.postMessage) {
+        window.PKRobotKanal.postMessage(mesaj);
+      }
+    } catch (e) {}
+  }
+
+  function olcuVer() {
+    if (!robot) return;
+    robot.olcuAyarla(window.innerWidth, window.innerHeight);
+  }
+
+  try {
+    robot = window.PKRobot && window.PKRobot.kur(tuval, {
+      genislik: window.innerWidth, yukseklik: window.innerHeight,
+    });
+  } catch (e) {
+    robot = null;
+  }
+
+  if (!robot) {
+    tuval.style.display = "none";
+    document.getElementById("yedek").style.display = "flex";
+    bildir("webgl-yok");
+  } else {
+    window.addEventListener("resize", olcuVer);
+    bildir("hazir");
+  }
+
+  // Flutter'ın çağırdığı iki işlev. Robot kurulamadıysa sessizce yutuluyor: konuşma
+  // akışı 3B görüntüye BAĞLI DEĞİL, yalnızca onu süslüyor.
+  window.pkHal = function (hal) { if (robot) robot.hal(hal); };
+  window.pkVizem = function (v) { if (robot) robot.vizem(v); };
+})();
+</script>
+</body>
+</html>

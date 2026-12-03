@@ -80,6 +80,33 @@ class TestQuickFixes(unittest.TestCase):
             shipped = json.loads((BASE_DIR / "mobile" / "assets" / "data" / name).read_text(encoding="utf-8"))
             self.assertEqual(shipped, free, name)
 
+    def test_konusma_pratigi_kendi_sekmesinde_ve_yalniz_yazi(self):
+        """Konuşan yapay zeka KENDİ sekmesinde ve ekranda robot YOK.
+
+        İki karar birden tutuluyor:
+          1. Pratik, Konuşma sekmesinin içindeki bir kutu değil; kendi sekmesi var
+             (tab-content-konusma) ve üst menüyle alt çubuktan açılıyor. Sekme adı
+             app.js'teki `tabs` dizisinde yoksa düğme hiçbir şey açmaz: sessiz bir kırık.
+          2. Ekranda konuşan bir yüz (3B model ya da SVG silüeti) YOK; panelde yazı,
+             durum satırı ve mikrofon düğmesi var. Robot denendi ve kaldırıldı; kalıntı
+             bir betik etiketi sayfaya boş yere üç megabayt yükler.
+        """
+        html = (BASE_DIR / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="tab-content-konusma"', html, "konuşma pratiği sekmesi yok")
+        self.assertIn('data-nav-tab="konusma"', html, "menüde konuşma pratiği düğmesi yok")
+        for betik in ("robot3d.js", "three.min.js"):
+            self.assertNotIn(betik, html, f"{betik} hala sayfaya yükleniyor")
+
+        app_js = (BASE_DIR / "static" / "js" / "app.js").read_text(encoding="utf-8")
+        tabs_satiri = [s for s in app_js.splitlines() if "const tabs = [" in s]
+        self.assertTrue(tabs_satiri, "app.js'te tabs dizisi bulunamadı")
+        self.assertIn("'konusma'", tabs_satiri[0], "konusma sekmesi switchTab listesinde yok")
+
+        sohbet = (BASE_DIR / "static" / "js" / "speaking_chat.js").read_text(encoding="utf-8")
+        for iz in ("PKRobot", "kc-robot", "KC_VIZEM"):
+            self.assertNotIn(iz, sohbet, f"konuşma panelinde robot kalıntısı: {iz}")
+        self.assertIn("kcHaliYaz", sohbet, "durum satırı işlevi yok")
+
     # #3 Sahte fatura bilgisi yok
     def test_payment_summary_is_not_a_fake_invoice(self):
         r = db.generate_gib_receipt()

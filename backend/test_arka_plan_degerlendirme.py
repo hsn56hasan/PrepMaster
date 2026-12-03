@@ -646,7 +646,7 @@ class TestIstemciDosyalari(_Temel):
         öğrenciye hiç ulaşmaz."""
         s = self._oku("static/index.html")
         self.assertIn("writing_ai.js?v=2.3", s)
-        self.assertIn("full_exam.js?v=1.1", s)
+        self.assertIn("full_exam.js?v=1.2", s)
         self.assertIn("admin_panel.js?v=1.6", self._oku("static/admin.html"))
 
 

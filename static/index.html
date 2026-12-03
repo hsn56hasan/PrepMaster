@@ -145,6 +145,8 @@
           </div>
         </div>
 
+        <button type="button" data-nav-tab="konusma" data-nav-style="top" class="top-nav-link"><i data-lucide="message-circle" class="w-4 h-4 opacity-70"></i>Konuşma Pratiği</button>
+
         <div class="relative flex" data-nav-group="flashcards practice">
           <button type="button" class="top-nav-link" data-nav-group-btn aria-haspopup="true" aria-expanded="false">
             Kelime <i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-60"></i>
@@ -500,27 +502,25 @@
             <!-- JS loadSpeakingHub() ile dolacak -->
           </div>
 
-          <!-- Konuşan yapay zeka: iki kip -->
-          <div class="p-5 bg-indigo-50 border border-indigo-200 rounded-3xl space-y-3">
-            <div class="flex items-start gap-3">
-              <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                <i data-lucide="message-circle" class="w-5 h-5"></i>
-              </div>
-              <div class="min-w-0">
-                <div class="text-sm font-extrabold text-slate-800">Konuşan yapay zeka ile pratik</div>
-                <p class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                  Mikrofona konuş, yapay zeka seni dinleyip İngilizce karşılık verir ve soru sorar. Sonunda akıcılık, telaffuz, kelime ve dilbilgisi puanını alırsın. Sesin sunucuya gönderilmez; yalnızca metne çevrilmiş hali işlenir.
-                </p>
-              </div>
+          <!-- Konuşan yapay zeka ARTIK KENDİ SEKMESİNDE (Konuşma Pratiği). Burada yalnızca
+               bir yönlendirme var: Seçili görevle prova yapmak isteyen oradan da başlar. -->
+          <div class="p-4 bg-indigo-50 dark:bg-slate-900 border border-indigo-200 dark:border-slate-800 rounded-2xl flex items-center gap-3 flex-wrap">
+            <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="message-circle" class="w-4 h-4"></i>
             </div>
-            <div class="flex items-center gap-3 flex-wrap">
-              <button type="button" onclick="kcBaslat('exam', (window.speakingState &amp;&amp; window.speakingState.currentTask &amp;&amp; window.speakingState.currentTask.id) || null)" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-indigo-500/25 transition flex items-center gap-2">
-                <i data-lucide="graduation-cap" class="w-4 h-4"></i> Sınav provası
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-extrabold text-slate-800 dark:text-white">Konuşan yapay zeka ile pratik</div>
+              <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                Mikrofona konuş, yapay zeka karşılık verip soru sorar. Artık kendi sekmesinde: Konuşma Pratiği.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" onclick="switchTab('konusma')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-2">
+                <i data-lucide="arrow-right" class="w-4 h-4"></i> Konuşma Pratiği
               </button>
-              <button type="button" onclick="kcBaslat('chat', null)" class="px-5 py-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold text-xs rounded-xl transition flex items-center gap-2">
-                <i data-lucide="coffee" class="w-4 h-4"></i> Serbest sohbet
+              <button type="button" onclick="kcBaslat('exam', (window.speakingState &amp;&amp; window.speakingState.currentTask &amp;&amp; window.speakingState.currentTask.id) || null)" class="px-4 py-2 bg-white dark:bg-slate-800 hover:bg-slate-50 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs rounded-xl transition flex items-center gap-2">
+                <i data-lucide="graduation-cap" class="w-4 h-4"></i> Seçili görevle prova
               </button>
-              <span class="text-[11px] text-slate-500">Chrome ve Edge'de mikrofonla, diğer tarayıcılarda yazarak</span>
             </div>
           </div>
 
@@ -529,8 +529,6 @@
           </div>
         </div>
 
-        <!-- Konuşan yapay zeka ekranı (JS speaking_chat.js doldurur) -->
-        <div id="speaking-chat-view" class="hidden space-y-6"></div>
 
         <!-- Runner View (Canlı Mülakat Ekranı) -->
         <div id="speaking-runner-view" class="hidden space-y-6">
@@ -620,6 +618,63 @@
             </div>
 
           </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB: KONUŞMA PRATİĞİ =================
+           Konuşan yapay zeka KENDİ SEKMESİNDE. Önce Konuşma (speaking) sekmesinin içinde
+           bir kutuydu; orada mülakat görevlerinin arasında kayboluyordu ve öğrenciler
+           bulamıyordu. Pratiğin kendisi tam ekran bir katmanda açılıyor (speaking_chat.js).
+           Ekranda robot YOK: yalnızca yazı, durum satırı ve mikrofon düğmesi. -->
+      <section id="tab-content-konusma" class="hidden space-y-6">
+        <div class="bg-gradient-to-r from-emerald-900 via-slate-900 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
+          <div class="max-w-2xl relative z-10">
+            <span class="px-3 py-1 bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 rounded-full text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 mb-3">
+              <i data-lucide="message-circle" class="w-3.5 h-3.5 text-emerald-200"></i> Konuşan Yapay Zeka
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">
+              Konuşma Pratiği
+            </h2>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Mikrofona konuş, yapay zeka seni dinleyip İngilizce karşılık verir ve soru sorar. Sonunda akıcılık, telaffuz, kelime ve dilbilgisi puanını alırsın. Sesin sunucuya gönderilmez; yalnızca metne çevrilmiş hali işlenir.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl space-y-3 shadow-sm">
+            <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+              <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+            </div>
+            <div class="text-sm font-extrabold text-slate-800 dark:text-white">Sınav provası</div>
+            <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              Yapay zeka sınav görevlisi gibi davranır: Görevi verir, takip soruları sorar ve sözünü uzatmanı ister. Seçili üniversitenin ve seviyenin formatına göre ilerler.
+            </p>
+            <button type="button" onclick="kcBaslat('exam', (window.speakingState &amp;&amp; window.speakingState.currentTask &amp;&amp; window.speakingState.currentTask.id) || null)" class="w-full px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-indigo-500/25 transition flex items-center justify-center gap-2">
+              <i data-lucide="play" class="w-4 h-4"></i> Prova yap
+            </button>
+          </div>
+
+          <div class="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl space-y-3 shadow-sm">
+            <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+              <i data-lucide="coffee" class="w-5 h-5"></i>
+            </div>
+            <div class="text-sm font-extrabold text-slate-800 dark:text-white">Serbest sohbet</div>
+            <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              Günlük konularda rahat bir konuşma: Yapay zeka sorular sorar, sen cevaplarsın. Puan yine en sonda verilir, ama sınav baskısı yoktur.
+            </p>
+            <button type="button" onclick="kcBaslat('chat', null)" class="w-full px-5 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-50 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs rounded-xl transition flex items-center justify-center gap-2">
+              <i data-lucide="play" class="w-4 h-4"></i> Sohbete başla
+            </button>
+          </div>
+        </div>
+
+        <div class="p-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
+          <ul class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed space-y-1">
+            <li><strong>Mikrofon:</strong> Chrome ve Edge'de sesin tarayıcıda metne çevrilir. Firefox ve Safari'de söylediğini yazarak gönderirsin; pratik yine çalışır.</li>
+            <li><strong>Gizlilik:</strong> Ses kaydı sunucuya hiç gitmez, yalnızca metin gider.</li>
+            <li><strong>Üniversiteye özel prova:</strong> Konuşma sekmesinden bir görev seçip provaya oradan da başlayabilirsin.</li>
+          </ul>
         </div>
       </section>
 
@@ -758,6 +813,12 @@
     <button data-nav-tab="speaking" class="shrink-0 min-w-[64px] flex flex-col items-center gap-1 p-2 text-slate-500 text-[10px] font-bold">
       <i data-lucide="mic" class="w-5 h-5"></i>
       <span>Konuşma</span>
+    </button>
+    <!-- "Pratik" adı ALTTAKİ ÇUBUKTA zaten soru pratiğinde kullanılıyor; konuşan yapay
+         zeka burada "Sohbet" diye geçiyor ki ikisi karışmasın. -->
+    <button data-nav-tab="konusma" class="shrink-0 min-w-[64px] flex flex-col items-center gap-1 p-2 text-slate-500 text-[10px] font-bold">
+      <i data-lucide="message-circle" class="w-5 h-5"></i>
+      <span>Sohbet</span>
     </button>
     <button data-nav-tab="analytics" class="shrink-0 min-w-[64px] flex flex-col items-center gap-1 p-2 text-slate-500 text-[10px] font-bold">
       <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
@@ -2455,11 +2516,11 @@
   <script src="/static/js/auth_fetch.js?v=2.2"></script>
   <script src="/static/js/flashcards.js?v=2.0"></script>
   <script src="/static/js/exam.js?v=2.3"></script>
-  <script src="/static/js/full_exam.js?v=1.1"></script>
+  <script src="/static/js/full_exam.js?v=1.2"></script>
   <script src="/static/js/listening.js?v=2.6"></script>
   <script src="/static/js/reading_tasks.js?v=1.1"></script>
   <script src="/static/js/speaking.js?v=2.2"></script>
-  <script src="/static/js/speaking_chat.js?v=1.0"></script>
+  <script src="/static/js/speaking_chat.js?v=1.4"></script>
   <script src="/static/js/writing_ai.js?v=2.3"></script>
   <script src="/static/js/announcement.js?v=1.1"></script>
   <script src="/static/js/app.js?v=4.9"></script>

@@ -1,4 +1,4 @@
-// PrepKampüs — TAM DENEME SINAVI (v1.1)
+// PrepKampüs — TAM DENEME SINAVI (v1.2)
 //
 // Eski "tam deneme" düz bir çoktan seçmeli listesiydi: sunucu dinleme/yazma/konuşma da
 // gönderiyordu ama exam.js yalnızca `sections.multiple_choice` okuyup gerisini atıyordu,
@@ -43,7 +43,9 @@
     kap();
     const o = document.createElement("div");
     o.id = "full-exam-overlay";
-    o.className = "fixed inset-0 z-[80] bg-slate-50 dark:bg-slate-950 overflow-y-auto";
+    // z-[80] DERLENMEMIS bir siniftir (tailwind.css en yuksek z-50): katmanin z-index'i
+    // hic uygulanmiyordu. Sayfadaki bir z-50 ogesi sinav ekraninin onune gecebilirdi.
+    o.className = "fixed inset-0 z-50 bg-slate-50 dark:bg-slate-950 overflow-y-auto";
     document.body.appendChild(o);
     document.body.style.overflow = "hidden";
     return o;

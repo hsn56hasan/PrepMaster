@@ -256,7 +256,8 @@ function switchTab(tabName) {
   const currentLvl = window.appState.currentLevel;
 
   // Toggle visible sections
-  const tabs = ['dashboard', 'path', 'exams', 'listening', 'reading', 'speaking', 'practice', 'flashcards', 'writing', 'analytics', 'mistakes'];
+  // 'konusma': Konuşan yapay zeka ile konuşma pratiği (speaking_chat.js) KENDİ sekmesinde.
+  const tabs = ['dashboard', 'path', 'exams', 'listening', 'reading', 'speaking', 'konusma', 'practice', 'flashcards', 'writing', 'analytics', 'mistakes'];
   tabs.forEach(t => {
     const el = document.getElementById(`tab-content-${t}`);
     if (el) {
