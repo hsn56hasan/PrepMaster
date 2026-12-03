@@ -68,6 +68,29 @@
     } catch (_) { /* yerleşik liste kalır */ }
   }
 
+  function formatTr(n) {
+    return typeof n === "number" && Number.isFinite(n) ? n.toLocaleString("tr-TR") : null;
+  }
+
+  async function loadCounts() {
+    try {
+      const res = await fetch("/api/public/counts");
+      if (!res.ok) return;
+      const d = await res.json();
+      const map = [
+        ["pk-stat-unis", d.universities],
+        ["pk-stat-questions", d.questions],
+        ["pk-stat-vocab", d.vocabulary],
+        ["pk-stat-lessons", d.lessons],
+      ];
+      map.forEach(([id, val]) => {
+        const el = $(id);
+        const formatted = formatTr(val);
+        if (el && formatted) el.textContent = formatted;
+      });
+    } catch (_) { /* HTML'deki yerleşik rakamlar kalır */ }
+  }
+
   function initReveal(root) {
     // İlk ekran (hero) gözlemci beklemeden görünür; gerisi kaydırdıkça belirir
     root.querySelectorAll(".pk-hero .pk-reveal").forEach((el) => el.classList.add("is-in"));
@@ -86,6 +109,7 @@
     renderMarquee();
     renderSchools();
     loadSchools();
+    loadCounts();
     initReveal(root);
 
     const modal = $("auth-modal");

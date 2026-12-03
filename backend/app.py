@@ -1479,6 +1479,19 @@ def get_university_by_id(uni_id: str):
             return u
     raise HTTPException(status_code=404, detail="University not found")
 
+
+@app.get("/api/public/counts")
+def get_public_counts():
+    """Tanıtım sayfası rakamları için gerçek zamanlı (girişsiz) içerik sayıları."""
+    return {
+        "universities": len([u for u in universities_data if u.get("id") != "general"]),
+        "questions": len(questions_data),
+        "vocabulary": len(vocabulary_data),
+        "lessons": len(lesson_path.topics),
+        "listening": len(listening_data),
+        "speaking": len(speaking_data),
+    }
+
 @app.get("/api/profile")
 def get_user_profile(request: Request):
     profile = get_profile(_current_user_id(request))
