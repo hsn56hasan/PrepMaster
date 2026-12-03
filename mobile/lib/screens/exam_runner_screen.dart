@@ -7,6 +7,7 @@ import '../models/university.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import 'exam_result_screen.dart';
+import '../theme/cam.dart';
 
 class ExamRunnerScreen extends StatefulWidget {
   final List<Question> questions;
@@ -549,7 +550,7 @@ class _ExamRunnerScreenState extends State<ExamRunnerScreen> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: Cam.icerik,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: AppTheme.borderSubtle),
                         ),
@@ -584,7 +585,7 @@ class _ExamRunnerScreenState extends State<ExamRunnerScreen> {
                     Container(
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: Cam.icerik,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: AppTheme.borderSubtle),
                       ),
@@ -678,7 +679,7 @@ class _ExamRunnerScreenState extends State<ExamRunnerScreen> {
         bottomNavigationBar: Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           decoration: const BoxDecoration(
-            color: Colors.white,
+            color: Cam.icerikKip,
             border: Border(top: BorderSide(color: AppTheme.borderSubtle)),
           ),
           child: SafeArea(

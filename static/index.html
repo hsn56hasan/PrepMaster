@@ -85,7 +85,7 @@
   
   <!-- Tailwind CSS -->
   <script src="/static/js/error_reporter.js?v=1.0"></script>
-  <link rel="stylesheet" href="/static/css/tailwind.css?v=1.4">
+  <link rel="stylesheet" href="/static/css/tailwind.css?v=1.5">
   <script src="/static/js/theme_palette.js?v=1.1"></script>
 
   <!-- Lucide Icons -->
@@ -94,6 +94,9 @@
   <!-- Custom Styles -->
   <link rel="stylesheet" href="/static/css/style.css?v=4.5">
   <link rel="stylesheet" href="/static/css/premium.css?v=1.1">
+  <!-- Cam katmanı EN SONDA yüklenir: saydam zemin ve yüzen pencereler, üstteki
+       üç sayfanın yüzey renklerini kendi üstüne alır. -->
+  <link rel="stylesheet" href="/static/css/cam.css?v=1.0">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -191,7 +194,7 @@
             </button>
 
             <div class="my-1.5 border-t border-slate-100 dark:border-slate-700"></div>
-            <p class="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Okul</p>
+            <p class="px-3 pt-1 pb-1 text-[10px] font-bold text-slate-400">Okul</p>
             <button role="menuitem" onclick="closeHeaderMenu(); openUniversityModal()" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition text-left">
               <i data-lucide="building-2" class="w-4 h-4 text-slate-500"></i>
               <span>Okul Seç</span>
@@ -206,7 +209,7 @@
             </button>
 
             <div class="my-1.5 border-t border-slate-100 dark:border-slate-700"></div>
-            <p class="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Uygulama</p>
+            <p class="px-3 pt-1 pb-1 text-[10px] font-bold text-slate-400">Uygulama</p>
             <button role="menuitem" onclick="closeHeaderMenu(); syncCloudData()" id="header-sync-btn" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition text-left" title="Web ve Mobil Verilerini Eşitle">
               <i data-lucide="cloud" class="w-4 h-4 text-indigo-600" id="sync-icon"></i>
               <span>Bulut Eşitle</span>
@@ -426,19 +429,16 @@
       <section id="tab-content-listening" class="hidden space-y-6">
         <!-- Hub View -->
         <div id="listening-hub-view" class="space-y-6">
-          <div class="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
-            <div class="max-w-2xl">
-              <span class="px-3 py-1 bg-blue-500/30 text-blue-200 border border-blue-400/30 rounded-full text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 mb-3">
-                <i data-lucide="headphones" class="w-3.5 h-3.5"></i> Sesli Dinleme Simülatörü
-              </span>
-              <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">
-                Listening & Note-Taking Sınavları
+          <header class="pb-5 border-b border-slate-200 dark:border-slate-800">
+            <div class="flex items-baseline gap-3 flex-wrap">
+              <h2 class="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">
+                Listening &amp; note-taking sınavları
               </h2>
-              <p class="text-xs text-slate-300 leading-relaxed">
-                Boğaziçi BUEPT, İTÜ ve ODTÜ EPE sınav formatlarına özel hazırlanmış sesli akademik dersleri dinleyin; Note-Taking modunda dijital not kağıdınızı kullanıp soruları çözün.
-              </p>
             </div>
-          </div>
+            <p class="mt-2 max-w-2xl text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              Boğaziçi BUEPT, İTÜ ve ODTÜ EPE formatlarına göre hazırlanmış akademik dersleri dinle; note-taking kipinde dijital not kağıdını kullanıp soruları çöz.
+            </p>
+          </header>
 
           <!-- Listening Level Filter Bar -->
           <div id="listening-filter-bar" class="flex items-center gap-2 flex-wrap p-2 bg-slate-50 border border-slate-200/80 rounded-2xl">
@@ -483,19 +483,16 @@
       <section id="tab-content-speaking" class="hidden space-y-6">
         <!-- Hub View (Mülakat Listesi) -->
         <div id="speaking-hub-view" class="space-y-6">
-          <div class="bg-gradient-to-r from-indigo-900 via-purple-900 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
-            <div class="max-w-2xl relative z-10">
-              <span class="px-3 py-1 bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 rounded-full text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 mb-3">
-                <i data-lucide="mic" class="w-3.5 h-3.5 text-indigo-300"></i> Sözlü Sınav Simülatörü
-              </span>
-              <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">
-                Hazırlık Speaking & Mülakat Atölyesi
+          <header class="pb-5 border-b border-slate-200 dark:border-slate-800">
+            <div class="flex items-baseline gap-3 flex-wrap">
+              <h2 class="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">
+                Speaking ve mülakat görevleri
               </h2>
-              <p class="text-xs text-slate-300 leading-relaxed">
-                Boğaziçi BUEPT, ODTÜ EPE, Bilkent PAE ve İTÜ mülakat formatlarına göre hazırlanmış konuşma görevleri. Hazırlık süresinde notlarınızı alın, mikrofonla konuşun ve yapay zekadan anlık telaffuz, akıcılık ve dilbilgisi geri bildirimi alın.
-              </p>
             </div>
-          </div>
+            <p class="mt-2 max-w-2xl text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              Boğaziçi BUEPT, ODTÜ EPE, Bilkent PAE ve İTÜ mülakat formatlarına göre hazırlanmış konuşma görevleri. Hazırlık süresinde notunu al, mikrofonla konuş, telaffuz ve akıcılık geri bildirimini gör.
+            </p>
+          </header>
 
           <!-- Speaking Level Filter Bar -->
           <div id="speaking-filter-bar" class="flex items-center gap-2 flex-wrap p-2 bg-slate-50 border border-slate-200/80 rounded-2xl">
@@ -536,7 +533,7 @@
             
             <div class="flex items-center justify-between pb-4 border-b border-slate-100 flex-wrap gap-2">
               <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Aktif Mülakat Parkuru</span>
+                <span class="text-xs font-bold text-indigo-600">Aktif Mülakat Parkuru</span>
                 <h3 id="speaking-runner-title" class="text-lg font-extrabold text-slate-800">Boğaziçi BUEPT Speaking</h3>
               </div>
               <div class="flex items-center gap-3">
@@ -551,20 +548,20 @@
 
             <!-- Soru Metni & Yönlendirici Sorular -->
             <div class="p-5 bg-indigo-50/50 rounded-2xl border border-indigo-100 space-y-3">
-              <span class="text-[11px] font-bold text-indigo-700 uppercase tracking-wider block">Mülakat Sorusu (Prompt):</span>
+              <span class="text-[11px] font-bold text-indigo-700 block">Mülakat Sorusu (Prompt):</span>
               <p id="speaking-runner-prompt" class="text-sm font-semibold text-slate-800 leading-relaxed">
                 <!-- JS ile dolacak -->
               </p>
 
               <div class="pt-2 border-t border-indigo-100/60">
-                <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Değinilmesi Önerilen Noktalar:</span>
+                <span class="text-[11px] font-bold text-slate-500 block mb-1">Değinilmesi Önerilen Noktalar:</span>
                 <ul id="speaking-guiding-questions" class="text-xs text-slate-600 space-y-1">
                   <!-- JS ile dolacak -->
                 </ul>
               </div>
 
               <div class="pt-2">
-                <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5">Önerilen Akademik Kelimeler (AWL):</span>
+                <span class="text-[11px] font-bold text-slate-500 block mb-1.5">Önerilen Akademik Kelimeler (AWL):</span>
                 <div id="speaking-key-vocab" class="flex flex-wrap gap-1.5">
                   <!-- JS ile dolacak -->
                 </div>
@@ -589,7 +586,7 @@
 
             <!-- 2. Aşama: Kayıt Kutusu -->
             <div id="speaking-record-box" class="hidden p-6 bg-rose-50/50 rounded-2xl border border-rose-200 text-center space-y-4">
-              <div class="w-16 h-16 bg-rose-500 text-white rounded-full flex items-center justify-center mx-auto shadow-lg shadow-rose-500/30 animate-pulse">
+              <div class="w-16 h-16 bg-rose-500 text-white rounded-full flex items-center justify-center mx-auto animate-pulse">
                 <i data-lucide="mic" class="w-8 h-8"></i>
               </div>
               <div>
@@ -601,7 +598,7 @@
 
               <!-- Canlı Transkript Kutusu -->
               <div class="text-left">
-                <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
+                <label class="block text-[11px] font-bold text-slate-500 mb-1.5">
                   Canlı Konuşma Transkriptiniz (Gerekirse düzenleyebilirsiniz):
                 </label>
                 <textarea id="speaking-live-transcript" rows="4" class="w-full p-4 bg-white border border-slate-200 rounded-2xl text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed" placeholder="Konuşmaya başladığınızda söyledikleriniz burada belirecektir..."></textarea>
@@ -627,19 +624,16 @@
            bulamıyordu. Pratiğin kendisi tam ekran bir katmanda açılıyor (speaking_chat.js).
            Ekranda robot YOK: yalnızca yazı, durum satırı ve mikrofon düğmesi. -->
       <section id="tab-content-konusma" class="hidden space-y-6">
-        <div class="bg-gradient-to-r from-emerald-900 via-slate-900 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
-          <div class="max-w-2xl relative z-10">
-            <span class="px-3 py-1 bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 rounded-full text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 mb-3">
-              <i data-lucide="message-circle" class="w-3.5 h-3.5 text-emerald-200"></i> Konuşan Yapay Zeka
-            </span>
-            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">
-              Konuşma Pratiği
+        <header class="pb-5 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-baseline gap-3 flex-wrap">
+            <h2 class="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">
+              Konuşma pratiği
             </h2>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              Mikrofona konuş, yapay zeka seni dinleyip İngilizce karşılık verir ve soru sorar. Sonunda akıcılık, telaffuz, kelime ve dilbilgisi puanını alırsın. Sesin sunucuya gönderilmez; yalnızca metne çevrilmiş hali işlenir.
-            </p>
           </div>
-        </div>
+          <p class="mt-2 max-w-2xl text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+            Mikrofona konuş, yapay zeka seni dinleyip İngilizce karşılık verir ve soru sorar. Sonunda akıcılık, telaffuz, kelime ve dilbilgisi puanını alırsın. Sesin sunucuya gönderilmez; yalnızca metne çevrilmiş hali işlenir.
+          </p>
+        </header>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div class="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl space-y-3 shadow-sm">
@@ -650,7 +644,7 @@
             <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
               Yapay zeka sınav görevlisi gibi davranır: Görevi verir, takip soruları sorar ve sözünü uzatmanı ister. Seçili üniversitenin ve seviyenin formatına göre ilerler.
             </p>
-            <button type="button" onclick="kcBaslat('exam', (window.speakingState &amp;&amp; window.speakingState.currentTask &amp;&amp; window.speakingState.currentTask.id) || null)" class="w-full px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-indigo-500/25 transition flex items-center justify-center gap-2">
+            <button type="button" onclick="kcBaslat('exam', (window.speakingState &amp;&amp; window.speakingState.currentTask &amp;&amp; window.speakingState.currentTask.id) || null)" class="w-full px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2">
               <i data-lucide="play" class="w-4 h-4"></i> Prova yap
             </button>
           </div>
@@ -709,7 +703,7 @@
           <div class="overflow-x-auto">
             <table class="w-full text-left">
               <thead>
-                <tr class="border-b border-slate-200 text-slate-400 text-[11px] uppercase font-bold tracking-wider">
+                <tr class="border-b border-slate-200 text-slate-400 text-[11px] font-bold">
                   <th class="py-3 px-4">Üniversite</th>
                   <th class="py-3 px-4">Kur / Seviye</th>
                   <th class="py-3 px-4">Skor</th>
@@ -728,30 +722,24 @@
       <!-- ================= 7. TAB: MISTAKE VAULT ================= -->
       <section id="tab-content-mistakes" class="hidden space-y-6">
         <!-- Hero -->
-        <div class="bg-gradient-to-r from-rose-900 via-slate-900 to-indigo-950 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
-          <div class="relative z-10 max-w-2xl">
-            <div class="flex items-center gap-2 mb-3">
-              <span class="px-3 py-1 bg-rose-500/30 text-rose-200 border border-rose-400/30 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
-                <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i> Kişisel Yanlış Havuzu
-              </span>
-              <span id="mistake-vault-count-badge" class="px-3 py-1 bg-white/20 rounded-full text-xs font-bold">
-                0 Yanlış Soru
-              </span>
-            </div>
-            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-3">
-              Hata Defterim (Smart Mistake Vault)
+        <header class="pb-5 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-baseline gap-3 flex-wrap">
+            <h2 class="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">
+              Hata defterim
             </h2>
-            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed mb-6">
-              Çözdüğünüz sınavlarda ve alıştırmalarda yanlış yaptığınız sorular otomatik olarak burada toplanır. Sınavı kazanmanın anahtarı eksikleri tekrar etmektir.
-            </p>
-            <div class="flex flex-wrap gap-3">
-              <button onclick="startMistakeExam()" class="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-lg transition flex items-center gap-2">
-                <i data-lucide="play-circle" class="w-4 h-4"></i> Yanlışlarımı Sınav Olarak Tekrar Çöz
-              </button>
-            </div>
+            <span id="mistake-vault-count-badge" class="px-2.5 py-1 bg-rose-50 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900 rounded-full text-xs font-semibold">
+              0 Yanlış Soru
+            </span>
           </div>
-          <div class="absolute -right-12 -bottom-12 w-64 h-64 bg-rose-600/20 rounded-full blur-3xl pointer-events-none"></div>
-        </div>
+          <p class="mt-2 max-w-2xl text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+            Sınavlarda ve alıştırmalarda yanlış yaptığın sorular buraya düşer. Sınavı kazanmanın yolu bu listeyi eritmekten geçiyor.
+          </p>
+          <div class="mt-4">
+            <button onclick="startMistakeExam()" class="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-lg transition flex items-center gap-2">
+              <i data-lucide="play-circle" class="w-4 h-4"></i> Yanlışlarımı sınav olarak çöz
+            </button>
+          </div>
+        </header>
 
         <!-- Soru Listesi -->
         <div id="mistake-vault-list" class="space-y-4">
@@ -885,7 +873,7 @@
 
         <!-- Sağ Alan: Soru Paleti (Numaralar) -->
         <div class="w-full md:w-56 shrink-0 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-          <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Soru Navigasyonu</div>
+          <div class="text-xs font-bold text-slate-500 mb-3">Soru Navigasyonu</div>
           <div id="exam-question-palette" class="grid grid-cols-5 gap-1.5 mb-4">
             <!-- JS renderQuestionPalette() -->
           </div>
@@ -987,7 +975,7 @@
 
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1">6 Haneli Doğrulama Kodu (OTP):</label>
-            <input type="text" id="verify-otp-code" maxlength="6" placeholder="• • • • • •" class="w-full p-3 text-center tracking-widest text-lg font-black bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <input type="text" id="verify-otp-code" maxlength="6" placeholder="• • • • • •" class="w-full p-3 text-center text-lg font-black bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
           </div>
 
           <div class="flex items-center justify-between text-xs">
@@ -1050,8 +1038,8 @@
           <h1 class="pk-display pk-reveal" style="--d:80ms">Muafiyet sınavına <em>okulunun formatında</em> hazırlan.</h1>
           <p class="pk-lead pk-reveal" style="--d:160ms">İTÜ'den ODTÜ'ye 26 üniversitenin hazırlık sınavı, kendi soru tipleri ve süreleriyle. Seviyeni ölç, her gün küçük bir görevi bitir, sınav günü sürpriz yaşama.</p>
           <div class="pk-hero-actions pk-reveal" style="--d:240ms">
-            <button type="button" id="landing-cta-register" data-guest-only onclick="landingGo('register')" class="pk-btn pk-btn-primary">Ücretsiz hesap oluştur <i data-lucide="arrow-right" class="pk-arrow"></i></button>
-            <button type="button" data-member-only hidden onclick="enterStudentPanel()" class="pk-btn pk-btn-primary">Çalışmaya devam et <i data-lucide="arrow-right" class="pk-arrow"></i></button>
+            <button type="button" id="landing-cta-register" data-guest-only onclick="landingGo('register')" class="pk-btn pk-btn-primary">Ücretsiz hesap oluştur</button>
+            <button type="button" data-member-only hidden onclick="enterStudentPanel()" class="pk-btn pk-btn-primary">Çalışmaya devam et</button>
             <a href="#pk-okulun" data-pk-scroll class="pk-btn pk-btn-ghost"><i data-lucide="search"></i> Okulunun sınavına bak</a>
           </div>
           <p class="pk-have-account pk-reveal" data-guest-only style="--d:280ms">Hesabın var mı? <button type="button" onclick="landingGo('login')">Giriş yap</button></p>
@@ -1118,10 +1106,10 @@
     <section class="pk-section" style="padding-bottom: 0">
       <div class="pk-container">
         <div class="pk-ledger">
-          <div class="pk-reveal"><b class="pk-tabular">26</b><span>üniversitenin muafiyet sınavı formatı</span></div>
-          <div class="pk-reveal" style="--d:80ms"><b class="pk-tabular">11.861</b><span>açıklamalı soru, okul ve kura göre</span></div>
-          <div class="pk-reveal" style="--d:160ms"><b class="pk-tabular">2.078</b><span>sesli kelime kartı, A1'den C2'ye</span></div>
-          <div class="pk-reveal" style="--d:240ms"><b class="pk-tabular">240</b><span>örnek konuşmalı Konu Yolu dersi</span></div>
+          <div><b class="pk-tabular">26</b><span>üniversitenin muafiyet sınavı formatı</span></div>
+          <div><b class="pk-tabular">11.861</b><span>açıklamalı soru, okul ve kura göre</span></div>
+          <div><b class="pk-tabular">2.078</b><span>sesli kelime kartı, A1'den C2'ye</span></div>
+          <div><b class="pk-tabular">240</b><span>örnek konuşmalı Konu Yolu dersi</span></div>
         </div>
       </div>
     </section>
@@ -1130,16 +1118,15 @@
     <section class="pk-section" id="pk-yontem">
       <div class="pk-container">
         <div class="pk-section-head">
-          <span class="pk-eyebrow pk-reveal"><span class="pk-num">01</span><span class="pk-rule"></span>Yöntem</span>
-          <h2 class="pk-h2 pk-reveal">Daha çok soru değil, <em>doğru sıra.</em></h2>
-          <p class="pk-lead pk-reveal">Ücretsiz içerik her yerde var. Eksik olan, bugün neyi çalışacağını bilmek. PrepKampüs her gün bir sonraki adımı önüne koyar.</p>
+          <h2 class="pk-h2">Daha çok soru değil, doğru sıra.</h2>
+          <p class="pk-lead">Ücretsiz içerik her yerde var. Eksik olan, bugün neyi çalışacağını bilmek. PrepKampüs her gün bir sonraki adımı önüne koyar.</p>
         </div>
         <div class="pk-steps">
-          <div class="pk-step pk-reveal"><span class="pk-ic"><i data-lucide="gauge"></i></span><small>ADIM 1</small><h3>Seviyeni ölç</h3><p>En fazla 24 soruluk uyarlamalı test, A1–C2 arası kurunu bulur.</p></div>
-          <div class="pk-step pk-reveal" style="--d:80ms"><span class="pk-ic"><i data-lucide="list-checks"></i></span><small>ADIM 2</small><h3>Günlük görev</h3><p>Kuruna göre kelime ve soru hedefi; bitirdikçe serin uzar.</p></div>
-          <div class="pk-step pk-reveal" style="--d:160ms"><span class="pk-ic"><i data-lucide="route"></i></span><small>ADIM 3</small><h3>Konu Yolu</h3><p>Kısa anlatım, örnek konuşma ve 14 alıştırmalık derslerle temeli adım adım kur.</p></div>
-          <div class="pk-step pk-reveal" style="--d:240ms"><span class="pk-ic"><i data-lucide="file-text"></i></span><small>ADIM 4</small><h3>Okul denemesi</h3><p>Kendi okulunun soru tipleri ve süresiyle gerçek prova.</p></div>
-          <div class="pk-step pk-reveal" style="--d:320ms"><span class="pk-ic"><i data-lucide="shield-check"></i></span><small>ADIM 5</small><h3>Hata Kasası</h3><p>Yanlış yaptığın her soru, doğru çözene kadar seninle kalır.</p></div>
+          <div class="pk-step"><span class="pk-ic"><i data-lucide="gauge"></i></span><small>ADIM 1</small><h3>Seviyeni ölç</h3><p>En fazla 24 soruluk uyarlamalı test, A1–C2 arası kurunu bulur.</p></div>
+          <div class="pk-step"><span class="pk-ic"><i data-lucide="list-checks"></i></span><small>ADIM 2</small><h3>Günlük görev</h3><p>Kuruna göre kelime ve soru hedefi; bitirdikçe serin uzar.</p></div>
+          <div class="pk-step"><span class="pk-ic"><i data-lucide="route"></i></span><small>ADIM 3</small><h3>Konu Yolu</h3><p>Kısa anlatım, örnek konuşma ve 14 alıştırmalık derslerle temeli adım adım kur.</p></div>
+          <div class="pk-step"><span class="pk-ic"><i data-lucide="file-text"></i></span><small>ADIM 4</small><h3>Okul denemesi</h3><p>Kendi okulunun soru tipleri ve süresiyle gerçek prova.</p></div>
+          <div class="pk-step"><span class="pk-ic"><i data-lucide="shield-check"></i></span><small>ADIM 5</small><h3>Hata Kasası</h3><p>Yanlış yaptığın her soru, doğru çözene kadar seninle kalır.</p></div>
         </div>
       </div>
     </section>
@@ -1148,11 +1135,10 @@
     <section class="pk-section" id="pk-ozellikler" data-legacy="auth-gate-features" style="background: var(--color-background-alt); border-block: 1px solid var(--color-border)">
       <div class="pk-container">
         <div class="pk-section-head">
-          <span class="pk-eyebrow pk-reveal"><span class="pk-num">02</span><span class="pk-rule"></span>Özellikler</span>
-          <h2 class="pk-h2 pk-reveal">Bir hazırlık yılına gereken her şey, <em>tek yerde.</em></h2>
+          <h2 class="pk-h2">Bir hazırlık yılına gereken her şey, tek yerde.</h2>
         </div>
         <div class="pk-bento">
-          <article class="pk-tile pk-t-path pk-reveal">
+          <article class="pk-tile pk-t-path">
             <span class="pk-ic"><i data-lucide="route"></i></span>
             <h3>Konu Yolu</h3>
             <p>A1'den C2'ye 240 gündelik hayat dersi. Selamlaşmadan müzakereye; her ders sesli kelimeler, kısa bir dil bilgisi ipucu, dinlenebilir örnek bir konuşma, sesli pratik görevleri ve 14 alıştırma. Yanlışların dersin sonunda yeniden gelir; yıldız ve XP topladıkça bir sonraki konu açılır.</p>
@@ -1167,7 +1153,7 @@
               <span>Anlam seçme</span><span>Eşleştirme</span><span>Konuşmayı tamamlama</span><span>Dinleme</span><span>Cümle kurma</span><span>Boşluk doldurma</span><span>Yazma</span>
             </div>
           </article>
-          <article class="pk-tile pk-t-exam pk-reveal" style="--d:80ms">
+          <article class="pk-tile pk-t-exam">
             <span class="pk-ic"><i data-lucide="file-text"></i></span>
             <h3>Okulunun formatında deneme</h3>
             <p>Her okulun bölümleri, soru sayısı ve süresi ayrı. Deneme de öyle.</p>
@@ -1178,17 +1164,17 @@
               <div><span>Bilkent PAE</span><b>55 soru · 180 dk</b></div>
             </div>
           </article>
-          <article class="pk-tile pk-t-skill pk-reveal" style="--d:120ms">
+          <article class="pk-tile pk-t-skill">
             <span class="pk-ic"><i data-lucide="headphones"></i></span>
             <h3>Dinleme, konuşma, yazma</h3>
             <p>Akademik dinleme kayıtları, konuşma görevleri ve yazma rehberleri; otomatik geri bildirimle.</p>
           </article>
-          <article class="pk-tile pk-t-vault pk-reveal" style="--d:160ms">
+          <article class="pk-tile pk-t-vault">
             <span class="pk-ic"><i data-lucide="shield-alert"></i></span>
             <h3>Hata Kasası</h3>
             <p>Yanlışlar kategoriye göre birikir; en zayıf konun her gün görev olarak geri döner.</p>
           </article>
-          <article class="pk-tile pk-t-mobile pk-reveal" style="--d:200ms">
+          <article class="pk-tile pk-t-mobile">
             <span class="pk-ic"><i data-lucide="smartphone"></i></span>
             <h3>Cebinde, çevrimdışı da</h3>
             <p>Android uygulaması web hesabınla eşitlenir. Kelime kartları ve pratik internetsiz çalışır.</p>
@@ -1201,13 +1187,12 @@
     <section class="pk-section" id="pk-okulun">
       <div class="pk-container">
         <div class="pk-section-head">
-          <span class="pk-eyebrow pk-reveal"><span class="pk-num">03</span><span class="pk-rule"></span>Okulun</span>
-          <h2 class="pk-h2 pk-reveal">Okulunu seç, <em>sınavını tanı.</em></h2>
-          <p class="pk-lead pk-reveal">Her muafiyet sınavı farklı. Hangisine gireceksen hazırlığın da ona göre şekillenir.</p>
+          <h2 class="pk-h2">Okulunu seç, sınavını tanı.</h2>
+          <p class="pk-lead">Her muafiyet sınavı farklı. Hangisine gireceksen hazırlığın da ona göre şekillenir.</p>
         </div>
         <div class="pk-schools">
-          <div class="pk-school-list pk-reveal" id="pk-school-list" role="group" aria-label="Üniversite seç"></div>
-          <div class="pk-school-card pk-reveal" style="--d:120ms" aria-live="polite">
+          <div class="pk-school-list" id="pk-school-list" role="group" aria-label="Üniversite seç"></div>
+          <div class="pk-school-card" aria-live="polite">
             <div class="pk-short" id="pk-sc-short">İTÜ</div>
             <div class="pk-exam" id="pk-sc-exam">Proficiency Sınavı</div>
             <div class="pk-facts">
@@ -1221,7 +1206,7 @@
               <li><i data-lucide="check"></i><span>Bölüm bazında ilerleme ve zayıf konu raporu</span></li>
             </ul>
             <div class="pk-hero-actions" style="margin-top:28px">
-              <a href="#" onclick="landingGo('register'); return false;" class="pk-btn pk-btn-primary" id="pk-sc-cta">İTÜ hazırlığına başla <i data-lucide="arrow-right" class="pk-arrow"></i></a>
+              <a href="#" onclick="landingGo('register'); return false;" class="pk-btn pk-btn-primary" id="pk-sc-cta">İTÜ hazırlığına başla</a>
             </div>
           </div>
         </div>
@@ -1232,11 +1217,10 @@
     <section class="pk-section" id="pk-fiyat" style="padding-top: 0">
       <div class="pk-container">
         <div class="pk-section-head">
-          <span class="pk-eyebrow pk-reveal"><span class="pk-num">04</span><span class="pk-rule"></span>Fiyat</span>
-          <h2 class="pk-h2 pk-reveal">Kendi okulun <em>ücretsiz.</em> Gerisi bir kahve parası.</h2>
+          <h2 class="pk-h2">Kendi okulun ücretsiz. Gerisi bir kahve parası.</h2>
         </div>
         <div class="pk-pricing">
-          <div class="pk-plan pk-featured pk-reveal">
+          <div class="pk-plan pk-featured">
             <span class="pk-tag">Öğrenciye</span>
             <h3>Kendi okulun</h3>
             <div class="pk-price">0 TL</div>
@@ -1247,9 +1231,9 @@
               <li><i data-lucide="check"></i>Hata Kasası ve ilerleme raporu</li>
               <li><i data-lucide="check"></i>Web ve Android, tek hesap</li>
             </ul>
-            <a href="#" onclick="landingGo('register'); return false;" class="pk-btn pk-btn-primary">Belgemle ücretsiz aç <i data-lucide="arrow-right" class="pk-arrow"></i></a>
+            <a href="#" onclick="landingGo('register'); return false;" class="pk-btn pk-btn-primary">Belgemle ücretsiz aç</a>
           </div>
-          <div class="pk-plan pk-reveal" style="--d:100ms">
+          <div class="pk-plan">
             <span class="pk-tag">Tek sefer</span>
             <h3>Başka bir okul</h3>
             <div class="pk-price">50 TL <small class="pk-muted">/ okul</small></div>
@@ -1262,16 +1246,15 @@
             <a href="#pk-okulun" data-pk-scroll class="pk-btn pk-btn-ghost">Okul seç</a>
           </div>
         </div>
-        <div class="pk-free-row pk-reveal"><i data-lucide="gift"></i><span>Belge yüklemeden de genel soru havuzu, kelime kartları ve Konu Yolu ücretsiz.</span></div>
+        <div class="pk-free-row"><i data-lucide="gift"></i><span>Belge yüklemeden de genel soru havuzu, kelime kartları ve Konu Yolu ücretsiz.</span></div>
       </div>
     </section>
 
     <!-- SSS -->
     <section class="pk-section" style="padding-top: 0">
       <div class="pk-container">
-        <span class="pk-eyebrow pk-reveal"><span class="pk-num">05</span><span class="pk-rule"></span>Sorular</span>
-        <h2 class="pk-h2 pk-reveal">Sık sorulanlar</h2>
-        <div class="pk-faq pk-reveal">
+        <h2 class="pk-h2">Sık sorulanlar</h2>
+        <div class="pk-faq">
           <details><summary>Sorular okulların gerçek sınavlarından mı alınıyor?<span class="pk-plus"><i data-lucide="plus"></i></span></summary><p>Hayır. Sorular özgündür; her okulun sınavındaki bölüm yapısı, soru tipleri, soru sayısı ve süresi örnek alınarak hazırlanır. Resmi sınav soruları kullanılmaz.</p></details>
           <details><summary>Kendi okulumu nasıl ücretsiz açarım?<span class="pk-plus"><i data-lucide="plus"></i></span></summary><p>E-Devlet'ten aldığın öğrenci belgesini yüklersin. Belge okunup okulun doğrulanınca o okulun bütün hazırlık paketi hesabına tanımlanır.</p></details>
           <details><summary>Hangi seviyeden başlamalıyım?<span class="pk-plus"><i data-lucide="plus"></i></span></summary><p>Seviye tespiti en fazla 24 soruda kurunu bulur. Günlük görevler ve Konu Yolu bu sonuca göre açılır; istediğin zaman testi yeniden çözebilirsin.</p></details>
@@ -1285,11 +1268,11 @@
     <!-- Final CTA -->
     <section class="pk-section" style="padding-top: 0">
       <div class="pk-container">
-        <div class="pk-final pk-reveal">
-          <h2>Sınav günü, <em>tanıdık</em> bir sayfa aç.</h2>
+        <div class="pk-final">
+          <h2>Sınav günü, tanıdık bir sayfa aç.</h2>
           <p>Bugün seviyeni ölç, ilk dersini bitir. Beş dakika sürer.</p>
           <div class="pk-hero-actions">
-            <button type="button" onclick="landingGo('register')" class="pk-btn pk-btn-primary">Ücretsiz başla <i data-lucide="arrow-right" class="pk-arrow"></i></button>
+            <button type="button" onclick="landingGo('register')" class="pk-btn pk-btn-primary">Ücretsiz başla</button>
             <button type="button" onclick="openApkDownloadModal()" class="pk-btn pk-btn-ghost"><i data-lucide="download"></i> Android uygulaması (APK)</button>
           </div>
         </div>
@@ -1453,7 +1436,7 @@
             <input type="password" id="login-password" placeholder="••••••••" onkeydown="if(event.key==='Enter') submitLogin()" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
           </div>
           <div id="login-error-msg" class="hidden p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-semibold"></div>
-          <button onclick="submitLogin()" class="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-500/25 transition flex items-center justify-center gap-2">
+          <button onclick="submitLogin()" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2">
             <i data-lucide="log-in" class="w-4 h-4"></i> Öğrenci Sistemine Giriş Yap
           </button>
 
@@ -1461,7 +1444,7 @@
           <div class="hidden">
           <div class="relative my-3 text-center">
             <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
-            <span class="relative bg-white px-2 text-[11px] text-slate-400 font-bold uppercase tracking-wider">veya</span>
+            <span class="relative bg-white px-2 text-[11px] text-slate-400 font-bold">veya</span>
           </div>
 
           <!-- Google Sign-In Button -->
@@ -1569,7 +1552,7 @@
             </p>
           </fieldset>
           <div id="register-error-msg" class="hidden p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-semibold"></div>
-          <button onclick="submitRegister()" class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2">
+          <button onclick="submitRegister()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2">
             <i data-lucide="user-plus" class="w-4 h-4"></i> Hesap Oluştur ve Belge Doğrulamaya Geç
           </button>
         </div>
@@ -1646,7 +1629,7 @@
       <!-- Modal Header -->
       <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
         <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-blue-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/25">
+          <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center">
             <i data-lucide="file-badge" class="w-6 h-6"></i>
           </div>
           <div>
@@ -1663,7 +1646,7 @@
       </div>
 
       <!-- Bilgi Kutusu -->
-      <div class="p-3.5 bg-gradient-to-r from-blue-50 via-indigo-50 to-emerald-50 dark:from-slate-700 dark:to-slate-700/80 rounded-2xl border border-blue-200/70 dark:border-slate-600 text-xs space-y-1.5">
+      <div class="p-3.5 bg-blue-50 dark:bg-slate-700 rounded-2xl border border-blue-200/70 dark:border-slate-600 text-xs space-y-1.5">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-1.5 font-extrabold text-blue-900 dark:text-blue-300">
             <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
@@ -1717,7 +1700,7 @@
           <span class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Seçildi ✓</span>
         </div>
 
-        <button onclick="submitDocFileUpload()" id="btn-submit-doc-upload" class="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-500/20 transition flex items-center justify-center gap-2">
+        <button onclick="submitDocFileUpload()" id="btn-submit-doc-upload" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2">
           <i data-lucide="scan" class="w-4 h-4"></i> Belgeyi Tara ve Üniversitemi Doğrula
         </button>
       </div>
@@ -1735,7 +1718,7 @@
 
         <!-- Canlı Belge Kriter Dedektörü -->
         <div class="p-2.5 bg-slate-50 dark:bg-slate-700/60 border border-slate-200 dark:border-slate-600 rounded-xl">
-          <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Canlı Belge Doğruluk Kontrolü:</div>
+          <div class="text-[10px] font-bold text-slate-400 mb-1.5">Canlı Belge Doğruluk Kontrolü:</div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
             <div id="live-check-uni" class="px-2 py-1 rounded-lg bg-slate-200/70 text-slate-500 font-semibold flex items-center gap-1">
               <span>○</span> <span>Üniversite</span>
@@ -1752,7 +1735,7 @@
           </div>
         </div>
 
-        <button onclick="submitDocTextScan()" id="btn-submit-doc-text" class="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-500/20 transition flex items-center justify-center gap-2">
+        <button onclick="submitDocTextScan()" id="btn-submit-doc-text" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2">
           <i data-lucide="file-check-2" class="w-4 h-4"></i> Metni & Barkodu Doğrula
         </button>
       </div>
@@ -1972,7 +1955,7 @@
         <div class="flex items-center justify-between">
           <span>Belgenizi daha sonra üst menüden de yükleyebilirsiniz.</span>
           <button type="button" onclick="skipDocScanAndEnterPlatform()" class="font-bold text-slate-600 hover:text-blue-700 underline">
-            Şimdilik Genel Havuz ile Devam Et →
+            Şimdilik Genel Havuz ile Devam Et
           </button>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100 text-[10px] text-slate-500">
@@ -2023,7 +2006,7 @@
             </span>
           </label>
           <button type="button" id="btn-paytr-start" onclick="startPaytrPayment()"
-                  class="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-xs rounded-xl shadow-lg shadow-amber-500/25 transition flex items-center justify-center gap-2">
+                  class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-white font-black text-xs rounded-xl transition flex items-center justify-center gap-2">
             <i data-lucide="shield-check" class="w-4 h-4"></i> PayTR ile Güvenli Öde (50 TL)
           </button>
         </div>
@@ -2037,7 +2020,7 @@
           </div>
           <h3 class="font-black text-slate-800 dark:text-white text-base">Ödeme alındı, paket açıldı!</h3>
           <p class="text-[11px] text-slate-500 dark:text-slate-400">Faturanız e-posta adresinize ayrıca gönderilecek.</p>
-          <button type="button" onclick="finishPaywallAndStart()" class="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black text-xs rounded-xl">Denemelere Başla</button>
+          <button type="button" onclick="finishPaywallAndStart()" class="w-full py-3 bg-blue-600 text-white font-black text-xs rounded-xl">Denemelere Başla</button>
         </div>
         <div id="paytr-msg" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
       </div>
@@ -2050,7 +2033,7 @@
       <!-- ADIM 1: Kart Bilgileri ve Tutar -->
       <div id="paywall-view-card" class="space-y-4">
         <!-- Bilgi & Okul Karşılaştırması -->
-        <div class="p-4 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-slate-700 dark:to-slate-700/80 rounded-2xl border border-amber-200 dark:border-slate-600 space-y-2.5">
+        <div class="p-4 bg-amber-50 dark:bg-slate-700 rounded-2xl border border-amber-200 dark:border-slate-600 space-y-2.5">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-slate-500 dark:text-slate-400">Kayıtlı Okulunuz:</span>
             <span class="text-xs font-extrabold text-emerald-600 bg-emerald-100 dark:bg-emerald-900/50 px-2 py-0.5 rounded-lg" id="paywall-user-uni-badge">Ücretsiz</span>
@@ -2107,7 +2090,7 @@
 
           <div id="paywall-status-msg" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
 
-          <button onclick="init3DSecurePayment()" id="btn-submit-paywall-unlock" class="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-xs rounded-xl shadow-lg shadow-amber-500/25 transition flex items-center justify-center gap-2">
+          <button onclick="init3DSecurePayment()" id="btn-submit-paywall-unlock" class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-white font-black text-xs rounded-xl transition flex items-center justify-center gap-2">
             <i data-lucide="shield-check" class="w-4 h-4"></i> 50 TL ile 3D Secure Güvenli Öde
           </button>
         </div>
@@ -2152,7 +2135,7 @@
 
           <div id="paywall-3ds-error" class="hidden p-3 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200"></div>
 
-          <button onclick="verify3DSecurePayment()" id="btn-verify-3ds" class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs rounded-xl shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2">
+          <button onclick="verify3DSecurePayment()" id="btn-verify-3ds" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl transition flex items-center justify-center gap-2">
             <i data-lucide="check-circle" class="w-4 h-4"></i> Onayla ve Ödemeyi Tamamla
           </button>
           <button onclick="backToPaywallCardStep()" class="w-full py-2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 text-xs font-bold transition">
@@ -2217,7 +2200,7 @@
           </div>
         </div>
 
-        <button onclick="finishPaywallAndStart()" id="btn-paywall-finish" class="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-xs rounded-xl shadow-lg shadow-blue-500/25 transition flex items-center justify-center gap-2">
+        <button onclick="finishPaywallAndStart()" id="btn-paywall-finish" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs rounded-xl transition flex items-center justify-center gap-2">
           <i data-lucide="play" class="w-4 h-4"></i> Hemen Sınavlara Başla
         </button>
       </div>
@@ -2264,7 +2247,7 @@
       <!-- Modal Başlığı -->
       <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
         <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/25">
+          <div class="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center">
             <i data-lucide="smartphone" class="w-6 h-6"></i>
           </div>
           <div>
@@ -2281,10 +2264,10 @@
       </div>
 
       <!-- Uygulama Özeti & İndirme Kartı -->
-      <div class="p-4 bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 text-white rounded-2xl space-y-3 border border-indigo-500/30 shadow-lg">
+      <div class="p-4 bg-slate-900 text-white rounded-2xl space-y-3 border border-indigo-500/30 shadow-lg">
         <div class="flex items-center justify-between">
           <div>
-            <div class="text-xs font-extrabold text-emerald-300 uppercase tracking-wider">Resmi Android Paketi</div>
+            <div class="text-xs font-extrabold text-emerald-300">Resmi Android Paketi</div>
             <div class="text-base font-black text-white mt-0.5">PrepKampus-v2.3-Android.apk</div>
           </div>
           <div class="text-right">
@@ -2301,7 +2284,7 @@
         </div>
 
         <div class="flex flex-col sm:flex-row gap-2 pt-1">
-          <a href="/api/download/apk" download="PrepKampus-v2.3-Android.apk" onclick="trackApkDownloadClick()" class="flex-1 py-3 px-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black text-xs rounded-xl shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2">
+          <a href="/api/download/apk" download="PrepKampus-v2.3-Android.apk" onclick="trackApkDownloadClick()" class="flex-1 py-3 px-4 bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs rounded-xl transition flex items-center justify-center gap-2">
             <i data-lucide="download" class="w-4 h-4"></i>
             <span>Android APK Dosyasını İndir (19.2 MB)</span>
           </a>
@@ -2348,7 +2331,7 @@
       <!-- Modal Başlığı -->
       <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
         <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-blue-500/25">
+          <div class="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center">
             <i data-lucide="headset" class="w-6 h-6"></i>
           </div>
           <div>
@@ -2387,10 +2370,10 @@
       <!-- SEKME 1: DESTEK & İLETİŞİM -->
       <div id="sk-view-support" class="space-y-4">
         <!-- Doğrudan İletişim Kartları -->
-        <div class="p-4 bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 text-white rounded-2xl border border-indigo-500/30 space-y-3">
+        <div class="p-4 bg-slate-900 text-white rounded-2xl border border-indigo-500/30 space-y-3">
           <div class="flex items-center justify-between">
             <div>
-              <div class="text-[11px] font-extrabold text-emerald-300 uppercase tracking-wider">Doğrudan İletişim & Öğrenci Destek</div>
+              <div class="text-[11px] font-extrabold text-emerald-300">Doğrudan İletişim & Öğrenci Destek</div>
               <div class="text-sm font-black text-white">Hasan Toprakcı — PrepKampüs Destek Hattı</div>
             </div>
             <span class="px-2.5 py-1 bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 rounded-full text-[10px] font-extrabold">Aktif Hat</span>
@@ -2466,7 +2449,7 @@
       <!-- SEKME 2: 6698 SAYILI KVKK AYDINLATMA METNİ -->
       <div id="sk-view-kvkk" class="hidden max-h-[55vh] overflow-y-auto pr-1 space-y-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
         <div class="p-3.5 bg-blue-50 dark:bg-slate-700 rounded-2xl border border-blue-200 dark:border-slate-600">
-          <div class="text-[10px] font-extrabold text-blue-700 dark:text-blue-300 uppercase">Belge No: PM-KVKK-01 • 6698 Sayılı Kanun Madde 10</div>
+          <div class="text-[10px] font-extrabold text-blue-700 dark:text-blue-300">Belge No: PM-KVKK-01 • 6698 Sayılı Kanun Madde 10</div>
           <h4 class="text-sm font-black text-slate-800 dark:text-white mt-0.5">Aydınlatma Metni (Özet · Sürüm 26.11.2026)</h4>
         </div>
         <p><strong>Veri sorumlusu:</strong> Hasan Toprakcı (PrepKampüs), destek@prepkampus.com.</p>
@@ -2479,7 +2462,7 @@
       <!-- SEKME 3: AÇIK RIZA BEYANI & GİZLİLİK/ÇEREZ POLİTİKASI -->
       <div id="sk-view-riza" class="hidden max-h-[55vh] overflow-y-auto pr-1 space-y-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
         <div class="p-3.5 bg-emerald-50 dark:bg-slate-700 rounded-2xl border border-emerald-200 dark:border-slate-600">
-          <div class="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300 uppercase">Belge No: PM-KVKK-02 & PM-KVKK-03</div>
+          <div class="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300">Belge No: PM-KVKK-02 & PM-KVKK-03</div>
           <h4 class="text-sm font-black text-slate-800 dark:text-white mt-0.5">Açık Rıza, Ticari İleti ve Çerezler</h4>
         </div>
         <p><strong>Açık rıza:</strong> Hizmet için yapılan veri işlemleri açık rıza dışındaki hukuki sebeplere dayandığından kayıtta açık rıza istemiyoruz (KVKK Kurulu 2026/347 sayılı ilke kararı).</p>
@@ -2490,7 +2473,7 @@
       <!-- SEKME 4: KULLANICI SÖZLEŞMESİ & KVKK BAŞVURU USULÜ -->
       <div id="sk-view-sozlesme" class="hidden max-h-[55vh] overflow-y-auto pr-1 space-y-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
         <div class="p-3.5 bg-indigo-50 dark:bg-slate-700 rounded-2xl border border-indigo-200 dark:border-slate-600">
-          <div class="text-[10px] font-extrabold text-indigo-700 dark:text-indigo-300 uppercase">Belge No: PM-HUKUK-04 & PM-KVKK-05</div>
+          <div class="text-[10px] font-extrabold text-indigo-700 dark:text-indigo-300">Belge No: PM-HUKUK-04 & PM-KVKK-05</div>
           <h4 class="text-sm font-black text-slate-800 dark:text-white mt-0.5">Kullanıcı Sözleşmesi, Hizmet Koşulları & KVKK Başvuru Formu</h4>
         </div>
         <p><strong>Hizmet:</strong> 26 üniversitenin hazırlık ve muafiyet sınavlarına yönelik bağımsız dijital eğitim platformu; üniversitelerle resmi bağı yoktur ve muafiyet garantisi verilmez.</p>

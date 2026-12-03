@@ -238,7 +238,7 @@
     }
     const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
     $("content-matrix").innerHTML = `
-      <thead><tr class="text-[11px] text-slate-400 uppercase"><th class="py-2 px-3 text-left">Kategori</th>${levels.map((l) => `<th class="py-2 px-3">${l}</th>`).join("")}<th class="py-2 px-3">Toplam</th></tr></thead>
+      <thead><tr class="text-[11px] text-slate-400"><th class="py-2 px-3 text-left">Kategori</th>${levels.map((l) => `<th class="py-2 px-3">${l}</th>`).join("")}<th class="py-2 px-3">Toplam</th></tr></thead>
       <tbody class="divide-y divide-slate-800/80">${d.categories.map(([cat, n]) => `<tr><td class="py-1.5 px-3 font-bold text-slate-200 text-left">${esc(cat)}</td>${levels.map((l) => `<td class="py-1.5 px-3 text-center text-slate-300">${esc((d.matrix[cat] || {})[l] || 0)}</td>`).join("")}<td class="py-1.5 px-3 text-center font-black text-white">${esc(n)}</td></tr>`).join("")}</tbody>`;
     $("content-stats").textContent = `${d.total} sonuç • gizlenen ${d.hidden_count} • düzeltilen ${d.edited_count}`;
     $("content-list").innerHTML = contentState.items.length ? contentState.items.map((q, i) => {

@@ -4,6 +4,7 @@ import '../models/question.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/level_selector.dart';
+import '../theme/cam.dart';
 
 class PracticeScreen extends StatefulWidget {
   final String currentLevel;
@@ -72,7 +73,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: Cam.icerik,
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(color: AppTheme.borderSubtle),
                           ),

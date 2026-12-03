@@ -8,6 +8,7 @@ import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import 'konusma_chat_screen.dart';
 import '../widgets/level_selector.dart';
+import '../theme/cam.dart';
 
 class SpeakingScreen extends StatefulWidget {
   final String currentLevel;
@@ -44,7 +45,8 @@ class _SpeakingScreenState extends State<SpeakingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.surfaceBg,
+      // Zemini CamZemin boyuyor; sayfa onun üstünde saydam durur.
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Speaking & Sözlü Mülakat')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -243,7 +245,7 @@ class _SpeakingScreenState extends State<SpeakingScreen> {
                     Container(
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: Cam.icerik,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: AppTheme.borderSubtle),
                       ),
@@ -284,7 +286,7 @@ class _SpeakingScreenState extends State<SpeakingScreen> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Cam.icerik,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.grey.shade200),
         boxShadow: [
@@ -551,7 +553,8 @@ class _SpeakingRunnerScreenState extends State<SpeakingRunnerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.surfaceBg,
+      // Zemini CamZemin boyuyor; sayfa onun üstünde saydam durur.
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(widget.task.targetUniversity),
         actions: [
@@ -599,7 +602,7 @@ class _SpeakingRunnerScreenState extends State<SpeakingRunnerScreen> {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Cam.icerik,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: const Color(0xFFDDE9E2)),
               ),
@@ -825,7 +828,7 @@ class _SpeakingRunnerScreenState extends State<SpeakingRunnerScreen> {
     return Container(
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Cam.icerik,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.grey.shade200),
       ),
@@ -854,7 +857,7 @@ class _SpeakingRunnerScreenState extends State<SpeakingRunnerScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Cam.icerik,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.grey.shade200),
         boxShadow: [

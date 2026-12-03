@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import '../theme/cam.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -57,7 +58,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: Cam.icerik,
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(color: AppTheme.borderSubtle),
                           ),
@@ -81,7 +82,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: Cam.icerik,
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(color: AppTheme.borderSubtle),
                           ),
@@ -114,7 +115,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     Container(
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: Cam.icerik,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: AppTheme.borderSubtle),
                       ),
@@ -139,7 +140,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: Cam.icerik,
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(color: AppTheme.borderSubtle),
                           ),

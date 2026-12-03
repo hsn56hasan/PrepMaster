@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../theme/cam.dart';
 
 /// Web paneliyle aynı sade tasarım dilinin parçaları: kutucuk, uyarı satırı,
 /// ilerleme satırı, sekmeli ilerleme kartı ve günün planı.
@@ -26,36 +27,24 @@ const Map<String, Color> categoryColors = {
 Color categoryColor(String category) =>
     categoryColors[category] ?? const Color(0xFF64748B);
 
+/// Panel yüzeyleri cam katmanından beslenir (bkz. `theme/cam.dart`):
+/// kart saydam, iç kutular daha hafif, kenarlar ışık çizgisi.
 class PanelColors {
   static bool _dark(BuildContext c) =>
       Theme.of(c).brightness == Brightness.dark;
-  static Color card(BuildContext c) =>
-      _dark(c) ? AppTheme.darkCardBg : Colors.white;
-  static Color border(BuildContext c) =>
-      _dark(c) ? AppTheme.darkBorderSubtle : AppTheme.borderSubtle;
+  static Color card(BuildContext c) => Cam.yuzey(c);
+  static Color border(BuildContext c) => Cam.kenar(c);
   static Color text(BuildContext c) =>
       _dark(c) ? AppTheme.darkTextMain : AppTheme.textMain;
   static Color muted(BuildContext c) =>
       _dark(c) ? AppTheme.darkTextMuted : AppTheme.textMuted;
-  static Color tile(BuildContext c) =>
-      _dark(c) ? AppTheme.darkCardBg : const Color(0xFFE6F2EC);
+  static Color tile(BuildContext c) => Cam.ic(c);
+
+  /// İlerleme çubuğunun oluğu: camın üstünde çukur gibi okunsun diye
+  /// açık kipte mürekkep tonu, koyu kipte ince ışık.
   static Color track(BuildContext c) =>
-      _dark(c) ? AppTheme.darkBorderSubtle : const Color(0xFFE1EEE7);
-  static List<BoxShadow> cardShadow(BuildContext c) => _dark(c)
-      ? const []
-      : const [
-          BoxShadow(
-            color: Color(0x0A0F172A),
-            blurRadius: 2,
-            offset: Offset(0, 1),
-          ),
-          BoxShadow(
-            color: Color(0x140F172A),
-            blurRadius: 24,
-            spreadRadius: -12,
-            offset: Offset(0, 10),
-          ),
-        ];
+      _dark(c) ? const Color(0x1AFFFFFF) : const Color(0x1F0B1A15);
+  static List<BoxShadow> cardShadow(BuildContext c) => Cam.golge(c);
 }
 
 class PanelCard extends StatelessWidget {

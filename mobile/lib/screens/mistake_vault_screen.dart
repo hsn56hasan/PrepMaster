@@ -5,6 +5,7 @@ import '../models/university.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import 'exam_runner_screen.dart';
+import '../theme/cam.dart';
 
 class MistakeVaultScreen extends StatefulWidget {
   final University currentUniversity;
@@ -212,7 +213,7 @@ class _MistakeVaultScreenState extends State<MistakeVaultScreen> {
                       Container(
                         padding: const EdgeInsets.all(32),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: Cam.icerik,
                           borderRadius: BorderRadius.circular(24),
                           border: Border.all(color: AppTheme.borderSubtle),
                         ),
@@ -253,7 +254,7 @@ class _MistakeVaultScreenState extends State<MistakeVaultScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(18),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: Cam.icerik,
                               borderRadius: BorderRadius.circular(22),
                               border: Border.all(
                                 color: Colors.red.shade100,

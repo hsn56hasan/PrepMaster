@@ -59,7 +59,7 @@ async function loadReadingTasksHub(level) {
       <div class="flex items-center gap-2 flex-wrap">
         <span class="px-2.5 py-0.5 text-[11px] font-extrabold bg-sky-100 text-sky-700 rounded-md">${escRT(RT_TIP_ETIKETI[t.task_type] || t.task_type)}</span>
         <span class="px-2 py-0.5 text-[11px] font-bold bg-slate-100 text-slate-600 rounded-md">${escRT(t.level)}</span>
-        <span class="px-2 py-0.5 text-[11px] font-bold bg-slate-100 text-slate-600 rounded-md uppercase">${escRT(t.university_id)}</span>
+        <span class="px-2 py-0.5 text-[11px] font-bold bg-slate-100 text-slate-600 rounded-md">${escRT(t.university_id)}</span>
       </div>
       <h3 class="text-sm font-extrabold text-slate-800 leading-snug">${escRT(t.title)}</h3>
       <p class="text-xs text-slate-500 leading-relaxed">${escRT(t.instruction || "")}</p>

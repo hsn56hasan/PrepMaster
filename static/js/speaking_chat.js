@@ -138,7 +138,7 @@ function kcIskelet() {
     <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
       <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800 flex-wrap gap-2">
         <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">${kcEsc(kipAdi)}</span>
+          <span class="text-xs font-bold text-indigo-600">${kcEsc(kipAdi)}</span>
           <h3 class="text-lg font-extrabold text-slate-800 dark:text-white">Konuşan yapay zeka</h3>
           ${gorevBaslik ? `<p class="text-[11px] text-slate-500 mt-0.5">${gorevBaslik}</p>` : ""}
         </div>
@@ -154,12 +154,12 @@ function kcIskelet() {
 
       <div class="flex items-center justify-center">
         <span id="kc-hal" data-hal="bos" role="status" aria-live="polite"
-              class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">Hazır</span>
+              class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-300">Hazır</span>
       </div>
 
       ${kcDurum.gorev && kcDurum.gorev.instructions_tr ? `
       <div class="p-4 bg-indigo-50/50 dark:bg-slate-800 rounded-2xl border border-indigo-100 dark:border-slate-800">
-        <span class="text-[11px] font-bold text-indigo-700 uppercase tracking-wider block mb-1">Görev</span>
+        <span class="text-[11px] font-bold text-indigo-700 block mb-1">Görev</span>
         <p class="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">${kcEsc(kcDurum.gorev.instructions_tr)}</p>
       </div>` : ""}
 
@@ -173,12 +173,12 @@ function kcIskelet() {
 
       <!-- Konuşma tanıma yoksa yazarak gönderme -->
       <div id="kc-yazma" class="hidden space-y-2">
-        <label for="kc-metin" class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Söylediğini yaz</label>
+        <label for="kc-metin" class="text-[11px] font-bold text-slate-500">Söylediğini yaz</label>
         <textarea id="kc-metin" rows="3" maxlength="2000" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs text-slate-800 dark:text-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="I think public transport in Istanbul..."></textarea>
       </div>
 
       <div class="flex items-center justify-between gap-3 flex-wrap pt-2">
-        <button type="button" id="kc-mikrofon" onclick="kcMikrofon()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-indigo-500/25 transition flex items-center gap-2">
+        <button type="button" id="kc-mikrofon" onclick="kcMikrofon()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-2">
           <i data-lucide="mic" class="w-4 h-4"></i> <span id="kc-mikrofon-yazi">Konuşmaya başla</span>
         </button>
         <button type="button" id="kc-bitir" onclick="kcBitir()" class="px-5 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-bold text-xs rounded-xl transition flex items-center gap-2">
@@ -227,7 +227,7 @@ function kcBalon(rol, metin) {
     <div class="max-w-md p-3 rounded-2xl text-xs leading-relaxed ${robot
       ? "bg-indigo-50 dark:bg-slate-800 border border-indigo-100 dark:border-slate-700 text-slate-800 dark:text-slate-100"
       : "bg-slate-800 dark:bg-indigo-600 text-white"}">
-      <span class="block text-[10px] font-bold uppercase tracking-wider mb-1 ${robot ? "text-indigo-600 dark:text-indigo-300" : "text-slate-400 dark:text-indigo-100"}">${robot ? "Yapay zeka" : "Sen"}</span>
+      <span class="block text-[10px] font-bold mb-1 ${robot ? "text-indigo-600 dark:text-indigo-300" : "text-slate-400 dark:text-indigo-100"}">${robot ? "Yapay zeka" : "Sen"}</span>
       ${kcEsc(metin)}
     </div>`;
   d.appendChild(div);
@@ -305,7 +305,7 @@ function kcDinlemeyiBaslat() {
   try { kcDurum.tanima.start(); } catch (_) {}
   const b = kcEl("kc-mikrofon");
   const y = kcEl("kc-mikrofon-yazi");
-  if (b) b.className = "px-6 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-rose-500/30 transition flex items-center gap-2";
+  if (b) b.className = "px-6 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-2";
   if (y) y.innerText = "Bitirdim, gönder";
   const c = kcEl("kc-canli");
   if (c) {
@@ -323,7 +323,7 @@ function kcDinlemeyiDurdur() {
   }
   const b = kcEl("kc-mikrofon");
   const y = kcEl("kc-mikrofon-yazi");
-  if (b) b.className = "px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-indigo-500/25 transition flex items-center gap-2";
+  if (b) b.className = "px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-2";
   if (y) y.innerText = kcDurum.tanimaDestegi ? "Konuşmaya başla" : "Gönder";
   const c = kcEl("kc-canli");
   if (c) c.classList.add("hidden");
@@ -517,11 +517,11 @@ function kcSonucCiz(d) {
     : "Yapay zeka değerlendirmesi alınamadı; aşağıdaki puan kural tabanlı puanlayıcıdan geldi."}
     </div>
 
-    <div class="p-6 bg-gradient-to-r ${gecti ? "from-emerald-900 to-slate-900" : "from-indigo-900 to-slate-900"} text-white rounded-3xl shadow-lg flex flex-col sm:flex-row items-center justify-between gap-6">
+    <div class="p-6 ${gecti ? "bg-emerald-900" : "bg-indigo-900"} text-white rounded-3xl flex flex-col sm:flex-row items-center justify-between gap-6">
       <div>
         <span class="px-3 py-1 rounded-full text-xs font-extrabold ${gecti
       ? "bg-emerald-500/30 text-emerald-300 border border-emerald-400/30"
-      : "bg-blue-500/30 text-blue-200 border border-blue-400/30"} uppercase">
+      : "bg-blue-500/30 text-blue-200 border border-blue-400/30"}">
           ${gecti ? "✓ Muafiyet Barajını Geçti" : "Baraj altında"}
         </span>
         <h3 class="text-2xl font-black mt-2">Konuşma Puanı: ${puan === null ? "-" : puan} / 100</h3>
@@ -533,7 +533,7 @@ function kcSonucCiz(d) {
       </div>
       <div class="text-center sm:text-right shrink-0">
         <div class="text-4xl font-black ${gecti ? "text-emerald-400" : "text-blue-300"}">${puan === null ? "-" : puan}</div>
-        <span class="text-[11px] text-slate-400 uppercase tracking-widest font-bold">Toplam</span>
+        <span class="text-[11px] text-slate-400 font-bold">Toplam</span>
       </div>
     </div>
 
@@ -541,7 +541,7 @@ function kcSonucCiz(d) {
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
       ${olcutler.map(([ad, p]) => `
         <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
-          <span class="text-[10px] font-bold uppercase text-slate-400 block mb-1">${kcEsc(ad)}</span>
+          <span class="text-[10px] font-bold text-slate-400 block mb-1">${kcEsc(ad)}</span>
           <span class="text-lg font-black text-slate-800">${p} / 25</span>
         </div>`).join("")}
     </div>` : ""}

@@ -139,12 +139,17 @@ In my view, free higher education is essential for promoting social mobility and
     test('AppTheme darkTheme provides appropriate dark contrast and brightness', () {
       final dark = AppTheme.darkTheme;
       expect(dark.brightness, Brightness.dark);
-      expect(dark.scaffoldBackgroundColor, AppTheme.darkSurfaceBg);
       expect(dark.colorScheme.surface, AppTheme.darkCardBg);
 
       final light = AppTheme.lightTheme;
       expect(light.brightness, Brightness.light);
-      expect(light.scaffoldBackgroundColor, AppTheme.surfaceBg);
+
+      // Cam katmanı (03.12): zemini CamZemin boyuyor, sayfalar saydam durur.
+      // Kartlar da saydam cam: tamamen opak olmamaları gerekiyor.
+      expect(light.scaffoldBackgroundColor, Colors.transparent);
+      expect(dark.scaffoldBackgroundColor, Colors.transparent);
+      expect(light.cardTheme.color!.a, lessThan(1.0));
+      expect(dark.cardTheme.color!.a, lessThan(1.0));
     });
 
     test('User Authentication local persistence saves, loads, and clears user', () async {

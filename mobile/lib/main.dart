@@ -6,6 +6,7 @@ import 'services/api_service.dart';
 import 'services/auth_http.dart';
 import 'services/error_reporter.dart';
 import 'theme/app_theme.dart';
+import 'theme/cam.dart';
 
 // Global ValueNotifier for reactive theme switching
 final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier(ThemeMode.light);
@@ -38,6 +39,10 @@ class PrepKampusApp extends StatelessWidget {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: currentMode,
+          // Saydam zemin: perde en altta bir kez serilir, açılan her sayfa
+          // ve kip penceresi onun üstünde yüzer.
+          builder: (context, child) =>
+              CamZemin(child: child ?? const SizedBox.shrink()),
           home: const AuthGate(),
         );
       },

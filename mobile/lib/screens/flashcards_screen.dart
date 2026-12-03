@@ -7,6 +7,7 @@ import '../services/api_service.dart';
 import '../services/speech_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/level_selector.dart';
+import '../theme/cam.dart';
 
 class FlashcardsScreen extends StatefulWidget {
   final String currentLevel;
@@ -345,7 +346,7 @@ class _FlashcardsScreenState extends State<FlashcardsScreen>
         height: double.infinity,
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Cam.icerik,
           borderRadius: BorderRadius.circular(28),
           border: Border.all(color: AppTheme.borderSubtle),
           boxShadow: [

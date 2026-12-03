@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import '../theme/cam.dart';
 
 class StudentDocumentScanSheet extends StatefulWidget {
   final Function(String matchedUniId)? onScanComplete;
@@ -158,7 +159,7 @@ Barkod No: EDEVLET-KOC-2026-X94B
         bottom: MediaQuery.of(context).viewInsets.bottom + 16,
       ),
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: Cam.icerikKip,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(

@@ -632,7 +632,7 @@ function renderRecentExams(list) {
       <div class="panel-row" style="grid-template-columns: 10px minmax(0,1fr) auto">
         <span class="w-2 h-2 rounded-full ${pass ? "bg-emerald-500" : "bg-rose-500"}"></span>
         <div class="min-w-0">
-          <div class="text-[13px] font-bold text-slate-800 uppercase">${escHtml(e.university_id)} <span class="font-semibold text-slate-400 normal-case">· ${escHtml(e.level)}</span></div>
+          <div class="text-[13px] font-bold text-slate-800">${escHtml(e.university_id)} <span class="font-semibold text-slate-400 normal-case">· ${escHtml(e.level)}</span></div>
           <div class="text-[11px] text-slate-400">${new Date(e.created_at).toLocaleDateString("tr-TR")}</div>
         </div>
         <span class="text-sm font-extrabold ${pass ? "text-emerald-600" : "text-slate-700"}">%${e.score}</span>
@@ -837,7 +837,7 @@ function renderPracticeQuestionList(filteredQuestions) {
                   ? `<span class="px-2.5 py-0.5 text-xs font-black bg-slate-100 text-slate-500 rounded-full">Kontrol ediliyor...</span>`
                   : ''))}
           </div>
-          <span class="text-xs text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-md uppercase font-extrabold tracking-wider border border-indigo-100">${q.university_id}</span>
+          <span class="text-xs text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-md font-extrabold border border-indigo-100">${q.university_id}</span>
         </div>
 
         ${q.passage ? `
@@ -1077,7 +1077,7 @@ async function loadWritingGuides(targetLevel = null) {
               <span class="px-2.5 py-0.5 bg-blue-100 text-blue-800 rounded-md text-xs font-black">
                 ${g.level || 'B2'}
               </span>
-              <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider">
+              <span class="text-xs text-slate-400 font-semibold">
                 Akademik Kompozisyon Formatı
               </span>
             </div>
@@ -1093,7 +1093,7 @@ async function loadWritingGuides(targetLevel = null) {
 
         <!-- Paragraf Yapısı -->
         <div class="space-y-3">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">İdeal Paragraf & Metin Yapısı</h4>
+          <h4 class="text-xs font-bold text-slate-400">İdeal Paragraf & Metin Yapısı</h4>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             ${g.structure.map(st => `
               <div class="p-4 bg-slate-50 rounded-2xl border border-slate-100">
@@ -1108,7 +1108,7 @@ async function loadWritingGuides(targetLevel = null) {
 
         <!-- Anahtar Bağlaçlar (Transitions) -->
         <div>
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Yüksek Puan Kazandıran Kalıplar & Bağlaçlar</h4>
+          <h4 class="text-xs font-bold text-slate-400 mb-2">Yüksek Puan Kazandıran Kalıplar & Bağlaçlar</h4>
           <div class="flex flex-wrap gap-2">
             ${g.key_transitions.map(tr => `
               <span class="px-3 py-1.5 bg-indigo-50 text-indigo-700 text-xs font-medium rounded-xl border border-indigo-100">
@@ -1331,7 +1331,7 @@ async function loadAnalytics() {
       } else {
         historyTableBody.innerHTML = history.map(h => `
           <tr class="border-b border-slate-100 text-xs hover:bg-slate-50">
-            <td class="py-3.5 px-4 font-bold text-slate-800 uppercase">${h.university_id}</td>
+            <td class="py-3.5 px-4 font-bold text-slate-800">${h.university_id}</td>
             <td class="py-3.5 px-4 font-semibold text-slate-600">${h.level}</td>
             <td class="py-3.5 px-4">
               <span class="px-2.5 py-1 rounded-lg font-bold ${h.score >= 60 ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
@@ -1454,7 +1454,9 @@ async function loadMistakeVault() {
 
   try {
     const res = await fetch('/api/mistakes');
-    const mistakes = await res.json();
+    const gelen = await res.json();
+    // Giris yapilmamissa uc nokta dizi degil hata nesnesi donuyor; rozete "undefined" yazmasin.
+    const mistakes = Array.isArray(gelen) ? gelen : [];
 
     if (countBadge) countBadge.innerText = `${mistakes.length} Yanlış Soru`;
 
@@ -1477,7 +1479,7 @@ async function loadMistakeVault() {
               <span class="px-2.5 py-1 text-xs font-bold bg-amber-50 text-amber-700 rounded-lg border border-amber-200">
                 ${m.wrong_count} kez yanlış yapıldı
               </span>
-              <span class="px-2 py-0.5 text-xs text-slate-500 uppercase font-semibold bg-slate-100 rounded-md">
+              <span class="px-2 py-0.5 text-xs text-slate-500 font-semibold bg-slate-100 rounded-md">
                 ${m.university_id}
               </span>
             </div>
@@ -1758,7 +1760,7 @@ async function openPrintableReportModal() {
           <div>
             <div class="flex items-center gap-2">
               <span class="font-extrabold text-xl text-blue-900">PrepKampüs</span>
-              <span class="text-xs uppercase font-bold px-2 py-0.5 bg-blue-50 text-blue-800 rounded">Akademik Karne</span>
+              <span class="text-xs font-bold px-2 py-0.5 bg-blue-50 text-blue-800 rounded">Akademik Karne</span>
             </div>
             <h2 class="text-base font-bold text-slate-700 mt-1">${data.target_university.name} Hazırlık Muafiyet Karnesi</h2>
           </div>
@@ -1800,7 +1802,7 @@ async function openPrintableReportModal() {
 
         <!-- Kategori Dağılımı -->
         <div>
-          <h4 class="text-xs font-bold uppercase text-slate-400 tracking-wider mb-2">Hata Dağılımı & Zayıf Konular:</h4>
+          <h4 class="text-xs font-bold text-slate-400 mb-2">Hata Dağılımı & Zayıf Konular:</h4>
           <div class="flex flex-wrap gap-2">
             ${Object.keys(data.mistakes_by_category).length > 0 ? 
               Object.entries(data.mistakes_by_category).map(([cat, cnt]) => `
@@ -2517,7 +2519,7 @@ function openDocScanModal(isInitial = false) {
   if (isInitial) {
     modal.setAttribute("data-initial-onboarding", "true");
     setAppShellVisible(false);
-    modal.className = "fixed inset-0 z-50 bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-950 p-4 overflow-y-auto flex items-center justify-center";
+    modal.className = "fixed inset-0 z-50 bg-slate-950 p-4 overflow-y-auto flex items-center justify-center";
     if (closeBtn) closeBtn.classList.add("hidden");
     if (skipFooter) skipFooter.classList.remove("hidden");
   } else {
@@ -2821,7 +2823,7 @@ function handleScanSuccess(data) {
             <div class="text-[11px] text-emerald-700">YÖK Barkod & Kurum Doğrulaması Başarılı</div>
           </div>
         </div>
-        <span class="text-[10px] font-black uppercase px-2.5 py-1 bg-emerald-200/80 text-emerald-900 rounded-full">Doğrulandı</span>
+        <span class="text-[10px] font-black px-2.5 py-1 bg-emerald-200/80 text-emerald-900 rounded-full">Doğrulandı</span>
       </div>
 
       <div class="grid grid-cols-2 gap-2 bg-white/90 p-3 rounded-xl border border-emerald-200/80 text-[11px]">
@@ -2851,7 +2853,7 @@ function handleScanSuccess(data) {
         <span>🎁 ${data.matched_university_name} hazırlık paketi ÜCRETSİZ tanımlandı!</span>
       </div>
 
-      <button type="button" onclick="enterPlatformAfterVerification()" class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs rounded-xl shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2">
+      <button type="button" onclick="enterPlatformAfterVerification()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl transition flex items-center justify-center gap-2">
         <span>Hazırlık Platformuna Giriş Yap →</span>
       </button>
     `;

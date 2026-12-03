@@ -314,7 +314,7 @@
          </button>`
       : `<div id="placement-level-set" class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-sm font-bold text-center">Çalışma kurun ${rec}.</div>`;
     body().innerHTML = `
-      <div class="rounded-3xl p-6 text-center text-white bg-gradient-to-br from-blue-900 to-indigo-950">
+      <div class="rounded-3xl p-6 text-center text-white bg-blue-900">
         <div class="text-xs text-blue-200 font-semibold">Önerilen çalışma kurun</div>
         <div id="placement-recommended" class="text-5xl font-black my-2">${rec}</div>
         <div class="text-sm">${note}</div>

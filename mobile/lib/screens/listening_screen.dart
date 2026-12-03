@@ -8,6 +8,7 @@ import '../services/lecture_audio.dart';
 import '../services/speech_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/level_selector.dart';
+import '../theme/cam.dart';
 
 class ListeningScreen extends StatefulWidget {
   final String currentLevel;
@@ -44,7 +45,8 @@ class _ListeningScreenState extends State<ListeningScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.surfaceBg,
+      // Zemini CamZemin boyuyor; sayfa onun üstünde saydam durur.
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Dinleme (Listening) & Not Alma')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -184,7 +186,7 @@ class _ListeningScreenState extends State<ListeningScreen> {
                     Container(
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: Cam.icerik,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: AppTheme.borderSubtle),
                       ),
@@ -220,7 +222,7 @@ class _ListeningScreenState extends State<ListeningScreen> {
                       margin: const EdgeInsets.only(bottom: 14),
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: Cam.icerik,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: AppTheme.borderSubtle),
                         boxShadow: [
@@ -627,7 +629,8 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
     final isNoteTaking = t.type == 'note_taking';
 
     return Scaffold(
-      backgroundColor: AppTheme.surfaceBg,
+      // Zemini CamZemin boyuyor; sayfa onun üstünde saydam durur.
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: Text(t.title)),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -872,7 +875,7 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Cam.icerik,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: Colors.amber.shade300, width: 1.5),
                 ),
@@ -976,7 +979,7 @@ class _ListeningRunnerScreenState extends State<ListeningRunnerScreen> {
                 margin: const EdgeInsets.only(bottom: 14),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Cam.icerik,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: AppTheme.borderSubtle),
                 ),

@@ -1,0 +1,341 @@
+/* ============================================================================
+   CAM KATMANI — saydam zemin, yüzen pencereler
+   ----------------------------------------------------------------------------
+   tailwind.css, style.css ve premium.css'ten SONRA yüklenir; en son söz bunundur.
+
+   Fikir: sayfanın altında sabit duran yumuşak bir zemin var, içerik o zeminin
+   üstünde yüzen cam pencerelerde duruyor. Yüzeyler saydam ve arkasını bulanık
+   gösteriyor (backdrop-filter), kenarları ince, gölgeleri yumuşak ve geniş.
+
+   Neden sınıf sınıf değil de buradan: panelin yüzeyleri index.html ile on iki
+   ayrı JS dosyasına dağılmış durumda (bg-white + yuvarlak köşe kalıbı). Karanlık
+   kip de zaten style.css'te tek kuralla (html.dark .bg-white) dönüyor. Yüzey
+   tanımını tek dosyada toplamak, yüzlerce sınıf dizisini elle değiştirmekten
+   hem tutarlı hem geri alınabilir.
+
+   Hiyerarşi:
+     - kart ölçeğindeki kutu (rounded-xl / 2xl / 3xl)  -> cam + bulanıklık + gölge
+     - kart içindeki kutu (bg-slate-50/100)            -> yalnız hafif saydamlık
+     - rozet, düğme, çip                               -> opak kalır (okunurluk)
+     - vurgu düğmeleri (emerald, rose, amber...)       -> opak kalır (tek sağlam renk)
+   ============================================================================ */
+
+/* ---------------------------------------------------------------- 1. Değerler */
+:root {
+  /* Zemin: markanın yeşilleriyle yumuşak bir ışık dağılımı. */
+  --cam-zemin:
+    radial-gradient(1200px 760px at 6% -10%, rgba(5, 150, 105, .30), transparent 62%),
+    radial-gradient(1000px 640px at 100% 2%, rgba(106, 148, 126, .32), transparent 60%),
+    radial-gradient(900px 900px at 64% 112%, rgba(5, 150, 105, .24), transparent 62%),
+    radial-gradient(700px 500px at 24% 58%, rgba(227, 196, 137, .16), transparent 60%),
+    radial-gradient(1000px 620px at 52% 46%, rgba(5, 150, 105, .14), transparent 64%),
+    linear-gradient(180deg, #e9eee7 0%, #dde6de 54%, #e8ebe2 100%);
+
+  --cam-yuzey: rgba(255, 255, 255, .40);
+  --cam-yuzey-yogun: rgba(255, 255, 255, .64);
+  --cam-yuzey-ic: rgba(255, 255, 255, .22);
+  --cam-yuzey-kip: rgba(255, 255, 255, .88);  /* kip pencereleri: perde üstünde okunur kalsın */
+  --cam-kenar: rgba(255, 255, 255, .78);
+  --cam-kenar-ince: rgba(11, 26, 21, .08);
+
+  --cam-bulanik: blur(28px) saturate(180%);
+  --cam-bulanik-hafif: blur(14px) saturate(150%);
+
+  --cam-golge:
+    0 18px 44px -24px rgba(11, 26, 21, .38),
+    0 2px 10px -5px rgba(11, 26, 21, .14);
+  --cam-golge-yuksek:
+    0 36px 80px -30px rgba(11, 26, 21, .50),
+    0 6px 18px -8px rgba(11, 26, 21, .20);
+}
+
+html.dark {
+  --cam-zemin:
+    radial-gradient(1200px 760px at 4% -12%, rgba(16, 185, 129, .26), transparent 62%),
+    radial-gradient(1000px 660px at 102% 0%, rgba(52, 120, 95, .50), transparent 62%),
+    radial-gradient(900px 900px at 60% 112%, rgba(16, 185, 129, .18), transparent 62%),
+    radial-gradient(700px 500px at 26% 56%, rgba(227, 196, 137, .07), transparent 60%),
+    linear-gradient(180deg, #06100d 0%, #0b1a15 50%, #0e211a 100%);
+
+  --cam-yuzey: rgba(21, 42, 34, .40);
+  --cam-yuzey-yogun: rgba(17, 34, 28, .64);
+  --cam-yuzey-ic: rgba(255, 255, 255, .05);
+  --cam-yuzey-kip: rgba(17, 34, 28, .90);
+  --cam-kenar: rgba(255, 255, 255, .10);
+  --cam-kenar-ince: rgba(255, 255, 255, .07);
+
+  --cam-golge:
+    0 20px 48px -24px rgba(0, 0, 0, .70),
+    0 2px 10px -5px rgba(0, 0, 0, .45);
+  --cam-golge-yuksek:
+    0 40px 90px -30px rgba(0, 0, 0, .80),
+    0 8px 20px -8px rgba(0, 0, 0, .50);
+}
+
+/* ------------------------------------------------------------------ 2. Zemin */
+/* Sayfanın kendi rengi kalkar; zemin sabit bir katman olarak en altta durur.
+   body ::before "fixed" olduğu için flex akışına girmez, düzeni bozmaz. */
+html,
+html.dark,
+body,
+html.dark body {
+  background: transparent !important;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--cam-zemin);
+  background-attachment: fixed;
+  pointer-events: none;
+}
+
+/* Tanıtım sayfası da aynı zemini kullanır (kendi kabuğu saydamlaşır). */
+#auth-modal.landing-shell,
+.pk {
+  background: transparent !important;
+}
+
+/* ---------------------------------------------------- 3. Panel: cam yüzeyler */
+/* Kart ölçeğindeki kutular: arkasını gösterir, bulanıklaştırır, yüzer. */
+:is(.rounded-xl, .rounded-2xl, .rounded-3xl):is(.bg-white, .bg-slate-50) {
+  background-color: var(--cam-yuzey) !important;
+  -webkit-backdrop-filter: var(--cam-bulanik);
+  backdrop-filter: var(--cam-bulanik);
+  border-color: var(--cam-kenar);
+  box-shadow: var(--cam-golge);
+}
+
+html.dark :is(.rounded-xl, .rounded-2xl, .rounded-3xl):is(.bg-white, .bg-slate-50) {
+  background-color: var(--cam-yuzey) !important;
+  border-color: var(--cam-kenar);
+  box-shadow: var(--cam-golge);
+}
+
+/* Kartın içindeki kutular: cam üstüne cam koymak bulanık bir çamur yapıyor;
+   bunlar yalnız hafifçe saydam, bulanıklık yok. */
+/* html'in kendisi de bg-slate-50 taşıyor; o sayfanın tuvali, bir kutu değil. */
+:is(.bg-slate-50, .bg-slate-100, .bg-slate-50\/50, .bg-slate-100\/50):not(html):not(body):not(.rounded-xl):not(.rounded-2xl):not(.rounded-3xl) {
+  background-color: var(--cam-yuzey-ic) !important;
+}
+
+html.dark :is(.bg-slate-50, .bg-slate-100):not(html):not(body):not(.rounded-xl):not(.rounded-2xl):not(.rounded-3xl) {
+  background-color: var(--cam-yuzey-ic) !important;
+}
+
+/* premium.css üst çubuğun hemen ardındaki kutuya da yarı saydam bir zemin
+   veriyordu; o kutu artık içerik alanının kendisi, zemini örtmemeli. */
+#app-top-navbar + div {
+  background: transparent !important;
+}
+
+/* Küçük parçalar (çip, rozet, sekme düğmesi) opak kalır: cam olurlarsa
+   üstlerindeki 11-12 piksellik yazı okunmuyor. */
+/* Bunlarda bulanıklık yok: bir ekranda onlarca tane olabiliyor ve her biri ayrı
+   bir bulanıklık katmanı demek; görsel kazancı yokken telefonu yoruyor. */
+:is(.rounded-lg, .rounded-full):is(.bg-white) {
+  background-color: var(--cam-yuzey-yogun) !important;
+}
+
+html.dark :is(.rounded-lg, .rounded-full):is(.bg-white) {
+  background-color: var(--cam-yuzey-yogun) !important;
+}
+
+/* ----------------------------------------------- 4. Panel: yüzen üst/alt çubuk */
+/* Üst çubuk artık sayfaya yapışık bir şerit değil, içeriğin üstünde duran
+   yüzen bir pencere. */
+#app-top-navbar {
+  background-color: var(--cam-yuzey-yogun) !important;
+  -webkit-backdrop-filter: var(--cam-bulanik);
+  backdrop-filter: var(--cam-bulanik);
+  border: 1px solid var(--cam-kenar) !important;
+  border-radius: 16px;
+  margin: 10px 12px 0;
+  top: 10px;
+  overflow: hidden; /* içindeki araç çubuğu satırı yuvarlak köşeden taşmasın */
+  box-shadow: var(--cam-golge);
+}
+
+@media (min-width: 640px) {
+  #app-top-navbar { margin: 12px 18px 0; }
+}
+
+#mobile-bottom-nav {
+  background-color: var(--cam-yuzey-yogun) !important;
+  -webkit-backdrop-filter: var(--cam-bulanik);
+  backdrop-filter: var(--cam-bulanik);
+  border: 1px solid var(--cam-kenar) !important;
+  border-radius: 16px;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  box-shadow: var(--cam-golge-yuksek);
+}
+
+/* Alt çubuk artık sayfadan 10 piksel yukarıda yüzüyor; son kartın altına
+   onun kadar boşluk bırakılmazsa içerik çubuğun arkasında kalıyor. */
+@media (max-width: 767px) {
+  #main-content-area { padding-bottom: 84px; }
+}
+
+/* Araç çubuğu çipleri ve menü yüzeyleri (style.css'teki opak renkler). */
+.nav-menu, .level-segment, .toolbar-chip {
+  background: var(--cam-yuzey-yogun) !important;
+  -webkit-backdrop-filter: var(--cam-bulanik-hafif);
+  backdrop-filter: var(--cam-bulanik-hafif);
+  border-color: var(--cam-kenar) !important;
+}
+
+.toolbar-chip-primary {
+  background: #059669 !important;
+  border-color: #059669 !important;
+  backdrop-filter: none;
+}
+
+.panel-card, .path-card, .kpi-tile {
+  background: var(--cam-yuzey) !important;
+  -webkit-backdrop-filter: var(--cam-bulanik);
+  backdrop-filter: var(--cam-bulanik);
+  border-color: var(--cam-kenar) !important;
+  box-shadow: var(--cam-golge);
+}
+
+html.dark .panel-card, html.dark .path-card, html.dark .kpi-tile {
+  background: var(--cam-yuzey) !important;
+}
+
+/* style.css'teki eski cam sınıfı da aynı dili konuşsun. */
+.glass-panel, html.dark .glass-panel {
+  background: var(--cam-yuzey) !important;
+  -webkit-backdrop-filter: var(--cam-bulanik);
+  backdrop-filter: var(--cam-bulanik);
+}
+
+/* ------------------------------------------------- 5. Kip pencereleri (modal) */
+/* Kip pencereleri karartılmış bir perdenin üstünde durur. Sayfa kartları kadar
+   saydam olurlarsa perdenin karanlığı yüzeye vuruyor ve soluk gri yazılar
+   (alt bilgi satırları, yer tutucular) kayboluyor. Bunlar daha yoğun cam. */
+.landing-card.bg-white,
+.bg-white.shadow-2xl,
+html.dark .landing-card.bg-white,
+html.dark .bg-white.shadow-2xl {
+  background-color: var(--cam-yuzey-kip) !important;
+}
+
+/* Perde: arkasındaki sayfayı siler değil, bulanıklaştırır. */
+:is(.bg-black\/50, .bg-black\/60, .bg-black\/70, .bg-slate-900\/60, .bg-slate-900\/70) {
+  -webkit-backdrop-filter: blur(8px) saturate(120%);
+  backdrop-filter: blur(8px) saturate(120%);
+}
+
+/* Konuşma pratiği paneli ve ders katmanı tam ekran birer sayfa; perde değiller.
+   Bu yüzden sayfanın kendi zeminini kullanırlar, içlerindeki kart yine cam olur.
+   (Yoksa bg-slate-50 kuralı bunları yarı saydam bırakıp altındaki paneli
+   okunmaz biçimde gösteriyordu.) */
+#konusma-overlay,
+.lesson-overlay,
+html.dark .lesson-overlay {
+  background: var(--cam-zemin) !important;
+  background-attachment: fixed;
+}
+
+/* ------------------------------------------------- 6. Tanıtım sayfası camları */
+.pk-nav.is-scrolled {
+  background: var(--cam-yuzey-yogun) !important;
+  -webkit-backdrop-filter: var(--cam-bulanik);
+  backdrop-filter: var(--cam-bulanik);
+}
+
+/* Tanıtım sayfasının kendi kart rengi (--pk-card-bg) korunur, yalnız saydamlaşır:
+   koyu kipte bu kartlar açık renkli ve yazıları koyu; rengi camla değiştirsek
+   koyu yazı koyu zemine düşer. color-mix kartın tonunu bırakıp arkasını açar. */
+.pk-tile,
+.pk-plan,
+.pk-school-card,
+.pk-window {
+  background: color-mix(in srgb, var(--pk-card-bg) 50%, transparent) !important;
+  -webkit-backdrop-filter: var(--cam-bulanik);
+  backdrop-filter: var(--cam-bulanik);
+  border-color: color-mix(in srgb, var(--pk-card-border) 70%, transparent) !important;
+  box-shadow: var(--cam-golge) !important;
+}
+
+.pk-tile:hover {
+  box-shadow: var(--cam-golge-yuksek) !important;
+}
+
+/* Konu Yolu karosu ters renkli (koyu kipte açık zemin + koyu yazı); kendi
+   tonundan türetilmezse yazısı zemine karışıyor. */
+.pk-tile.pk-t-path {
+  background: color-mix(in srgb, var(--color-surface-inverse) 62%, transparent) !important;
+  border-color: transparent !important;
+}
+
+.pk-window-bar {
+  background: color-mix(in srgb, var(--color-surface-sunken) 45%, transparent) !important;
+}
+
+.pk-step .pk-ic {
+  background: color-mix(in srgb, var(--color-surface) 55%, transparent) !important;
+  -webkit-backdrop-filter: var(--cam-bulanik-hafif);
+  backdrop-filter: var(--cam-bulanik-hafif);
+}
+
+/* Koyu vurgu yüzeyleri (öne çıkan plan, kapanış kutusu): tek sağlam renk yerine
+   koyu cam; arkasındaki zemin yine de sezilir. */
+.pk-plan.pk-featured,
+.pk-final {
+  background: color-mix(in srgb, var(--color-surface-inverse) 62%, transparent) !important;
+  -webkit-backdrop-filter: var(--cam-bulanik);
+  backdrop-filter: var(--cam-bulanik);
+  box-shadow: var(--cam-golge-yuksek) !important;
+}
+
+/* Bölüm bandı: opak şerit yerine ince bir saydam kuşak. */
+#pk-ozellikler {
+  background: var(--cam-yuzey-ic) !important;
+  border-block-color: var(--cam-kenar-ince) !important;
+}
+
+/* Soru-cevap satırları zeminin üstünde durduğu için çizgiler inceltildi. */
+.pk-faq { border-top-color: var(--cam-kenar-ince) !important; }
+.pk-faq details { border-bottom-color: var(--cam-kenar-ince) !important; }
+
+/* ------------------------------------------------------- 7. Geri düşme halleri */
+/* backdrop-filter desteklenmiyorsa (eski tarayıcı) yüzeyler okunur kalsın. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --cam-yuzey: rgba(255, 255, 255, .94);
+    --cam-yuzey-yogun: rgba(255, 255, 255, .97);
+    --cam-yuzey-kip: rgba(255, 255, 255, .98);
+  }
+  html.dark {
+    --cam-yuzey: rgba(19, 38, 31, .94);
+    --cam-yuzey-yogun: rgba(19, 38, 31, .97);
+    --cam-yuzey-kip: rgba(19, 38, 31, .98);
+  }
+}
+
+/* Kullanıcı saydamlığı azaltmak istiyorsa cam opaklaşır. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --cam-yuzey: #ffffff;
+    --cam-yuzey-yogun: #ffffff;
+    --cam-yuzey-kip: #ffffff;
+    --cam-yuzey-ic: #f5f3ec;
+    --cam-zemin: linear-gradient(180deg, #f8f7f2 0%, #f5f3ec 100%);
+  }
+  html.dark {
+    --cam-yuzey: #13261f;
+    --cam-yuzey-yogun: #13261f;
+    --cam-yuzey-kip: #13261f;
+    --cam-yuzey-ic: #0b1a15;
+    --cam-zemin: linear-gradient(180deg, #0b1a15 0%, #0e211a 100%);
+  }
+  * {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}

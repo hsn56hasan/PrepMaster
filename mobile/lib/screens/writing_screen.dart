@@ -11,6 +11,7 @@ import '../services/api_service.dart';
 import '../services/essay_import_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/level_selector.dart';
+import '../theme/cam.dart';
 
 class WritingScreen extends StatefulWidget {
   final String currentLevel;
@@ -401,7 +402,8 @@ class _WritingScreenState extends State<WritingScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.surfaceBg,
+      // Zemini CamZemin boyuyor; sayfa onun üstünde saydam durur.
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Writing & Essay Platformu'),
         bottom: TabBar(
@@ -508,7 +510,7 @@ class _WritingScreenState extends State<WritingScreen>
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Cam.icerik,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: AppTheme.borderSubtle),
           ),
@@ -587,7 +589,7 @@ class _WritingScreenState extends State<WritingScreen>
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Cam.icerik,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: AppTheme.borderSubtle),
           ),
@@ -775,7 +777,7 @@ class _WritingScreenState extends State<WritingScreen>
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Cam.icerik,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: cerceve,
@@ -1067,7 +1069,7 @@ class _WritingScreenState extends State<WritingScreen>
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Cam.icerik,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: AppTheme.borderSubtle),
             ),
@@ -1101,7 +1103,7 @@ class _WritingScreenState extends State<WritingScreen>
             child: Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Cam.icerik,
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(color: AppTheme.borderSubtle),
               ),
@@ -1357,7 +1359,7 @@ class _WritingScreenState extends State<WritingScreen>
                                     width: double.infinity,
                                     padding: const EdgeInsets.all(14),
                                     decoration: BoxDecoration(
-                                      color: Colors.white,
+                                      color: Cam.icerik,
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
                                         color: AppTheme.borderSubtle,

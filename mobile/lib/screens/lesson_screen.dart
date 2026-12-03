@@ -425,14 +425,14 @@ class _LessonScreenState extends State<LessonScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _close();
       },
       child: Scaffold(
-        backgroundColor: dark ? AppTheme.darkSurfaceBg : const Color(0xFFF6FBF8),
+        // Zemini CamZemin boyuyor; ders sayfası onun üstünde saydam durur.
+        backgroundColor: Colors.transparent,
         body: SafeArea(
           child: Column(children: [
             _topBar(),

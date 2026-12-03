@@ -46,7 +46,7 @@ function renderFlashcardUI() {
         <!-- Ön Yüz (English) -->
         <div class="absolute inset-0 w-full min-h-[380px] bg-white rounded-3xl p-8 shadow-xl border border-slate-100 flex flex-col justify-between backface-hidden">
           <div class="flex items-center justify-between">
-            <span class="px-3 py-1 text-xs font-bold rounded-full uppercase tracking-wider ${getLevelBadgeColor(word.level)}">
+            <span class="px-3 py-1 text-xs font-bold rounded-full ${getLevelBadgeColor(word.level)}">
               ${word.level} Seviyesi
             </span>
             <div class="flex items-center space-x-2">
@@ -76,7 +76,7 @@ function renderFlashcardUI() {
         </div>
 
         <!-- Arka Yüz (Turkish & Explanation) -->
-        <div class="absolute inset-0 w-full min-h-[380px] bg-gradient-to-br from-blue-900 to-indigo-900 text-white rounded-3xl p-8 shadow-xl rotate-y-180 backface-hidden flex flex-col justify-between">
+        <div class="absolute inset-0 w-full min-h-[380px] bg-blue-900 text-white rounded-3xl p-8 shadow-xl rotate-y-180 backface-hidden flex flex-col justify-between">
           <div class="flex items-center justify-between">
             <span class="px-3 py-1 text-xs font-bold bg-white/20 text-white rounded-full">
               Türkçe Anlam & Detay

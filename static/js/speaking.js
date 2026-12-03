@@ -129,7 +129,7 @@ async function loadSpeakingHub(targetLevel = null) {
             <button onclick="kcBaslat('exam', '${t.id}')" class="px-3 py-2 bg-white hover:bg-slate-50 border border-indigo-200 text-indigo-700 text-xs font-bold rounded-xl transition flex items-center gap-1.5" title="Yapay zeka ile karşılıklı prova">
               <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Robotla prova
             </button>
-            <button onclick="startSpeakingTask('${t.id}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-sm shadow-indigo-500/20">
+            <button onclick="startSpeakingTask('${t.id}')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5">
               <i data-lucide="mic" class="w-3.5 h-3.5"></i> Mülakata Başla
             </button>
           </div>
@@ -378,7 +378,7 @@ function renderSpeakingEvaluationResult(data) {
       <!-- Başlık & Genel Skor -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-100 gap-4">
         <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Mülakat Değerlendirme Karnesi</span>
+          <span class="text-xs font-bold text-slate-400">Mülakat Değerlendirme Karnesi</span>
           <h3 class="text-xl font-extrabold text-slate-800">${task.target_university}</h3>
           <p class="text-xs text-slate-500 mt-1">Süre: ${window.speakingState.durationElapsed}s • Kelime: ${data.word_count} • Hız: ${data.speaking_rate_wpm} WPM</p>
         </div>
@@ -393,7 +393,7 @@ function renderSpeakingEvaluationResult(data) {
             </span>
           </div>
           <div class="px-3.5 py-2 bg-indigo-50 border border-indigo-200 rounded-2xl text-center">
-            <span class="text-[10px] uppercase font-bold text-indigo-500 block">CEFR</span>
+            <span class="text-[10px] font-bold text-indigo-500 block">CEFR</span>
             <span class="text-sm font-extrabold text-indigo-700">${data.cefr_level.split(' ')[0]}</span>
           </div>
         </div>
@@ -468,7 +468,7 @@ function renderSpeakingEvaluationResult(data) {
         <button onclick="exitSpeakingRunner()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition">
           Mülakat Listesine Dön
         </button>
-        <button onclick="startPrepPhase()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-md shadow-indigo-500/20">
+        <button onclick="startPrepPhase()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-1.5">
           <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Yeniden Dene
         </button>
       </div>

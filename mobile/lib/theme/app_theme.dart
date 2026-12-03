@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'cam.dart';
+
 class AppTheme {
   static const Color brandNavy = Color(0xFF064E3B);
   static const Color brandBlue = Color(0xFF059669);
@@ -61,7 +63,8 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      scaffoldBackgroundColor: surfaceBg,
+      // Zemini CamZemin boyuyor; sayfalar onun üstünde saydam durur.
+      scaffoldBackgroundColor: Colors.transparent,
       primaryColor: brandBlue,
       colorScheme: ColorScheme.fromSeed(
         seedColor: brandBlue,
@@ -71,9 +74,10 @@ class AppTheme {
         surface: cardBg,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        scrolledUnderElevation: 1,
+        scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: textMain,
@@ -83,12 +87,37 @@ class AppTheme {
         iconTheme: IconThemeData(color: textMain),
       ),
       cardTheme: CardThemeData(
-        color: cardBg,
+        color: Cam.yuzeyAcik,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: borderSubtle, width: 1),
+          side: const BorderSide(color: Cam.kenarAcik, width: 1),
         ),
+      ),
+      // Kip pencereleri perdenin üstünde durur: daha yoğun cam, okunur kalsın.
+      dialogTheme: DialogThemeData(
+        backgroundColor: Cam.kipAcik,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: Cam.kenarAcik, width: 1),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Cam.kipAcik,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Cam.yogunAcik,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: brandLightBlue,
+        elevation: 0,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -109,7 +138,8 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: darkSurfaceBg,
+      // Zemini CamZemin boyuyor; sayfalar onun üstünde saydam durur.
+      scaffoldBackgroundColor: Colors.transparent,
       primaryColor: brandBlue,
       colorScheme: const ColorScheme.dark(
         primary: brandBlue,
@@ -117,9 +147,10 @@ class AppTheme {
         surface: darkCardBg,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: darkCardBg,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        scrolledUnderElevation: 1,
+        scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: darkTextMain,
@@ -129,15 +160,35 @@ class AppTheme {
         iconTheme: IconThemeData(color: darkTextMain),
       ),
       cardTheme: CardThemeData(
-        color: darkCardBg,
+        color: Cam.yuzeyKoyu,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: darkBorderSubtle, width: 1),
+          side: const BorderSide(color: Cam.kenarKoyu, width: 1),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: Cam.kipKoyu,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: Cam.kenarKoyu, width: 1),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Cam.kipKoyu,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: darkCardBg,
+        backgroundColor: Cam.yogunKoyu,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         indicatorColor: const Color(0xFF064E3B),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {

@@ -78,7 +78,7 @@
       return `<section class="path-unit">
           <header class="path-unit-head">
             <div class="min-w-0">
-              <div class="text-[11px] font-bold uppercase tracking-wider opacity-80">${ov.selected_level} · Ünite ${u.index}</div>
+              <div class="text-[11px] font-bold opacity-80">${ov.selected_level} · Ünite ${u.index}</div>
               <h3 class="text-lg font-extrabold leading-tight truncate">${esc(u.title_tr)}</h3>
             </div>
             <div class="shrink-0 text-right">
@@ -105,7 +105,7 @@
           <div class="path-hero">
             <div class="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div class="min-w-0">
-                <div class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider bg-white/15 border border-white/20 rounded-full px-2.5 py-1">
+                <div class="inline-flex items-center gap-1.5 text-[11px] font-bold bg-white/15 border border-white/20 rounded-full px-2.5 py-1">
                   <i data-lucide="route" class="w-3.5 h-3.5"></i> Konu Yolu
                 </div>
                 <h2 class="mt-2 text-2xl sm:text-3xl font-extrabold leading-tight">Gündelik İngilizceyi adım adım öğren</h2>
@@ -349,7 +349,7 @@
         </div>`).join("");
     const prompts = (sp.prompts || []).map((p, i) => `
         <div class="lesson-prompt">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Konuşma görevi ${i + 1}</div>
+          <div class="text-[11px] font-bold text-slate-500">Konuşma görevi ${i + 1}</div>
           <p class="mt-1 font-bold text-slate-900 dark:text-white">${esc(p.q_en)}</p>
           <p class="text-xs text-slate-500">${esc(p.q_tr)}</p>
           <div class="mt-2 flex flex-wrap gap-1.5">${(p.useful || []).map((u) => `<button type="button" class="lesson-chip" data-speak="${esc(u)}">${esc(u)}</button>`).join("")}</div>
@@ -362,11 +362,11 @@
         </div>`).join("");
     return `
         <div class="mt-5 flex items-center justify-between gap-2">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Örnek konuşma</h3>
+          <h3 class="text-xs font-bold text-slate-500">Örnek konuşma</h3>
           ${ttsOk() ? `<button type="button" class="path-btn path-btn-ghost !py-1.5 !px-3 !text-xs" data-speak-all><i data-lucide="play" class="w-3.5 h-3.5"></i> Tümünü dinle</button>` : ""}
         </div>
         <div class="lesson-dialogue mt-2" data-dialogue='${esc(JSON.stringify(sp.dialogue.map((l) => l.en)))}'>${lines}</div>
-        ${prompts ? `<h3 class="mt-5 mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">Sesli pratik</h3><div class="space-y-3">${prompts}</div>` : ""}`;
+        ${prompts ? `<h3 class="mt-5 mb-2 text-xs font-bold text-slate-500">Sesli pratik</h3><div class="space-y-3">${prompts}</div>` : ""}`;
   }
 
   function speakAll(texts) {
@@ -464,11 +464,11 @@
           <span class="block text-xs text-slate-500 truncate">${esc(v.tr)}</span></span>
           ${ttsOk() ? `<i data-lucide="volume-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>` : ""}</button>`).join("");
       body = `
-        <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">${esc(b.level)} · ${esc(b.unit_title || "")}</div>
+        <div class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">${esc(b.level)} · ${esc(b.unit_title || "")}</div>
         <h2 class="mt-1 text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">${esc(t.title_tr)}</h2>
         <div class="text-sm text-slate-500">${esc(t.title_en)}</div>
         <p class="mt-3 text-sm text-slate-700 dark:text-slate-300">${esc(t.intro_tr)}</p>
-        <h3 class="mt-5 mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">Bu dersin kelimeleri</h3>
+        <h3 class="mt-5 mb-2 text-xs font-bold text-slate-500">Bu dersin kelimeleri</h3>
         <div class="grid grid-cols-2 gap-2">${vocab}</div>
         <div class="lesson-tip mt-5">
           <div class="flex items-center gap-1.5 text-xs font-extrabold text-emerald-800 dark:text-emerald-300"><i data-lucide="lightbulb" class="w-4 h-4"></i> İpucu</div>
@@ -482,7 +482,7 @@
     } else {
       const names = b.topics.map((t) => `<li class="flex items-center gap-2"><i data-lucide="${esc(t.icon || "book-open")}" class="w-4 h-4 text-emerald-600"></i>${esc(t.title_tr)}</li>`).join("");
       body = `
-        <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">${esc(b.level || "")} · ${L.kind === "unit" ? "Ünite tekrarı" : "Karışık tekrar"}</div>
+        <div class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">${esc(b.level || "")} · ${L.kind === "unit" ? "Ünite tekrarı" : "Karışık tekrar"}</div>
         <h2 class="mt-1 text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">${esc(b.title_tr)}</h2>
         <p class="mt-3 text-sm text-slate-700 dark:text-slate-300">${L.total} alıştırma, bu konulardan karışık geliyor:</p>
         <ul class="mt-3 space-y-2 text-sm text-slate-700 dark:text-slate-200">${names}</ul>`;

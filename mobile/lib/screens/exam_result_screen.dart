@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/exam_result.dart';
 import '../models/university.dart';
 import '../theme/app_theme.dart';
+import '../theme/cam.dart';
 
 class ExamResultScreen extends StatelessWidget {
   final ExamResult result;
@@ -31,7 +32,7 @@ class ExamResultScreen extends StatelessWidget {
           key: const ValueKey('sonuc_bekliyor'),
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Cam.icerik,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(color: AppTheme.borderSubtle),
           ),
@@ -167,7 +168,7 @@ class ExamResultScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Cam.icerik,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: AppTheme.borderSubtle),
               ),
@@ -339,7 +340,7 @@ class ExamResultScreen extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: Cam.icerik,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
                       color: d.isCorrect

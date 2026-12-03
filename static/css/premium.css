@@ -212,8 +212,6 @@ html.dark {
   /* Bölüm */
   --section-py: clamp(72px, 9vw, 128px);
   --container: 1200px;
-  --eyebrow-font: 700 0.72rem/1 var(--font-body);
-  --eyebrow-tracking: 0.16em;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -331,12 +329,10 @@ html.dark #auth-modal.landing-shell .auth-sheet-close:hover { background: var(--
     .pk-tabular { font-variant-numeric: tabular-nums; }
     .pk [data-lucide] { width: 18px; height: 18px; stroke-width: 1.75; flex-shrink: 0; }
 
-    /* ---------- Üst etiket / başlıklar ---------- */
-    .pk-eyebrow { display: inline-flex; align-items: center; gap: 10px; font: var(--eyebrow-font); letter-spacing: var(--eyebrow-tracking); text-transform: uppercase; color: var(--color-primary-ink); }
-    .pk-eyebrow .pk-num { color: var(--color-accent-ink); font-variant-numeric: tabular-nums; }
-    .pk-eyebrow .pk-rule { width: 28px; height: 1px; background: currentColor; opacity: .5; }
+    /* ---------- Başlıklar ---------- */
+    /* Bölüm üstündeki "01 — YÖNTEM" etiketleri ve başlıktaki tek italik kelime kaldırıldı:
+       beş bölümde de aynı kalıptı, numaralar bir sıraya işaret etmiyordu (asıl sıra ADIM kartlarında). */
     .pk-h2 { font-family: var(--font-heading); font-weight: 500; font-size: var(--text-3xl); line-height: 1.08; letter-spacing: -0.02em; margin: 16px 0 0; text-wrap: balance; }
-    .pk-h2 em { font-style: italic; color: var(--color-primary); }
     .pk-lead { color: var(--color-muted); font-size: var(--text-lg); max-width: 60ch; margin: 18px 0 0; text-wrap: pretty; }
     .pk-section { padding-block: var(--section-py); }
     .pk-section-head { max-width: 760px; }
@@ -355,8 +351,6 @@ html.dark #auth-modal.landing-shell .auth-sheet-close:hover { background: var(--
     .pk-btn-ghost:hover { background: var(--color-surface); transform: translateY(-2px); }
     .pk-btn-ghost:active { transform: translateY(1px); }
     .pk-btn-sm { height: 40px; padding-inline: 16px; font-size: .88rem; }
-    .pk-btn .pk-arrow { transition: transform var(--dur-base) var(--ease-out); }
-    .pk-btn:hover .pk-arrow { transform: translateX(3px); }
 
     /* ---------- Üst çubuk ---------- */
     .pk-nav { position: sticky; top: 0; z-index: 40; transition: background-color var(--dur-base), border-color var(--dur-base), backdrop-filter var(--dur-base); border-bottom: 1px solid transparent; }

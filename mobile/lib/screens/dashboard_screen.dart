@@ -19,6 +19,7 @@ import '../widgets/panel_widgets.dart';
 import '../services/sync_service.dart';
 import '../widgets/delete_account_dialog.dart';
 import 'league_screen.dart';
+import '../theme/cam.dart';
 
 class DashboardScreen extends StatefulWidget {
   final University currentUniversity;
@@ -224,7 +225,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       key: const Key('placement_offer'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Cam.icerik,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.brandBlue.withValues(alpha: 0.35)),
       ),
@@ -1940,7 +1941,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: Cam.icerik,
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(color: AppTheme.borderSubtle),
                     ),
@@ -2024,7 +2025,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: Cam.icerik,
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(color: AppTheme.borderSubtle),
                           boxShadow: [
@@ -2087,7 +2088,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: Cam.icerik,
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(color: AppTheme.borderSubtle),
                           boxShadow: [
@@ -2152,7 +2153,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: Cam.icerik,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: const Color(0xFFDDE9E2)),
                     boxShadow: [

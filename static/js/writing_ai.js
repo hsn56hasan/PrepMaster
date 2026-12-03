@@ -52,9 +52,9 @@ function initAIWritingEvaluator() {
   }
 
   container.innerHTML = `
-    <div class="bg-gradient-to-br from-indigo-900 via-slate-900 to-blue-950 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
+    <div class="bg-indigo-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
       <div class="max-w-2xl">
-        <span class="px-3 py-1 bg-blue-500/30 text-blue-200 border border-blue-400/30 rounded-full text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 mb-3">
+        <span class="px-3 py-1 bg-blue-500/30 text-blue-200 border border-blue-400/30 rounded-full text-xs font-bold inline-flex items-center gap-1.5 mb-3">
           <i data-lucide="sparkles" class="w-3.5 h-3.5 text-blue-300"></i> Yapay Zeka Destekli
         </span>
         <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">
@@ -70,7 +70,7 @@ function initAIWritingEvaluator() {
     <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm space-y-6">
       <!-- Konu Seçici -->
       <div>
-        <label class="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-2">
+        <label class="block text-xs font-extrabold text-slate-700 mb-2">
           1. Hedef Sınav Konusu Seçin:
         </label>
         <select id="ai-essay-prompt-select" onchange="onSelectEssayPrompt(this.value)" class="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -86,7 +86,7 @@ function initAIWritingEvaluator() {
       <!-- Essay Metin Editörü -->
       <div class="space-y-2">
         <div class="flex items-center justify-between">
-          <label class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">
+          <label class="text-xs font-extrabold text-slate-700">
             2. Kompozisyonunuzu Yazın (İdeal: 250 - 350 Kelime):
           </label>
           <div class="flex items-center gap-2">
@@ -126,7 +126,7 @@ function initAIWritingEvaluator() {
         <span class="text-xs text-slate-400">
           * Kompozisyonunuz akademik kriterlere (Task Achievement, Cohesion, Vocabulary, Grammar) göre taranır.
         </span>
-        <button id="ai-eval-btn" onclick="submitEssayForEvaluation()" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-500/25 transition flex items-center gap-2">
+        <button id="ai-eval-btn" onclick="submitEssayForEvaluation()" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-2">
           <i data-lucide="cpu" class="w-4 h-4"></i> Yapay Zeka ile Analiz Et
         </button>
       </div>
@@ -546,10 +546,10 @@ function renderAIEvaluationResults(data, opts) {
   const gelistir = Array.isArray(data.improvements_tr) ? data.improvements_tr : [];
 
   const rozet = kesin
-    ? `<span class="px-3 py-1 rounded-full text-xs font-extrabold ${isPassed ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-400/30' : 'bg-rose-500/30 text-rose-300 border border-rose-400/30'} uppercase">
+    ? `<span class="px-3 py-1 rounded-full text-xs font-extrabold ${isPassed ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-400/30' : 'bg-rose-500/30 text-rose-300 border border-rose-400/30'}">
          ${isPassed ? '✓ Muafiyet Barajını Geçti' : '⚠️ Barajın Altında Kaldı'}
        </span>`
-    : `<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-blue-500/30 text-blue-200 border border-blue-400/30 uppercase">
+    : `<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-blue-500/30 text-blue-200 border border-blue-400/30">
          Ön puan • baraj kararı EVREN sonucuyla verilecek
        </span>`;
 
@@ -577,7 +577,7 @@ function renderAIEvaluationResults(data, opts) {
     ${durumSatiri}
 
     <!-- Ana Skor Rozeti -->
-    <div class="p-6 bg-gradient-to-r ${kesin ? (isPassed ? 'from-emerald-900 to-slate-900' : 'from-rose-900 to-slate-900') : 'from-indigo-900 to-slate-900'} text-white rounded-3xl shadow-lg flex flex-col sm:flex-row items-center justify-between gap-6">
+    <div class="p-6 ${kesin ? (isPassed ? 'bg-emerald-900' : 'bg-rose-900') : 'bg-indigo-900'} text-white rounded-3xl flex flex-col sm:flex-row items-center justify-between gap-6">
       <div>
         ${rozet}
         <h3 class="text-2xl font-black mt-2">Genel Puan: ${data.overall_score} / 100</h3>
@@ -591,32 +591,32 @@ function renderAIEvaluationResults(data, opts) {
         <div class="text-4xl font-black ${kesin ? (isPassed ? 'text-emerald-400' : 'text-rose-400') : 'text-blue-300'}">
           ${data.overall_score}
         </div>
-        <span class="text-[11px] text-slate-400 uppercase tracking-widest font-bold">Toplam Not</span>
+        <span class="text-[11px] text-slate-400 font-bold">Toplam Not</span>
       </div>
     </div>
 
     <!-- 4 Temel Kriter Puan Dağılımı -->
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
       <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
-        <span class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Task Response</span>
+        <span class="text-[10px] font-bold text-slate-400 block mb-1">Task Response</span>
         <span class="text-lg font-black text-slate-800">${data.task_achievement_score} / 25</span>
         <p class="text-[10px] text-slate-500 mt-1">Konuyu ele alış ve tez ifadesi</p>
       </div>
 
       <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
-        <span class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Cohesion & Coherence</span>
+        <span class="text-[10px] font-bold text-slate-400 block mb-1">Cohesion & Coherence</span>
         <span class="text-lg font-black text-slate-800">${data.coherence_cohesion_score} / 25</span>
         <p class="text-[10px] text-slate-500 mt-1">Geçiş bağlaçları & akış</p>
       </div>
 
       <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
-        <span class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Lexical Resource</span>
+        <span class="text-[10px] font-bold text-slate-400 block mb-1">Lexical Resource</span>
         <span class="text-lg font-black text-slate-800">${data.lexical_resource_score} / 25</span>
         <p class="text-[10px] text-slate-500 mt-1">Akademik kelime dağarcığı</p>
       </div>
 
       <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
-        <span class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Grammar Range</span>
+        <span class="text-[10px] font-bold text-slate-400 block mb-1">Grammar Range</span>
         <span class="text-lg font-black text-slate-800">${data.grammatical_range_score} / 25</span>
         <p class="text-[10px] text-slate-500 mt-1">Cümle çeşitliliği & yapılar</p>
       </div>

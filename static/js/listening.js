@@ -150,7 +150,7 @@ async function loadListeningHub(targetLevel = null) {
             <span class="text-xs text-slate-400 flex items-center gap-1 font-medium">
               <i data-lucide="clock" class="w-3.5 h-3.5"></i> ${t.questions.length} Soru • ~${Math.round(t.lecture_duration_seconds / 60)} dk
             </span>
-            <button onclick="startListeningTrack('${t.id}')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-sm shadow-blue-500/20">
+            <button onclick="startListeningTrack('${t.id}')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5">
               <i data-lucide="play" class="w-3.5 h-3.5"></i> Başlat
             </button>
           </div>
@@ -251,14 +251,14 @@ function renderListeningRunner() {
       </div>
 
       <!-- GERÇEK MP3 AUDIO ENGINE & PLAYER -->
-      <div class="bg-gradient-to-r from-slate-900 to-indigo-950 text-white rounded-2xl p-6 shadow-lg space-y-4">
+      <div class="bg-slate-900 text-white rounded-2xl p-6 shadow-lg space-y-4">
         <div class="flex flex-col md:flex-row items-center justify-between gap-4">
           <div class="flex items-center gap-4 w-full md:w-auto">
-            <button id="audio-play-btn" onclick="toggleAudioPlayback()" class="w-14 h-14 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shrink-0 shadow-lg shadow-blue-500/30 transition">
+            <button id="audio-play-btn" onclick="toggleAudioPlayback()" class="w-14 h-14 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shrink-0 transition">
               <i data-lucide="play" class="w-7 h-7"></i>
             </button>
             <div>
-              <span class="text-xs font-bold uppercase tracking-wider text-blue-400 block mb-0.5">Akademik Dinleme Kaydı (MP3 Audio)</span>
+              <span class="text-xs font-bold text-blue-400 block mb-0.5">Akademik Dinleme Kaydı (MP3 Audio)</span>
               <h4 class="text-sm font-extrabold text-white">${t.title}</h4>
               <span id="audio-status-text" class="text-xs text-slate-400">Başlatmak için oynat butonuna basın</span>
             </div>
@@ -303,7 +303,7 @@ function renderListeningRunner() {
       ${isNoteTaking ? `
         <div class="space-y-3">
           <div class="flex items-center justify-between">
-            <label class="text-xs font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+            <label class="text-xs font-extrabold text-slate-700 flex items-center gap-2">
               <i data-lucide="file-edit" class="w-4 h-4 text-amber-600"></i> Dijital Not Defteriniz (Note Sheet)
             </label>
             <span class="text-[11px] text-amber-700 font-bold bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
@@ -313,7 +313,7 @@ function renderListeningRunner() {
           <textarea id="listening-notes-input" oninput="saveUserNotes(this.value)" rows="5" class="w-full p-4 text-xs font-mono bg-amber-50/40 border border-amber-200 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 placeholder:text-slate-400 leading-relaxed" placeholder="Örn: - Confirmation bias: Peter Wason 1960&#10;- Framing effect: Kahneman & Tversky 1981 (%90 survival vs %10 mortality)...">${window.listeningState.userNotes}</textarea>
 
           ${!window.listeningState.questionsRevealed ? `
-            <div id="listening-questions-lock-box" class="p-6 bg-gradient-to-r from-amber-500/10 to-orange-500/10 border-2 border-dashed border-amber-300 rounded-2xl text-center space-y-3">
+            <div id="listening-questions-lock-box" class="p-6 bg-amber-500/10 border-2 border-dashed border-amber-300 rounded-2xl text-center space-y-3">
               <i data-lucide="lock" class="w-8 h-8 mx-auto text-amber-600"></i>
               <h4 class="text-sm font-extrabold text-amber-900">Sorular Şu Anda Gizli (Gerçek Sınav Kuralı)</h4>
               <p class="text-xs text-amber-800 max-w-md mx-auto">

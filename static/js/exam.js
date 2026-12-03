@@ -234,7 +234,7 @@ function renderCurrentQuestion() {
   container.innerHTML = `
     <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-6">
       <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
-        <span class="px-3 py-1 bg-blue-100 text-blue-700 font-bold text-xs rounded-lg uppercase">
+        <span class="px-3 py-1 bg-blue-100 text-blue-700 font-bold text-xs rounded-lg">
           Soru ${activeExamState.currentIndex + 1} / ${activeExamState.questions.length}
         </span>
         ${activeExamState.isMistakeExam ? `
@@ -263,7 +263,7 @@ function renderCurrentQuestion() {
 
     ${q.passage ? `
       <div class="mb-6 p-5 bg-slate-50 border border-slate-200 rounded-2xl text-slate-700 text-sm leading-relaxed font-serif">
-        <div class="text-xs font-bold tracking-wider uppercase text-slate-400 mb-2 font-sans">Okuma Parçası (Reading Passage)</div>
+        <div class="text-xs font-bold text-slate-400 mb-2 font-sans">Okuma Parçası (Reading Passage)</div>
         <div class="whitespace-pre-line">${q.passage}</div>
       </div>
     ` : ''}

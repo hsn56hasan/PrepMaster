@@ -1,9 +1,12 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/university.dart';
 import '../services/api_service.dart';
 import '../services/sync_service.dart';
 import '../theme/app_theme.dart';
+import '../theme/cam.dart';
 import 'dashboard_screen.dart';
 import 'exams_screen.dart';
 import 'mistake_vault_screen.dart';
@@ -136,59 +139,71 @@ class _HomeNavigationState extends State<HomeNavigation> {
         index: _currentIndex,
         children: pages,
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navIndex < 0 ? 0 : navIndex,
-        onDestinationSelected: (idx) {
-          setState(() {
-            _currentIndex = navPages[idx];
-            if (_currentIndex == 7) _pathVisited = true;
-          });
-        },
-        backgroundColor: Colors.white,
-        elevation: 2,
-        indicatorColor: AppTheme.brandLightBlue,
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard_rounded, color: AppTheme.brandBlue),
-            label: 'Özet',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.route_outlined),
-            selectedIcon: Icon(Icons.route_rounded, color: AppTheme.brandBlue),
-            label: 'Yol',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.description_outlined),
-            selectedIcon: Icon(Icons.description_rounded, color: AppTheme.brandBlue),
-            label: 'Deneme',
-          ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: _mistakeCount > 0,
-              label: Text('$_mistakeCount'),
-              backgroundColor: AppTheme.accentRose,
-              child: const Icon(Icons.shield_outlined),
+      // Yüzen cam çubuk: kenarlardan içeri çekilir, altından geçen içerik
+      // bulanıklaşır. Uygulamada bulanıklık kullanan tek yer burası, çünkü
+      // gerçekten üstüne içerik biniyor.
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+        child: ClipRRect(
+          borderRadius: Cam.kose,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: Cam.bulanik, sigmaY: Cam.bulanik),
+            child: NavigationBar(
+              selectedIndex: navIndex < 0 ? 0 : navIndex,
+              onDestinationSelected: (idx) {
+                setState(() {
+                  _currentIndex = navPages[idx];
+                  if (_currentIndex == 7) _pathVisited = true;
+                });
+              },
+              backgroundColor: Cam.yogun(context),
+              elevation: 0,
+              indicatorColor: AppTheme.brandLightBlue,
+              destinations: [
+                const NavigationDestination(
+                  icon: Icon(Icons.dashboard_outlined),
+                  selectedIcon: Icon(Icons.dashboard_rounded, color: AppTheme.brandBlue),
+                  label: 'Özet',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.route_outlined),
+                  selectedIcon: Icon(Icons.route_rounded, color: AppTheme.brandBlue),
+                  label: 'Yol',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.description_outlined),
+                  selectedIcon: Icon(Icons.description_rounded, color: AppTheme.brandBlue),
+                  label: 'Deneme',
+                ),
+                NavigationDestination(
+                  icon: Badge(
+                    isLabelVisible: _mistakeCount > 0,
+                    label: Text('$_mistakeCount'),
+                    backgroundColor: AppTheme.accentRose,
+                    child: const Icon(Icons.shield_outlined),
+                  ),
+                  selectedIcon: Badge(
+                    isLabelVisible: _mistakeCount > 0,
+                    label: Text('$_mistakeCount'),
+                    backgroundColor: AppTheme.accentRose,
+                    child: const Icon(Icons.shield_rounded, color: AppTheme.accentRose),
+                  ),
+                  label: 'Hatalar',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.layers_outlined),
+                  selectedIcon: Icon(Icons.layers_rounded, color: AppTheme.brandBlue),
+                  label: 'Kelime',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.quiz_outlined),
+                  selectedIcon: Icon(Icons.quiz_rounded, color: AppTheme.brandBlue),
+                  label: 'Pratik',
+                ),
+              ],
             ),
-            selectedIcon: Badge(
-              isLabelVisible: _mistakeCount > 0,
-              label: Text('$_mistakeCount'),
-              backgroundColor: AppTheme.accentRose,
-              child: const Icon(Icons.shield_rounded, color: AppTheme.accentRose),
-            ),
-            label: 'Hatalar',
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.layers_outlined),
-            selectedIcon: Icon(Icons.layers_rounded, color: AppTheme.brandBlue),
-            label: 'Kelime',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.quiz_outlined),
-            selectedIcon: Icon(Icons.quiz_rounded, color: AppTheme.brandBlue),
-            label: 'Pratik',
-          ),
-        ],
+        ),
       ),
     );
   }

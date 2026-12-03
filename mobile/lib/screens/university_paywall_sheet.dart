@@ -3,6 +3,7 @@ import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import 'student_document_scan_sheet.dart';
 import 'locked_university_sheet.dart';
+import '../theme/cam.dart';
 
 class UniversityPaywallSheet extends StatefulWidget {
   final String universityId;
@@ -215,7 +216,7 @@ class _UniversityPaywallSheetState extends State<UniversityPaywallSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: Cam.icerikKip,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SingleChildScrollView(

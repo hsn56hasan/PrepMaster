@@ -302,6 +302,22 @@ class TestQuickFixes(unittest.TestCase):
         for slot, c in by_slot.items():
             self.assertLess(max(c.values()) / sum(c.values()), 0.5, f"soru #{slot}: {dict(c)}")
 
+    # Cam katmanı (03.12): saydam zemin + yüzen pencereler
+    def test_cam_katmani_en_sonda_yukleniyor(self):
+        html = (BASE_DIR / "static" / "index.html").read_text(encoding="utf-8")
+        css = (BASE_DIR / "static" / "css" / "cam.css").read_text(encoding="utf-8")
+        # Sıra önemli: cam.css diğer üç sayfanın yüzey renklerini kendi üstüne alıyor.
+        yerler = [html.find(ad) for ad in ("tailwind.css", "style.css", "premium.css", "cam.css")]
+        self.assertNotIn(-1, yerler, "stil dosyalarından biri bağlı değil")
+        self.assertEqual(yerler, sorted(yerler), "cam.css en son yüklenmeli")
+        # Zemin ve cam yüzey tanımları duruyor mu
+        self.assertIn("--cam-zemin", css)
+        self.assertIn("backdrop-filter", css)
+        self.assertIn("body::before", css)
+        # Saydamlığı azalt tercihi ve eski tarayıcı için geri düşme halleri
+        self.assertIn("prefers-reduced-transparency", css)
+        self.assertIn("@supports not", css)
+
 
 if __name__ == "__main__":
     unittest.main()
