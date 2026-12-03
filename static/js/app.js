@@ -3337,6 +3337,17 @@ function closeNavDropdowns(except) {
     if (btn) btn.setAttribute("aria-expanded", "false");
   });
 }
+// Balon üst çubuğun TAMAMININ altında açılsın. Çubuğun ikinci satırı (kur
+// seçici, okul, hızlı eylemler) ekrana göre büyüyüp küçüldüğü için yüksekliği
+// CSS'e sabit yazmak yerine açılırken ölçüyoruz.
+function konumlaNavBalonu(group, menu) {
+  const cubuk = group.closest("#app-top-navbar");
+  if (!cubuk) return;
+  const g = group.getBoundingClientRect();
+  const c = cubuk.getBoundingClientRect();
+  menu.style.top = Math.round(c.bottom - g.top + 10) + "px";
+}
+
 document.addEventListener("click", (ev) => {
   const btn = ev.target.closest && ev.target.closest("[data-nav-group-btn]");
   if (btn) {
@@ -3344,12 +3355,16 @@ document.addEventListener("click", (ev) => {
     const menu = group.querySelector(".nav-dropdown");
     const open = menu.classList.contains("hidden");
     closeNavDropdowns(group);
+    // Yeri sınıf değişmeden önce yazılmalı; yoksa balon yanlış noktadan açılıyor.
+    if (open) konumlaNavBalonu(group, menu);
     menu.classList.toggle("hidden", !open);
     btn.setAttribute("aria-expanded", open ? "true" : "false");
     return;
   }
   if (!(ev.target.closest && ev.target.closest(".nav-dropdown"))) closeNavDropdowns();
 });
+// Ekran boyu değişince ölçü eskir; açık balonu kapatmak en temizi.
+window.addEventListener("resize", () => closeNavDropdowns());
 document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape") closeNavDropdowns();
 });

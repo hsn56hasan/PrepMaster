@@ -337,6 +337,23 @@ class TestQuickFixes(unittest.TestCase):
         self.assertIn(".pk-ig", css)
         self.assertIn("position: fixed", css[css.index(".pk-ig"):])
 
+    # Balon menü (03.12): üst çubuk açılır menüyü kesmemeli
+    def test_ust_cubuk_acilir_menuyu_kesmiyor(self):
+        cam = (BASE_DIR / "static" / "css" / "cam.css").read_text(encoding="utf-8")
+        stil = (BASE_DIR / "static" / "css" / "style.css").read_text(encoding="utf-8")
+        js = (BASE_DIR / "static" / "js" / "app.js").read_text(encoding="utf-8")
+        # Çubuğun kendi bloğunda overflow kısıtlaması olmamalı: menü dışarı taşarak açılıyor
+        blok = re.search(r"#app-top-navbar\s*\{([^}]*)\}", cam)
+        self.assertIsNotNone(blok, "cam.css içinde #app-top-navbar bloğu yok")
+        self.assertNotIn("overflow", blok.group(1))
+        # Menü balon gibi yüzsün: mutlak konum, kapanırken de canlansın
+        kural = stil[stil.index(".nav-dropdown"):]
+        self.assertIn("position: absolute", kural[:400])
+        self.assertIn("allow-discrete", stil)
+        self.assertIn("@starting-style", stil)
+        # Yeri açılırken ölçülüyor; çubuğun ikinci satırı ekrana göre büyüyüp küçülüyor
+        self.assertIn("konumlaNavBalonu", js)
+
 
 if __name__ == "__main__":
     unittest.main()

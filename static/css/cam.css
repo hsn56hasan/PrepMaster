@@ -154,8 +154,15 @@ html.dark :is(.rounded-lg, .rounded-full):is(.bg-white) {
   border-radius: 16px;
   margin: 10px 12px 0;
   top: 10px;
-  overflow: hidden; /* içindeki araç çubuğu satırı yuvarlak köşeden taşmasın */
   box-shadow: var(--cam-golge);
+}
+
+/* Çubuğun KENDİSİNE overflow:hidden verilmemeli: açılır menüler (Sınavlar,
+   Beceriler, Kelime, hamburger) çubuğun altına taşarak açılıyor, kesilirler.
+   Yuvarlak köşeyi yalnızca alt satır kessin; yatay kaydırma oradan taşıyordu. */
+#app-top-navbar > div:last-child {
+  border-radius: 0 0 15px 15px;
+  overflow: hidden;
 }
 
 @media (min-width: 640px) {
@@ -222,6 +229,20 @@ html.dark .panel-card, html.dark .path-card, html.dark .kpi-tile {
 html.dark .landing-card.bg-white,
 html.dark .bg-white.shadow-2xl {
   background-color: var(--cam-yuzey-kip) !important;
+}
+
+/* Açılır menüler de aynı sebeple yoğun cam: 13 piksellik menü yazısı %40
+   saydam bir yüzeyde altındaki içeriğe karışıyor. Balon, çubuğun altında
+   tek başına yüzdüğü için kendi bulanıklığını da taşır. */
+.nav-dropdown,
+#header-menu,
+html.dark .nav-dropdown,
+html.dark #header-menu {
+  background-color: var(--cam-yuzey-kip) !important;
+  -webkit-backdrop-filter: var(--cam-bulanik-hafif);
+  backdrop-filter: var(--cam-bulanik-hafif);
+  border-color: var(--cam-kenar) !important;
+  box-shadow: var(--cam-golge-yuksek);
 }
 
 /* Perde: arkasındaki sayfayı siler değil, bulanıklaştırır. */

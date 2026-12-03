@@ -174,10 +174,19 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 }
 .top-nav-link:hover { color: #0b1a15; }
 .top-nav-link.is-active { color: #047857; border-bottom-color: #059669; }
+/* Açılır menü: üst çubuğun altında yüzen bir balon. Dikey yerini açılırken
+   JS ölçüp yazıyor (çubuğun ikinci satırı ekrana göre büyüyüp küçülüyor);
+   buradaki değer yalnızca yedek. Ucundaki ok, hangi düğmeden açıldığını
+   gösteriyor. */
 .nav-dropdown {
-  position: absolute; top: 100%; left: 0; min-width: 210px; z-index: 50;
-  background: #fff; border: 1px solid #ece9df; border-radius: 12px;
-  box-shadow: 0 12px 28px rgba(11, 26, 21, .12); padding: 6px;
+  position: absolute; top: calc(100% + 10px); left: 0; min-width: 210px; z-index: 60;
+  background: #fff; border: 1px solid #ece9df; border-radius: 14px;
+  box-shadow: 0 20px 48px -20px rgba(11, 26, 21, .40), 0 4px 12px -6px rgba(11, 26, 21, .16);
+  padding: 6px;
+}
+.nav-dropdown::before {
+  content: ""; position: absolute; top: -8px; left: 20px; width: 18px; height: 9px;
+  background: inherit; clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 .nav-menu-item {
   width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
@@ -270,8 +279,18 @@ button.panel-row:hover { background: #fbfaf6; }
 .progress-fill { transition: width .9s cubic-bezier(.2, .8, .2, 1); }
 .seg-tabs button { transition: background .15s ease, color .15s ease, box-shadow .15s ease; }
 .top-nav-link { transition: color .15s, border-color .15s, background .15s; }
-.nav-dropdown { animation: navDrop .16s ease-out; transform-origin: top left; }
-@keyframes navDrop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+/* Balon açılırken ve KAPANIRKEN yumuşasın. display'in de geçişe katılması
+   (allow-discrete) sayesinde kapanış karesi görünüyor; desteklemeyen eski
+   tarayıcıda menü eskisi gibi anında kayboluyor, bozulmuyor. */
+.nav-dropdown {
+  transform-origin: top left;
+  transition: opacity .16s ease, transform .18s cubic-bezier(.22, 1, .36, 1),
+              display .18s allow-discrete;
+}
+.nav-dropdown.hidden { display: none; opacity: 0; transform: translateY(-6px) scale(.98); }
+@starting-style {
+  .nav-dropdown:not(.hidden) { opacity: 0; transform: translateY(-6px) scale(.98); }
+}
 
 .icon-badge { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; }
 .icon-badge-lg { width: 48px; height: 48px; border-radius: 14px; box-shadow: var(--primary-glow); }
