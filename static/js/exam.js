@@ -230,8 +230,10 @@ function renderCurrentQuestion() {
   const currentAns = activeExamState.userAnswers[q.id];
   const isFlagged = activeExamState.flaggedQuestions.has(q.id);
   const spentSoFar = activeExamState.questionTimes[q.id] || 0;
+  const hamurTur = String(q.category || 'Use of English').replace(/"/g, '&quot;');
 
   container.innerHTML = `
+    <div data-hamur-tur="${hamurTur}">
     <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-6">
       <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
         <span class="px-3 py-1 bg-blue-100 text-blue-700 font-bold text-xs rounded-lg">
@@ -254,7 +256,7 @@ function renderCurrentQuestion() {
         <span class="text-xs text-slate-400 font-mono hidden sm:inline" title="Bu soruda geçen süre">
           ⏱️ ~${spentSoFar}s
         </span>
-        <button onclick="toggleFlagQuestion('${q.id}')" class="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border transition ${isFlagged ? 'bg-amber-50 text-amber-600 border-amber-300' : 'text-slate-400 hover:text-slate-600 border-slate-200'}">
+        <button data-hamur-tur="exam_flag" onclick="toggleFlagQuestion('${q.id}')" class="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border transition ${isFlagged ? 'bg-amber-50 text-amber-600 border-amber-300' : 'text-slate-400 hover:text-slate-600 border-slate-200'}">
           <i data-lucide="bookmark" class="w-4 h-4 ${isFlagged ? 'fill-amber-500' : ''}"></i>
           ${isFlagged ? 'İşaretlendi' : 'İşaretle'}
         </button>
@@ -262,7 +264,7 @@ function renderCurrentQuestion() {
     </div>
 
     ${q.passage ? `
-      <div class="mb-6 p-5 bg-slate-50 border border-slate-200 rounded-2xl text-slate-700 text-sm leading-relaxed font-serif">
+      <div data-hamur-tur="exam_passage" class="mb-6 p-5 bg-slate-50 border border-slate-200 rounded-2xl text-slate-700 text-sm leading-relaxed font-serif">
         <div class="text-xs font-bold text-slate-400 mb-2 font-sans">Okuma Parçası (Reading Passage)</div>
         <div class="whitespace-pre-line">${q.passage}</div>
       </div>
@@ -287,6 +289,7 @@ function renderCurrentQuestion() {
           </div>
         `;
       }).join('')}
+    </div>
     </div>
   `;
 

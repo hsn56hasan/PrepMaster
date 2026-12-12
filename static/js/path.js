@@ -573,7 +573,7 @@
     el.innerHTML = `
       <div class="lesson-shell">
         ${topBar()}
-        <div class="lesson-body"><div class="lesson-inner">
+        <div class="lesson-body"><div class="lesson-inner" data-hamur-tur="path_${esc(ex.type)}">
           <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">${esc(ex.prompt)}</h2>
           ${main}
         </div></div>

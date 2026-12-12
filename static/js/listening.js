@@ -251,7 +251,7 @@ function renderListeningRunner() {
       </div>
 
       <!-- GERÇEK MP3 AUDIO ENGINE & PLAYER -->
-      <div class="bg-slate-900 text-white rounded-2xl p-6 shadow-lg space-y-4">
+      <div data-hamur-tur="listening_audio" class="bg-slate-900 text-white rounded-2xl p-6 shadow-lg space-y-4">
         <div class="flex flex-col md:flex-row items-center justify-between gap-4">
           <div class="flex items-center gap-4 w-full md:w-auto">
             <button id="audio-play-btn" onclick="toggleAudioPlayback()" class="w-14 h-14 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shrink-0 transition">
@@ -301,7 +301,7 @@ function renderListeningRunner() {
 
       <!-- NOTE-TAKING DIJITAL NOT DEFTERİ -->
       ${isNoteTaking ? `
-        <div class="space-y-3">
+        <div data-hamur-tur="listening_note" class="space-y-3">
           <div class="flex items-center justify-between">
             <label class="text-xs font-extrabold text-slate-700 flex items-center gap-2">
               <i data-lucide="file-edit" class="w-4 h-4 text-amber-600"></i> Dijital Not Defteriniz (Note Sheet)
@@ -337,7 +337,7 @@ function renderListeningRunner() {
 
         <div class="space-y-4">
           ${t.questions.map((q, idx) => `
-            <div class="p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3" id="q-box-${q.id}">
+            <div data-hamur-tur="${isNoteTaking ? 'listening_note' : 'listening_while'}" class="p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3" id="q-box-${q.id}">
               <div class="flex items-center gap-2">
                 <span class="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs font-bold flex items-center justify-center">${idx + 1}</span>
                 <p class="text-xs font-bold text-slate-800">${q.question}</p>

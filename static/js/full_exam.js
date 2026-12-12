@@ -148,16 +148,16 @@
 
   function bolumIcerigi(b) {
     const parcalar = [];
-    (b.tracks || []).forEach((t, i) => parcalar.push(parcaHtml(t, i)));
+    (b.tracks || []).forEach((t, i) => parcalar.push(parcaHtml(t, i, b.kind)));
     (b.tasks || []).forEach((t) => parcalar.push(gorevHtml(t)));
-    if (b.questions && b.questions.length) parcalar.push(sorularHtml(b.questions));
+    if (b.questions && b.questions.length) parcalar.push(sorularHtml(b.questions, b.kind));
     (b.prompts || []).forEach((p) => parcalar.push(promptHtml(p, b)));
     return parcalar.join("") || `<p class="text-sm text-slate-500">Bu bölüm için içerik bulunamadı.</p>`;
   }
 
-  function sorularHtml(sorular) {
+  function sorularHtml(sorular, bolumTuru) {
     return `<div class="space-y-3">${sorular.map((q, i) => `
-      <div class="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
+      <div data-hamur-tur="${esc(q.category || bolumTuru || "use_of_english")}" class="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
         <div class="flex gap-2">
           <span class="w-6 h-6 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 text-[11px] font-black flex items-center justify-center">${i + 1}</span>
           <p class="text-sm text-slate-900 dark:text-white whitespace-pre-wrap">${esc(q.question)}</p>
@@ -173,9 +173,9 @@
       </div>`).join("")}</div>`;
   }
 
-  function parcaHtml(t, idx) {
+  function parcaHtml(t, idx, bolumTuru) {
     const url = sesUrl(t.audio_url);
-    return `<div class="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-3">
+    return `<div data-hamur-tur="${esc(bolumTuru || "listening")}" class="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-3">
         <div class="flex items-center gap-2">
           <span class="px-2 py-0.5 rounded-md bg-teal-500/15 text-teal-600 dark:text-teal-300 text-[10px] font-extrabold">Kayıt ${idx + 1}</span>
           <h4 class="text-sm font-black text-slate-900 dark:text-white">${esc(t.title || "")}</h4>
@@ -183,16 +183,16 @@
         ${url ? `<audio controls preload="none" class="w-full" src="${esc(url)}"></audio>`
               : `<p class="text-[11px] text-amber-600">Bu kaydın sesi yüklenemedi; soruları yine de yanıtlayabilirsin.</p>`}
         ${t.instructions_tr ? `<p class="text-[11px] text-slate-500">${esc(t.instructions_tr)}</p>` : ""}
-        ${sorularHtml(t.questions || [])}
+        ${sorularHtml(t.questions || [], bolumTuru || "listening")}
       </div>`;
   }
 
   function gorevHtml(t) {
     const esl = t.task_type === "matching";
-    return `<div class="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-3">
+    return `<div data-hamur-tur="${esl ? "reading_matching" : "reading_short"}" class="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-3">
         <h4 class="text-sm font-black text-slate-900 dark:text-white">${esc(t.title || "")}</h4>
         ${t.instruction ? `<p class="text-[11px] text-slate-500">${esc(t.instruction)}</p>` : ""}
-        <div class="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">${esc(t.passage || "")}</div>
+        <div data-hamur-tur="exam_passage" class="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">${esc(t.passage || "")}</div>
         <div class="space-y-2">${(t.questions || []).map((q, i) => `
           <div class="flex flex-col gap-1.5">
             <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">${i + 1}. ${esc(q.question)}</span>
@@ -210,7 +210,7 @@
 
   function promptHtml(p, b) {
     const yazma = (p.prompt_kind || b.kind) === "writing";
-    return `<div class="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-3">
+    return `<div data-hamur-tur="${yazma ? "writing_essay" : "speaking_prompt"}" class="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-3">
         <h4 class="text-sm font-black text-slate-900 dark:text-white">${esc(p.title || p.sample_topic || "Görev")}</h4>
         ${p.description ? `<p class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-wrap">${esc(p.description)}</p>` : ""}
         ${p.sample_topic && p.title ? `<p class="text-xs font-semibold text-slate-800 dark:text-slate-100">${esc(p.sample_topic)}</p>` : ""}

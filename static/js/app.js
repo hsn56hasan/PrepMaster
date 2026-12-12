@@ -815,9 +815,10 @@ function renderPracticeQuestionList(filteredQuestions) {
     const _sonuc = practiceState.results ? practiceState.results[q.id] : null;
     const dogruCevap = (_sonuc && _sonuc.correct_answer) || q.correct_answer || null;
     const aciklama = (_sonuc && _sonuc.explanation_tr) || q.explanation_tr || "";
+    const hamurTur = String(q.category || "practice_card").replace(/"/g, "&quot;");
 
     return `
-      <div class="p-6 bg-white rounded-2xl border ${cerceve} shadow-sm hover:shadow-md transition">
+      <div data-hamur-tur="${hamurTur}" class="p-6 bg-white rounded-2xl border ${cerceve} shadow-sm hover:shadow-md transition">
         <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
           <div class="flex items-center gap-2">
             <span class="px-2.5 py-0.5 text-xs font-extrabold bg-slate-900 text-white rounded-md">
@@ -841,7 +842,7 @@ function renderPracticeQuestionList(filteredQuestions) {
         </div>
 
         ${q.passage ? `
-          <div class="p-4 bg-slate-50 rounded-xl text-xs text-slate-600 leading-relaxed mb-4 border border-slate-100 font-serif">
+          <div data-hamur-tur="exam_passage" class="p-4 bg-slate-50 rounded-xl text-xs text-slate-600 leading-relaxed mb-4 border border-slate-100 font-serif">
             <div class="whitespace-pre-line">${q.passage}</div>
           </div>
         ` : ''}
@@ -1470,7 +1471,7 @@ async function loadMistakeVault() {
     container.innerHTML = mistakes.map((m, idx) => {
       const q = m.question_details;
       return `
-        <div class="p-6 bg-white rounded-3xl border border-rose-100 shadow-sm hover:shadow-md transition">
+        <div data-hamur-tur="mistake_card" class="p-6 bg-white rounded-3xl border border-rose-100 shadow-sm hover:shadow-md transition">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
             <div class="flex items-center gap-2">
               <span class="px-3 py-1 text-xs font-bold bg-rose-100 text-rose-700 rounded-lg">

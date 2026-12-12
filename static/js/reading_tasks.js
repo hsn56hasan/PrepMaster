@@ -108,11 +108,11 @@ function renderReadingRunner() {
       <button onclick="exitReadingRunner()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">Geri Dön</button>
     </div>
 
-    <div class="p-5 bg-slate-50 rounded-2xl border border-slate-200 text-sm text-slate-700 leading-relaxed font-serif whitespace-pre-line">${escRT(t.passage || "")}</div>
+    <div data-hamur-tur="exam_passage" class="p-5 bg-slate-50 rounded-2xl border border-slate-200 text-sm text-slate-700 leading-relaxed font-serif whitespace-pre-line">${escRT(t.passage || "")}</div>
 
     <div class="space-y-4">
       ${(t.questions || []).map((q, i) => `
-        <div class="p-5 bg-white rounded-2xl border border-slate-200/80" id="rt-card-${escRT(q.id)}">
+        <div data-hamur-tur="${eslestirme ? "reading_matching" : "reading_short"}" class="p-5 bg-white rounded-2xl border border-slate-200/80" id="rt-card-${escRT(q.id)}">
           <div class="flex items-start gap-3 mb-3">
             <span class="w-6 h-6 shrink-0 rounded-lg bg-sky-600 text-white text-xs font-bold flex items-center justify-center">${i + 1}</span>
             <p class="text-sm font-semibold text-slate-800">${escRT(q.question)}</p>
