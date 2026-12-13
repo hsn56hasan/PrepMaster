@@ -1,0 +1,878 @@
+/* ============================================================================
+   PrepKampüs — Sinematik Yükseltme Katmanı (Warm Editorial SaaS + Orman Gecesi)
+   ----------------------------------------------------------------------------
+   Mevcut "Orman & Kâğıt" (premium.css) ve "Buzlu Cam" (cam.css) kimliğini
+   bozmadan yalnızca tanıtım sayfası (#pk-landing) ve Hamur balonu üzerine
+   eklenir. Tüm kurallar `html.pk-cine` sınıfı altındadır.
+   ============================================================================ */
+
+/* 1. CSS Houdini @property — 120fps yuvarlatılmış köşeli Border Beam */
+@property --pk-beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes pk-beam-spin {
+  to {
+    --pk-beam-angle: 360deg;
+  }
+}
+
+@keyframes pk-ambient-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(1.5%, -2%, 0) scale(1.04);
+  }
+}
+
+@keyframes pk-svg-pulse {
+  0% {
+    stroke-dashoffset: 120;
+  }
+  100% {
+    stroke-dashoffset: -120;
+  }
+}
+
+@keyframes pk-ring-pulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.65;
+  }
+  70% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   0. Scroll İlerleme Çizgisi (2.5px Orman → Pirinç, yalnızca tanıtımda görünür)
+   ---------------------------------------------------------------------------- */
+.pk-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  z-index: 90;
+  transform-origin: 0% 50%;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, var(--forest-600) 0%, var(--forest-400) 55%, var(--brass-500) 100%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms var(--ease-out);
+}
+html.pk-cine #auth-modal.landing-shell:not(.hidden):not(.sheet-open) .pk-scroll-progress {
+  opacity: 1;
+}
+
+/* ----------------------------------------------------------------------------
+   1. Dual-Corner Ambient Mesh Gradient (Kinso esintili, Orman & Pirinç paleti)
+   ---------------------------------------------------------------------------- */
+html.pk-cine .pk-hero {
+  isolation: isolate;
+}
+
+html.pk-cine .pk-hero::before {
+  content: "";
+  position: absolute;
+  inset: -12% -6% -8% -6%;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 46% 52% at 10% 14%, rgba(5, 150, 105, 0.22), transparent 68%),
+    radial-gradient(ellipse 44% 50% at 92% 16%, rgba(184, 137, 59, 0.20), transparent 66%),
+    radial-gradient(ellipse 55% 40% at 52% 96%, rgba(111, 162, 135, 0.16), transparent 70%);
+  animation: pk-ambient-drift 16s ease-in-out infinite;
+}
+
+html.pk-cine.dark .pk-hero::before {
+  background:
+    radial-gradient(ellipse 68% 48% at 50% 106%, rgba(16, 185, 129, 0.26), transparent 65%),
+    radial-gradient(ellipse 42% 46% at 10% 12%, rgba(52, 184, 138, 0.16), transparent 66%),
+    radial-gradient(ellipse 40% 44% at 90% 18%, rgba(227, 196, 137, 0.12), transparent 64%);
+}
+
+/* İnce 1px mimari ızgara dokusu (sadece Hero üst bölgesi, çok sakin) */
+html.pk-cine .pk-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image:
+    linear-gradient(to right, rgba(14, 26, 22, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(14, 26, 22, 0.035) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, #000 35%, transparent 100%);
+}
+html.pk-cine.dark .pk-hero::after {
+  background-image:
+    linear-gradient(to right, rgba(238, 243, 239, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(238, 243, 239, 0.04) 1px, transparent 1px);
+}
+
+/* ----------------------------------------------------------------------------
+   2. Blur-Fade Kinetic Hero Tipografi (Kelime bazlı yumuşak açılış)
+   ---------------------------------------------------------------------------- */
+html.pk-cine .pk-word {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(16px);
+  filter: blur(8px);
+  will-change: transform, opacity, filter;
+  transition:
+    opacity 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--wi, 0ms);
+}
+
+html.pk-cine .pk-display.is-words-in .pk-word {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0px);
+}
+
+/* ----------------------------------------------------------------------------
+   3. 3B Eğimli Etkileşimli Ürün Önizlemesi + İkili Derinlikli Yüzen Rozetler
+   ---------------------------------------------------------------------------- */
+html.pk-cine .pk-preview {
+  perspective: 1400px;
+}
+
+html.pk-cine .pk-window,
+html.pk-cine .pk-preview:hover .pk-window {
+  transform: perspective(1400px) rotateY(var(--tilt-y, -5deg)) rotateX(var(--tilt-x, 3deg));
+  transition: box-shadow 360ms var(--ease-out);
+  will-change: transform;
+}
+
+html.pk-cine .pk-wside {
+  position: relative;
+  z-index: 6;
+}
+
+/* Cam yüzeyde fareyi takip eden yumuşak ışık yansıması */
+html.pk-cine .pk-window-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 300ms ease;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 35%),
+    rgba(255, 255, 255, 0.28),
+    rgba(16, 185, 129, 0.08) 40%,
+    transparent 70%
+  );
+}
+html.pk-cine.dark .pk-window-sheen {
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 35%),
+    rgba(52, 184, 138, 0.16),
+    rgba(227, 196, 137, 0.07) 42%,
+    transparent 72%
+  );
+}
+html.pk-cine .pk-preview:hover .pk-window-sheen {
+  opacity: 1;
+}
+
+/* İnteraktif günlük görevler (Hero penceresi canlı mikro-demo) */
+html.pk-cine .pk-wtask[data-interactive-task] {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 5px 6px;
+  margin-inline: -6px;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+html.pk-cine .pk-wtask[data-interactive-task]:hover {
+  background: var(--color-primary-soft);
+}
+html.pk-cine .pk-wtask .pk-tick {
+  transition: transform 220ms var(--ease-spring), background-color 180ms ease, border-color 180ms ease;
+}
+html.pk-cine .pk-wtask[data-done="true"] .pk-tick {
+  transform: scale(1.05);
+}
+html.pk-cine .pk-wbar > i {
+  transition: width 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* İkinci yüzen telemetri rozeti (sağ üst) */
+.pk-float-card-top {
+  display: none;
+}
+
+html.pk-cine .pk-float-card {
+  z-index: 6;
+  transform: translate3d(var(--px-a, 0px), var(--py-a, 0px), 34px);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background: color-mix(in srgb, var(--color-surface) 84%, transparent);
+  transition: box-shadow 260ms var(--ease-out);
+}
+
+html.pk-cine .pk-float-card-top {
+  position: absolute;
+  right: -18px;
+  top: -22px;
+  z-index: 7;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-surface) 86%, transparent);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(16px) saturate(155%);
+  -webkit-backdrop-filter: blur(16px) saturate(155%);
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--color-foreground);
+  transform: translate3d(var(--px-b, 0px), var(--py-b, 0px), 46px);
+  white-space: nowrap;
+}
+
+.pk-float-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--forest-500);
+  box-shadow: 0 0 0 4px rgba(16, 163, 116, 0.22);
+}
+
+@media (max-width: 720px) {
+  html.pk-cine .pk-float-card-top {
+    right: 10px;
+    top: -16px;
+    font-size: 0.72rem;
+    padding: 7px 11px;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   4. CSS Houdini @property Border Beam (120fps ışık hattı)
+   ---------------------------------------------------------------------------- */
+html.pk-cine .pk-beam-host {
+  position: relative;
+}
+
+html.pk-cine .pk-beam-host::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 5;
+  background: conic-gradient(
+    from var(--pk-beam-angle),
+    transparent 0deg,
+    transparent 245deg,
+    rgba(52, 184, 138, 0.55) 288deg,
+    var(--forest-400) 316deg,
+    var(--brass-300) 338deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: pk-beam-spin 7.5s linear infinite;
+}
+
+html.pk-cine .pk-plan.pk-featured::before {
+  animation-duration: 6.5s;
+}
+
+/* ----------------------------------------------------------------------------
+   5. NEXORA 5 Adımlı Parlayan Süreç Çubuğu (#pk-yontem)
+   ---------------------------------------------------------------------------- */
+html.pk-cine .pk-steps {
+  position: relative;
+}
+
+html.pk-cine .pk-step {
+  cursor: pointer;
+  padding: 16px 18px 18px;
+  border-radius: 18px;
+  border: 1px solid transparent;
+  transition:
+    background-color 280ms var(--ease-out),
+    border-color 280ms var(--ease-out),
+    transform 280ms var(--ease-out),
+    box-shadow 280ms var(--ease-out);
+}
+
+html.pk-cine .pk-step::before {
+  top: 39px;
+  left: 68px;
+  right: -8px;
+  height: 2px;
+  background: var(--color-border);
+  transition: background 320ms ease;
+}
+
+html.pk-cine .pk-step.is-active {
+  background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+  border-color: color-mix(in srgb, var(--forest-500) 35%, var(--color-border));
+  transform: translateY(-4px);
+  box-shadow: 0 18px 40px -24px rgba(5, 150, 105, 0.42);
+}
+
+html.pk-cine .pk-step.is-active .pk-ic {
+  background: var(--forest-600) !important;
+  color: #ffffff;
+  border-color: var(--forest-500);
+  box-shadow: 0 0 0 6px rgba(16, 163, 116, 0.16), 0 10px 24px -10px rgba(5, 150, 105, 0.7);
+  transform: scale(1.06);
+}
+
+html.pk-cine .pk-step .pk-ic {
+  transition: transform 280ms var(--ease-spring), background-color 260ms ease, color 260ms ease, box-shadow 280ms ease;
+}
+
+html.pk-cine .pk-step.is-passed::before,
+html.pk-cine .pk-step.is-active::before {
+  background: linear-gradient(90deg, var(--forest-500), var(--brass-300));
+}
+
+@media (max-width: 720px) {
+  html.pk-cine .pk-step {
+    padding: 14px;
+  }
+  html.pk-cine .pk-step::before {
+    top: 64px;
+    left: 36px;
+    width: 2px;
+    height: auto;
+    right: auto;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   6. Animated SVG Hub-to-Node Mimari Şeması (Unbbound deseni — Orman & Kâğıt)
+   ---------------------------------------------------------------------------- */
+.pk-hub-section {
+  display: none;
+}
+
+html.pk-cine .pk-hub-section {
+  display: block;
+  margin-top: 40px;
+}
+
+.pk-hub-shell {
+  position: relative;
+  border-radius: 26px;
+  padding: clamp(22px, 3vw, 36px);
+  background: color-mix(in srgb, var(--color-surface) 64%, transparent);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  overflow: hidden;
+}
+
+html.dark .pk-hub-shell {
+  background: linear-gradient(180deg, rgba(10, 26, 21, 0.86), rgba(6, 17, 13, 0.94));
+}
+
+.pk-hub-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.pk-hub-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-primary-ink);
+}
+
+.pk-hub-title {
+  font-family: var(--font-heading);
+  font-weight: 500;
+  font-size: clamp(1.35rem, 1.1rem + 0.9vw, 1.85rem);
+  letter-spacing: -0.02em;
+  margin: 4px 0 0;
+}
+
+.pk-hub-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-ink);
+  border: 1px solid color-mix(in srgb, var(--forest-500) 24%, transparent);
+}
+
+.pk-hub-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  min-height: 280px;
+}
+
+.pk-hub-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.pk-hub-svg .pk-beam-base {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+  opacity: 0.7;
+}
+
+.pk-hub-svg .pk-beam-flow {
+  fill: none;
+  stroke: url(#pk-beam-grad);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 28 212;
+  animation: pk-svg-pulse 3.6s linear infinite;
+  opacity: 0.55;
+  transition: opacity 240ms ease, stroke-width 240ms ease;
+}
+
+.pk-hub-svg .pk-beam-flow.is-hot {
+  stroke-width: 3.5;
+  opacity: 1;
+  animation-duration: 1.8s;
+}
+
+.pk-hub-col {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pk-hub-center {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.pk-hub-core {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, var(--forest-700), var(--forest-950));
+  color: #fff;
+  box-shadow: 0 20px 44px -16px rgba(5, 150, 105, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(127, 208, 172, 0.35);
+}
+
+.pk-hub-core::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 32px;
+  border: 1.5px solid var(--forest-400);
+  animation: pk-ring-pulse 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+.pk-hub-core img {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+}
+
+.pk-hub-core-label {
+  margin-top: 12px;
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+.pk-hub-core-sub {
+  font-size: 0.76rem;
+  color: var(--color-muted);
+}
+
+.pk-hub-node {
+  text-align: left;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  transition: transform 240ms var(--ease-out), border-color 240ms ease, box-shadow 240ms ease;
+}
+
+.pk-hub-node:hover,
+.pk-hub-node.is-active {
+  transform: translateY(-2px);
+  border-color: var(--forest-500);
+  box-shadow: 0 14px 32px -18px rgba(5, 150, 105, 0.45);
+}
+
+.pk-hub-node .pk-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pk-hub-node.is-active .pk-ic {
+  background: var(--forest-600);
+  color: #fff;
+}
+
+.pk-hub-node b {
+  display: block;
+  font-size: 0.92rem;
+  line-height: 1.2;
+}
+.pk-hub-node small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.78rem;
+  color: var(--color-muted);
+  line-height: 1.35;
+}
+
+@media (max-width: 900px) {
+  .pk-hub-stage {
+    grid-template-columns: 1fr;
+  }
+  .pk-hub-svg {
+    display: none;
+  }
+  .pk-hub-center {
+    order: -1;
+    margin-bottom: 6px;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   7. Kayan Haplı Okul Seçici + Bölüm Kırılımı Çipleri (#pk-okulun)
+   ---------------------------------------------------------------------------- */
+html.pk-cine .pk-school-list {
+  position: relative;
+}
+
+.pk-school-pill-bg {
+  display: none;
+}
+
+html.pk-cine .pk-school-pill-bg {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 999px;
+  background: var(--color-surface-inverse);
+  box-shadow: 0 10px 26px -12px rgba(6, 42, 33, 0.55);
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease;
+}
+
+html.pk-cine .pk-school-chip {
+  position: relative;
+  z-index: 1;
+}
+
+html.pk-cine .pk-school-chip[aria-pressed="true"] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-on-inverse);
+}
+
+.pk-school-sections {
+  display: none;
+}
+
+html.pk-cine .pk-school-sections:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 18px;
+}
+
+.pk-school-sections span {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-ink);
+  border: 1px solid color-mix(in srgb, var(--forest-500) 20%, transparent);
+}
+
+html.pk-cine .pk-school-card.is-switching .pk-short,
+html.pk-cine .pk-school-card.is-switching .pk-exam {
+  animation: pk-card-pop 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes pk-card-pop {
+  0% {
+    opacity: 0.45;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   8. Tactile e-Devlet Öğrenci Belgesi Doğrulama Mikro-Demosu (Upload Button v1)
+   ---------------------------------------------------------------------------- */
+.pk-doc-demo-wrap {
+  display: none;
+}
+
+html.pk-cine .pk-doc-demo-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 22px;
+  max-width: 960px;
+  padding: 18px 22px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--color-surface) 76%, transparent);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+}
+
+.pk-doc-demo-copy b {
+  display: block;
+  font-size: 0.96rem;
+}
+.pk-doc-demo-copy small {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--color-muted);
+  margin-top: 2px;
+}
+
+.pk-tactile-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 48px;
+  padding: 11px 20px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  line-height: 1.25;
+  color: var(--color-on-inverse);
+  background: var(--color-surface-inverse);
+  border: 1px solid color-mix(in srgb, var(--forest-400) 28%, transparent);
+  box-shadow: 0 12px 30px -14px rgba(6, 42, 33, 0.65);
+  transition: transform 200ms var(--ease-spring), background-color 260ms ease, box-shadow 260ms ease;
+  min-width: 268px;
+  justify-content: center;
+}
+
+.pk section[id],
+.pk [id^="pk-"] {
+  scroll-margin-top: 96px;
+}
+
+.pk-tactile-btn:hover {
+  transform: translateY(-2px);
+}
+.pk-tactile-btn:active {
+  transform: scale(0.98);
+}
+
+.pk-tactile-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--forest-700), var(--forest-500));
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 120ms linear;
+  z-index: 0;
+}
+
+.pk-tactile-btn[data-state="done"] {
+  background: var(--forest-600);
+  color: #ffffff;
+  border-color: var(--forest-400);
+  box-shadow: 0 14px 36px -14px rgba(5, 150, 105, 0.72);
+}
+
+.pk-tactile-inner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pk-tactile-ring {
+  width: 22px;
+  height: 22px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pk-tactile-ring svg.pk-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 22px;
+  height: 22px;
+  transform: rotate(-90deg);
+}
+
+.pk-tactile-ring circle.pk-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.2);
+  stroke-width: 2.2;
+}
+
+.pk-tactile-ring circle.pk-ring-progress {
+  fill: none;
+  stroke: var(--brass-300);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transition: stroke-dashoffset 100ms linear;
+}
+
+.pk-tactile-arrow {
+  width: 13px;
+  height: 13px;
+  transition: transform 280ms var(--ease-spring), opacity 180ms ease;
+}
+
+.pk-tactile-btn[data-state="uploading"] .pk-tactile-arrow {
+  transform: translateY(-3px);
+}
+
+.pk-tactile-meta {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  opacity: 0.85;
+  padding-left: 6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+/* ----------------------------------------------------------------------------
+   9. Hamur Konuşma Balonu — Orman & Kâğıt + Buzlu Cam Uyumu
+   ---------------------------------------------------------------------------- */
+html.pk-cine .hr-balon {
+  background: color-mix(in srgb, var(--color-surface) 90%, transparent);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 24px 60px -22px rgba(6, 42, 33, 0.42);
+}
+
+html.pk-cine.dark .hr-balon {
+  background: color-mix(in srgb, var(--night-800) 92%, transparent);
+  border-color: var(--night-600);
+  color: #eef3ef;
+}
+
+html.pk-cine.dark .hr-balon p {
+  color: #c9d4ce;
+}
+
+html.pk-cine.dark .hr-balon h4 {
+  color: var(--forest-300);
+}
+
+html.pk-cine.dark .hr-alt button:not(.ana) {
+  background: var(--night-700);
+  color: #eef3ef;
+}
+
+/* ----------------------------------------------------------------------------
+   10. Erişilebilirlik — Reduced Motion
+   ---------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  html.pk-cine .pk-hero::before,
+  html.pk-cine .pk-beam-host::before,
+  .pk-hub-svg .pk-beam-flow,
+  .pk-hub-core::after {
+    animation: none !important;
+  }
+  html.pk-cine .pk-word {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+  }
+  html.pk-cine .pk-window,
+  html.pk-cine .pk-preview:hover .pk-window,
+  html.pk-cine .pk-float-card,
+  html.pk-cine .pk-float-card-top {
+    transform: none !important;
+  }
+}

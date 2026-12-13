@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr" class="h-full bg-slate-50">
+<html lang="tr" class="h-full bg-slate-50 pk-cine">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -97,9 +97,13 @@
   <!-- Cam katmanı EN SONDA yüklenir: saydam zemin ve yüzen pencereler, üstteki
        üç sayfanın yüzey renklerini kendi üstüne alır. -->
   <link rel="stylesheet" href="/static/css/cam.css?v=1.7">
+  <link rel="stylesheet" href="/static/css/cinematic-upgrade.css?v=1.0">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
   
   <style>
     body {
@@ -1015,6 +1019,7 @@
        Giriş yapmış kullanıcı "Hesabım"dan açınca yalnızca panel görünür (setLandingMode(false)). -->
   <div id="auth-modal" data-mandatory="true" class="fixed inset-0 z-50 landing-shell overflow-y-auto">
     <div id="pk-landing" class="pk">
+  <div id="pk-scroll-progress" class="pk-scroll-progress" aria-hidden="true"></div>
 
   <a class="sr-only" href="#pk-icerik" data-pk-scroll>İçeriğe geç</a>
 
@@ -1063,7 +1068,11 @@
         </div>
 
         <div class="pk-preview pk-reveal" style="--d:200ms" aria-label="Uygulama önizlemesi: Konu Yolu ve günlük görevler">
-          <div class="pk-window" aria-hidden="true">
+          <div class="pk-float-card-top" aria-hidden="true">
+            <span class="pk-float-dot"></span>
+            <span>Seri: 12 gün · B1 → B2</span>
+          </div>
+          <div class="pk-window pk-beam-host">
             <div class="pk-window-bar"><i></i><i></i><i></i><span class="pk-url">prepkampus.com/konu-yolu</span></div>
             <div class="pk-window-body">
               <div class="pk-wpath">
@@ -1080,10 +1089,10 @@
               </div>
               <div class="pk-wside">
                 <div class="pk-wcard">
-                  <h4>Bugünün görevleri <span>+30 XP</span></h4>
-                  <div class="pk-wtask"><span class="pk-tick pk-on"><i data-lucide="check"></i></span>20 kelime tekrarı</div>
-                  <div class="pk-wtask"><span class="pk-tick pk-on"><i data-lucide="check"></i></span>15 soru · Grammar</div>
-                  <div class="pk-wtask"><span class="pk-tick"></span>Hata Kasası'ndan 5 soru</div>
+                  <h4>Bugünün görevleri <span id="pk-hero-xp">+30 XP</span></h4>
+                  <button type="button" class="pk-wtask" data-interactive-task data-done="true"><span class="pk-tick pk-on"><i data-lucide="check"></i></span>20 kelime tekrarı</button>
+                  <button type="button" class="pk-wtask" data-interactive-task data-done="true"><span class="pk-tick pk-on"><i data-lucide="check"></i></span>15 soru · Grammar</button>
+                  <button type="button" class="pk-wtask" data-interactive-task data-done="false"><span class="pk-tick"></span>Hata Kasası'ndan 5 soru</button>
                 </div>
                 <div class="pk-wcard">
                   <h4>Bu hafta</h4>
@@ -1091,8 +1100,8 @@
                 </div>
                 <div class="pk-wcard">
                   <h4>B1 → B2 yolculuğu</h4>
-                  <div class="pk-wbar"><i style="width:64%"></i></div>
-                  <div class="pk-wtask" style="justify-content:space-between"><span>%64 doğru</span><span>hedef %70</span></div>
+                  <div class="pk-wbar"><i id="pk-hero-bar" style="width:64%"></i></div>
+                  <div class="pk-wtask" style="justify-content:space-between"><span id="pk-hero-pct">%64 doğru</span><span>hedef %70</span></div>
                 </div>
               </div>
             </div>
@@ -1139,6 +1148,68 @@
           <div class="pk-step"><span class="pk-ic"><i data-lucide="file-text"></i></span><small>ADIM 4</small><h3>Okul denemesi</h3><p>Kendi okulunun soru tipleri ve süresiyle gerçek prova.</p></div>
           <div class="pk-step"><span class="pk-ic"><i data-lucide="shield-check"></i></span><small>ADIM 5</small><h3>Hata Kasası</h3><p>Yanlış yaptığın her soru, doğru çözene kadar seninle kalır.</p></div>
         </div>
+
+        <!-- Animated SVG Hub-to-Node Mimari Şeması -->
+        <div class="pk-hub-section" aria-label="PrepKampüs çalışma mimarisi">
+          <div class="pk-hub-shell">
+            <div class="pk-hub-head">
+              <div>
+                <div class="pk-hub-kicker">TEK MERKEZ · CANLI AKIŞ</div>
+                <h3 class="pk-hub-title">Seviye tespitin tüm modülleri otomatik besler.</h3>
+              </div>
+              <div class="pk-hub-status">
+                <span class="pk-float-dot"></span>
+                <span id="pk-hub-status-text">Konu Yolu: B1 Ünite 1 · 240 ders ve 14 alıştırma</span>
+              </div>
+            </div>
+            <div class="pk-hub-stage">
+              <svg class="pk-hub-svg" viewBox="0 0 960 280" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="pk-beam-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#059669" stop-opacity="0.1"/>
+                    <stop offset="50%" stop-color="#34B88A" stop-opacity="1"/>
+                    <stop offset="100%" stop-color="#E3C489" stop-opacity="1"/>
+                  </linearGradient>
+                </defs>
+                <path class="pk-beam-base" d="M 320 74 C 385 74, 405 140, 480 140"/>
+                <path id="beam-1" class="pk-beam-flow is-hot" d="M 320 74 C 385 74, 405 140, 480 140"/>
+                <path class="pk-beam-base" d="M 320 206 C 385 206, 405 140, 480 140"/>
+                <path id="beam-2" class="pk-beam-flow" d="M 320 206 C 385 206, 405 140, 480 140"/>
+                <path class="pk-beam-base" d="M 480 140 C 555 140, 575 74, 640 74"/>
+                <path id="beam-3" class="pk-beam-flow" d="M 480 140 C 555 140, 575 74, 640 74"/>
+                <path class="pk-beam-base" d="M 480 140 C 555 140, 575 206, 640 206"/>
+                <path id="beam-4" class="pk-beam-flow" d="M 480 140 C 555 140, 575 206, 640 206"/>
+              </svg>
+              <div class="pk-hub-col">
+                <button type="button" class="pk-hub-node is-active" data-beam="beam-1" data-status="Konu Yolu: B1 Ünite 1 · 240 ders ve 14 alıştırma">
+                  <span class="pk-ic"><i data-lucide="route"></i></span>
+                  <div><b>Konu Yolu</b><small>240 ders · sesli diyaloglar ve kur bazlı ilerleme</small></div>
+                </button>
+                <button type="button" class="pk-hub-node" data-beam="beam-2" data-status="Okul Denemesi: İTÜ, ODTÜ, BUEPT dahil 26 sınav formatı">
+                  <span class="pk-ic"><i data-lucide="file-text"></i></span>
+                  <div><b>Okul Denemesi</b><small>26 üniversite · gerçek süre ve soru dağılımı</small></div>
+                </button>
+              </div>
+              <div class="pk-hub-center">
+                <div class="pk-hub-core">
+                  <img src="/static/img/logo.png?v=2" alt="PrepKampüs">
+                </div>
+                <div class="pk-hub-core-label">Seviye &amp; Plan Motoru</div>
+                <div class="pk-hub-core-sub">24 soruda A1–C2 tespiti</div>
+              </div>
+              <div class="pk-hub-col">
+                <button type="button" class="pk-hub-node" data-beam="beam-3" data-status="Hata Kasası: Yanlış sorular günlük göreve otomatik eklenir">
+                  <span class="pk-ic"><i data-lucide="shield-alert"></i></span>
+                  <div><b>Hata Kasası</b><small>Zayıf konular sen çözene kadar geri döner</small></div>
+                </button>
+                <button type="button" class="pk-hub-node" data-beam="beam-4" data-status="4 Beceri: 656 dinleme, 657 konuşma ve yazma rehberi">
+                  <span class="pk-ic"><i data-lucide="headphones"></i></span>
+                  <div><b>Dinleme, Konuşma, Yazma</b><small>Akademik kayıtlar ve anında geri bildirim</small></div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1149,7 +1220,7 @@
           <h2 class="pk-h2">Bir hazırlık yılına gereken her şey, tek yerde.</h2>
         </div>
         <div class="pk-bento">
-          <article class="pk-tile pk-t-path">
+          <article class="pk-tile pk-t-path pk-beam-host">
             <span class="pk-ic"><i data-lucide="route"></i></span>
             <h3>Konu Yolu</h3>
             <p>A1'den C2'ye 240 gündelik hayat dersi. Selamlaşmadan müzakereye; her ders sesli kelimeler, kısa bir dil bilgisi ipucu, dinlenebilir örnek bir konuşma, sesli pratik görevleri ve 14 alıştırma. Yanlışların dersin sonunda yeniden gelir; yıldız ve XP topladıkça bir sonraki konu açılır.</p>
@@ -1206,6 +1277,7 @@
           <div class="pk-school-card" aria-live="polite">
             <div class="pk-short" id="pk-sc-short">İTÜ</div>
             <div class="pk-exam" id="pk-sc-exam">Proficiency Sınavı</div>
+            <div class="pk-school-sections" id="pk-sc-sections"></div>
             <div class="pk-facts">
               <div><b id="pk-sc-q" class="pk-tabular">60</b><span>soru</span></div>
               <div><b id="pk-sc-d" class="pk-tabular">150</b><span>dakika</span></div>
@@ -1231,7 +1303,7 @@
           <h2 class="pk-h2">Kendi okulun ücretsiz. Gerisi bir kahve parası.</h2>
         </div>
         <div class="pk-pricing">
-          <div class="pk-plan pk-featured">
+          <div class="pk-plan pk-featured pk-beam-host">
             <span class="pk-tag">Öğrenciye</span>
             <h3>Kendi okulun</h3>
             <div class="pk-price">0 TL</div>
@@ -1257,6 +1329,29 @@
             <a href="#pk-okulun" data-pk-scroll class="pk-btn pk-btn-ghost">Okul seç</a>
           </div>
         </div>
+
+        <!-- Tactile e-Devlet Belge Doğrulama Mikro-Demosu -->
+        <div class="pk-doc-demo-wrap">
+          <div class="pk-doc-demo-copy">
+            <b>e-Devlet öğrenci belgesi nasıl doğrulanır?</b>
+            <small>Saniyeler içinde okunur, seçtiğin okulun tüm denemeleri 0 TL olarak açılır. Tıklayıp dene:</small>
+          </div>
+          <button type="button" id="pk-tactile-doc-btn" class="pk-tactile-btn" data-state="idle">
+            <span class="pk-tactile-fill" aria-hidden="true"></span>
+            <span class="pk-tactile-inner">
+              <span class="pk-tactile-ring" aria-hidden="true">
+                <svg class="pk-ring-svg" viewBox="0 0 36 36">
+                  <circle class="pk-ring-track" cx="18" cy="18" r="15.9" pathLength="100"></circle>
+                  <circle class="pk-ring-progress" cx="18" cy="18" r="15.9" pathLength="100"></circle>
+                </svg>
+                <span class="pk-tactile-icon"></span>
+              </span>
+              <span class="pk-tactile-label">Örnek öğrenci belgesi dene</span>
+              <span class="pk-tactile-meta">PDF · 1.8 MB</span>
+            </span>
+          </button>
+        </div>
+
         <div class="pk-free-row"><i data-lucide="gift"></i><span>Belge yüklemeden de genel soru havuzu, kelime kartları ve Konu Yolu ücretsiz.</span></div>
       </div>
     </section>
@@ -1279,8 +1374,8 @@
     <!-- Final CTA -->
     <section class="pk-section" style="padding-top: 0">
       <div class="pk-container">
-        <div class="pk-final">
-          <h2>Sınav günü, tanıdık bir sayfa aç.</h2>
+        <div class="pk-final pk-beam-host">
+          <h2>Sınav günü, <em>tanıdık</em> bir sayfa aç.</h2>
           <p>Bugün seviyeni ölç, ilk dersini bitir. Beş dakika sürer.</p>
           <div class="pk-hero-actions">
             <button type="button" onclick="landingGo('register')" class="pk-btn pk-btn-primary">Ücretsiz başla</button>
@@ -2542,9 +2637,10 @@
   <script src="/static/js/league.js?v=1.2"></script>
   <script src="/static/js/placement.js?v=1.4"></script>
   <script src="/static/js/path.js?v=2.2"></script>
-  <script src="/static/js/landing.js?v=1.4"></script>
+  <script src="/static/js/landing.js?v=1.5"></script>
   <script src="/static/js/hamur_rehber.js?v=2.2"></script>
   <script src="/static/js/sivi_cam.js?v=1.1"></script>
+  <script src="/static/js/cinematic-upgrade.js?v=1.0"></script>
 
   <!-- 3D Secure ödeme Entegrasyonu -->
   <script>

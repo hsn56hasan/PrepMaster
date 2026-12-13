@@ -33,8 +33,17 @@
     $("pk-sc-q").textContent = s[5];
     $("pk-sc-d").textContent = s[4];
     $("pk-sc-p").textContent = s[3];
+    const secWrap = $("pk-sc-sections");
+    if (secWrap) {
+      const secs = Array.isArray(s[6]) ? s[6] : [];
+      secWrap.innerHTML = secs
+        .slice(0, 5)
+        .map((sec) => `<span>${esc(String(sec.name || "").replace(/\s*\([^)]*\)/g, ""))}</span>`)
+        .join("");
+    }
     const cta = $("pk-sc-cta");
     if (cta && cta.firstChild) cta.firstChild.textContent = `${s[1]} hazırlığına başla `;
+    window.dispatchEvent(new CustomEvent("pk:school-selected", { detail: { index: i, shortName: s[1] } }));
   }
 
   function renderSchools() {
@@ -43,6 +52,7 @@
     list.innerHTML = schools
       .map((s, i) => `<button type="button" class="pk-school-chip" data-i="${i}" aria-pressed="${i === 0}">${esc(s[1])}</button>`).join("");
     showSchool(0);
+    window.dispatchEvent(new CustomEvent("pk:school-rendered"));
   }
 
   async function loadSchools() {
@@ -58,7 +68,7 @@
           const kisa = u.short_name || u.name;
           const sinav = u.exam_name || u.name;
           const etiket = typeof window.sinavEtiketi === "function" ? window.sinavEtiketi(kisa, sinav) : sinav;
-          return [u.id, kisa, etiket, u.passing_score, u.duration_minutes, u.total_questions];
+          return [u.id, kisa, etiket, u.passing_score, u.duration_minutes, u.total_questions, u.sections || []];
         });
       if (list.length) {
         schools = list;
@@ -88,6 +98,7 @@
         const formatted = formatTr(val);
         if (el && formatted) el.textContent = formatted;
       });
+      window.dispatchEvent(new CustomEvent("pk:counts-loaded", { detail: d }));
     } catch (_) { /* HTML'deki yerleşik rakamlar kalır */ }
   }
 
