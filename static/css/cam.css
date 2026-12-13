@@ -38,10 +38,28 @@
   --cam-kenar: rgba(255, 255, 255, .78);
   --cam-kenar-ince: rgba(11, 26, 21, .08);
 
+  /* Buzlu cam levhanın ARKASINDAKİ ışıklar: belirgin renk lekeleri; üstlerine
+     body::before'daki bulanıklık uygulanınca camın ardından sızan ışık gibi görünür. */
+  --cam-isiklar:
+    repeating-linear-gradient(118deg, rgba(5, 150, 105, .13) 0 22px, rgba(255, 255, 255, .10) 22px 30px, transparent 30px 58px),
+    radial-gradient(circle at 10% 14%, rgba(16, 185, 129, .52), transparent 38%),
+    radial-gradient(circle at 90% 10%, rgba(52, 211, 153, .40), transparent 34%),
+    radial-gradient(circle at 80% 80%, rgba(5, 150, 105, .44), transparent 37%),
+    radial-gradient(circle at 22% 88%, rgba(227, 196, 137, .48), transparent 33%),
+    radial-gradient(circle at 54% 46%, rgba(106, 148, 126, .32), transparent 35%),
+    linear-gradient(160deg, #e4ece6 0%, #d6e3da 52%, #e6eae0 100%);
+  /* Cam levhanın kendisi: buzlanma tonu, çapraz ışık yansımaları, kumlama dokusu. */
+  --cam-levha-ton: linear-gradient(180deg, rgba(255, 255, 255, .30) 0%, rgba(255, 255, 255, .14) 100%);
+  --cam-levha-yansima:
+    linear-gradient(115deg, transparent 0 28%, rgba(255, 255, 255, .26) 36%, rgba(255, 255, 255, .05) 44%, transparent 50%),
+    linear-gradient(115deg, transparent 0 62%, rgba(255, 255, 255, .16) 68%, transparent 74%);
+  --cam-levha-kenar: inset 0 0 0 1px rgba(255, 255, 255, .55), inset 0 0 120px rgba(255, 255, 255, .28);
+
   --cam-bulanik: blur(28px) saturate(180%);
   --cam-bulanik-hafif: blur(14px) saturate(150%);
 
   --cam-golge:
+    inset 0 1px 0 rgba(255, 255, 255, .70),
     0 18px 44px -24px rgba(11, 26, 21, .38),
     0 2px 10px -5px rgba(11, 26, 21, .14);
   --cam-golge-yuksek:
@@ -57,6 +75,19 @@ html.dark {
     radial-gradient(700px 500px at 26% 56%, rgba(227, 196, 137, .07), transparent 60%),
     linear-gradient(180deg, #06100d 0%, #0b1a15 50%, #0e211a 100%);
 
+  --cam-isiklar:
+    repeating-linear-gradient(118deg, rgba(16, 185, 129, .10) 0 22px, rgba(255, 255, 255, .025) 22px 30px, transparent 30px 58px),
+    radial-gradient(circle at 10% 12%, rgba(16, 185, 129, .34), transparent 37%),
+    radial-gradient(circle at 92% 8%, rgba(52, 120, 95, .52), transparent 36%),
+    radial-gradient(circle at 78% 82%, rgba(16, 185, 129, .26), transparent 37%),
+    radial-gradient(circle at 20% 86%, rgba(227, 196, 137, .14), transparent 32%),
+    linear-gradient(170deg, #06100d 0%, #0b1a15 50%, #0e211a 100%);
+  --cam-levha-ton: linear-gradient(180deg, rgba(10, 24, 19, .34) 0%, rgba(6, 16, 13, .22) 100%);
+  --cam-levha-yansima:
+    linear-gradient(115deg, transparent 0 28%, rgba(255, 255, 255, .07) 36%, rgba(255, 255, 255, .01) 44%, transparent 50%),
+    linear-gradient(115deg, transparent 0 62%, rgba(255, 255, 255, .045) 68%, transparent 74%);
+  --cam-levha-kenar: inset 0 0 0 1px rgba(255, 255, 255, .08), inset 0 0 120px rgba(255, 255, 255, .03);
+
   --cam-yuzey: rgba(21, 42, 34, .40);
   --cam-yuzey-yogun: rgba(17, 34, 28, .64);
   --cam-yuzey-ic: rgba(255, 255, 255, .05);
@@ -65,6 +96,7 @@ html.dark {
   --cam-kenar-ince: rgba(255, 255, 255, .07);
 
   --cam-golge:
+    inset 0 1px 0 rgba(255, 255, 255, .08),
     0 20px 48px -24px rgba(0, 0, 0, .70),
     0 2px 10px -5px rgba(0, 0, 0, .45);
   --cam-golge-yuksek:
@@ -82,14 +114,55 @@ html.dark body {
   background: transparent !important;
 }
 
+/* Arka plan bir BUZLU CAM LEVHA: altta renkli ışıklar (bulanıklaştırılmış), üstte
+   ekranı kaplayan cam (buzlanma tonu + çapraz yansımalar + kumlama + kenar ışığı).
+   Bulanıklık backdrop-filter yerine sabit katmanın kendi filter'ı ile yapılıyor:
+   katman sabit olduğu için bir kez çizilir, kaydırırken yeniden hesaplanmaz. */
 body::before {
+  content: "";
+  position: fixed;
+  inset: -12%;
+  z-index: -2;
+  background: var(--cam-isiklar);
+  /* Bulanıklık değil kırılma: çizgiler ve ışıklar sıvı camın ardındaymış gibi
+     bükülür (index.html'deki #pk-sivi-zemin). Katman sabit olduğu için
+     süzgeç bir kez hesaplanır. */
+  filter: url(#pk-sivi-zemin) saturate(125%);
+  pointer-events: none;
+}
+
+body::after {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: var(--cam-zemin);
-  background-attachment: fixed;
+  background:
+    var(--cam-levha-yansima),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='k'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23k)' opacity='.9'/%3E%3C/svg%3E"),
+    var(--cam-levha-ton);
+  background-size: auto, auto, 180px 180px, auto;
+  /* Katmanlar: 2 yansıma, kumlama (soft-light ile tona bindirilir), buzlanma tonu. */
+  background-blend-mode: normal, normal, soft-light, normal;
+  box-shadow: var(--cam-levha-kenar);
   pointer-events: none;
+}
+
+
+/* Sıvı cam (sivi_cam.js yalnız Chromium masaüstünde html.cam-sivi ekler):
+   kartlar arkalarını bulanıklaştırmaz, büker. Hafif bir bulanıklık yalnız
+   kırılan desenin kenarlarını yumuşatmak için. Tüm cam yüzeyler bu değişkeni
+   kullandığı için tek satır hepsini çeviriyor. Küçük çipler (--cam-bulanik-hafif)
+   buzlu kalır: o boyda kırılma görünmüyor, yalnız işlemciye yük oluyor. */
+html.cam-sivi {
+  --cam-bulanik: url(#pk-sivi-cam) blur(1.5px) saturate(165%);
+}
+
+/* Üstünden içerik kayan şeritler (üst/alt çubuk, açılır menüler) buzlu kalır:
+   kırılma, arkalarından geçen başlıkları çift ve dalgalı gösterip menü
+   yazısının okunmasını zorlaştırıyor. */
+html.cam-sivi :is(#app-top-navbar, #mobile-bottom-nav, #header-menu, .nav-menu, .pk-nav.is-scrolled) {
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
 }
 
 /* Tanıtım sayfası da aynı zemini kullanır (kendi kabuğu saydamlaşır). */
@@ -361,4 +434,6 @@ html.dark .lesson-overlay {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
+  body::before { background: var(--cam-zemin); filter: none; inset: 0; }
+  body::after { display: none; }
 }
