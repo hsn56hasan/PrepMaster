@@ -309,7 +309,7 @@ def render_exams_hub_html(
             f'<h3 style="margin-top:8px"><a href="/universite/{uid}">{name} — {exam}</a></h3>'
             f'<p class="meta" style="margin:6px 0">{desc}</p>'
             f'<div class="pills">'
-            f'<span class="pill">Geçme: {int(u.get("passing_score", 60))}</span>'
+            f'<span class="pill">Geçme: {_html.escape(str(u.get("passing_label") or int(u.get("passing_score", 60))))}</span>'
             f'<span class="pill">Süre: {int(u.get("duration_minutes", 120))} dk</span>'
             f'<span class="pill">{c["questions"]} Soru</span>'
             f'<span class="pill">{c["listening"]} Listening</span>'
@@ -391,7 +391,7 @@ def render_exams_hub_html(
     </section>
 
     <footer class="footer">
-      <strong>PrepKampüs (PrepKampus • prepkampus.com)</strong> • Resmi İletişim: destek@prepkampus.com • Tel: 0539 838 18 87 •
+      <strong>PrepKampüs (PrepKampus • prepkampus.com)</strong> • İletişim: destek@prepkampus.com • Tel: 0539 838 18 87 •
       <a href="/kvkk">KVKK &amp; Hukuki Belgeler</a> • <a href="/">Giriş Yap / Kayıt Ol</a>
     </footer>
   </main>
@@ -415,6 +415,9 @@ def render_university_seo_html(
     exam_tam_ad_yaninda = sinav_etiketi(name, uni.get("exam_name", ""), short)
     desc = uni.get("description", "")
     passing = int(uni.get("passing_score", 60))
+    # Barajı 100 üzerinden olmayan okullar (ör. TOEFL ITP) metni "passing_label" ile verir.
+    label = uni.get("passing_label")
+    gecme_metni = label or str(passing)
     duration = int(uni.get("duration_minutes", 120))
     official_q = int(uni.get("total_questions", 60))
     q_cnt = uni_counts.get("questions", 0)
@@ -432,10 +435,10 @@ def render_university_seo_html(
     # Uzundan kısaya adaylar: tam resmi sınav adı en uzun parça olduğu için önce o bırakılır.
     deneme = f"{q_cnt} soru, {l_cnt} listening ve {s_cnt} speaking denemesi"
     meta_desc = sigdir_aciklama(
-        f"{name} {exam}: Geçme notu {passing}, süre {duration} dk. {deneme} ile ücretsiz hazırlan.",
-        f"{short} {exam} hazırlığı: Geçme notu {passing}, süre {duration} dk. {deneme} ile ücretsiz çalış.",
-        f"{short} {kisa_sinav} hazırlığı: Geçme notu {passing}, süre {duration} dk. {deneme} ile ücretsiz çalış.",
-        f"{short} {kisa_sinav}: Geçme notu {passing}, {duration} dk. {deneme}.",
+        f"{name} {exam}: Geçme notu {gecme_metni}, süre {duration} dk. {deneme} ile ücretsiz hazırlan.",
+        f"{short} {exam} hazırlığı: Geçme notu {gecme_metni}, süre {duration} dk. {deneme} ile ücretsiz çalış.",
+        f"{short} {kisa_sinav} hazırlığı: Geçme notu {gecme_metni}, süre {duration} dk. {deneme} ile ücretsiz çalış.",
+        f"{short} {kisa_sinav}: Geçme notu {gecme_metni}, {duration} dk. {deneme}.",
     )
 
     sections = uni.get("sections", [])
@@ -457,7 +460,8 @@ def render_university_seo_html(
     faqs = [
         (
             f"{name} ({short}) {exam} geçme notu kaçtır?",
-            f"{name} {exam} için hedef geçme puanı 100 üzerinden {passing} olarak belirtilmiştir; toplam süre yaklaşık {duration} dakikadır.",
+            (f"{name} {exam} için geçme koşulu {label}; toplam süre yaklaşık {duration} dakikadır." if label else
+             f"{name} {exam} için hedef geçme puanı 100 üzerinden {passing} olarak belirtilmiştir; toplam süre yaklaşık {duration} dakikadır."),
         ),
         (
             f"PrepKampüs'te {short} için kaç adet deneme içeriği var?",
@@ -567,9 +571,9 @@ def render_university_seo_html(
       </div>
 
       <div class="stats">
-        <div class="stat"><div class="lbl">Geçme Notu</div><div class="val">{passing} / 100</div></div>
+        <div class="stat"><div class="lbl">Geçme Notu</div><div class="val">{_html.escape(label) if label else f"{passing} / 100"}</div></div>
         <div class="stat"><div class="lbl">Sınav Süresi</div><div class="val">{duration} Dk</div></div>
-        <div class="stat"><div class="lbl">Resmi Sınav Yapısı</div><div class="val">{official_q} Soru</div></div>
+        <div class="stat"><div class="lbl">Sınav Yapısı</div><div class="val">{official_q} Soru</div></div>
         <div class="stat"><div class="lbl">PrepKampüs Havuzu</div><div class="val">{q_cnt} Soru • {l_cnt}L • {s_cnt}S</div></div>
       </div>
     </section>
@@ -594,7 +598,7 @@ def render_university_seo_html(
 
     <footer class="footer">
       <strong>PrepKampüs (PrepKampus • prepkampus.com)</strong> • İlgili aramalar: {_html.escape(extra_kw)} •
-      Resmi Destek: destek@prepkampus.com • 0539 838 18 87 • <a href="/kvkk">KVKK</a>
+      Destek: destek@prepkampus.com • 0539 838 18 87 • <a href="/kvkk">KVKK</a>
     </footer>
   </main>
 </body>

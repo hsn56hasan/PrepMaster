@@ -158,7 +158,7 @@ function renderUniversityHeader() {
   if (badgeEl) badgeEl.innerText = `${uni.short_name} Hazırlık`;
   // Hemen üstünde kısaltma yazıyor; sınav adı onunla başlıyorsa tekrarı atılır.
   if (examNameEl) examNameEl.innerText = sinavEtiketi(uni.short_name || uni.name, uni.exam_name);
-  if (passScoreEl) passScoreEl.innerText = `%${uni.passing_score} Baraj Puanı`;
+  if (passScoreEl) passScoreEl.innerText = uni.passing_label ? `Baraj: ${uni.passing_label}` : `%${uni.passing_score} Baraj Puanı`;
   if (descEl) descEl.innerText = uni.description;
   updateProfileSubtitle();
 
@@ -1181,7 +1181,7 @@ async function renderExamsTab(targetLevel = null) {
   const lvl = (targetLevel || window.appState.currentLevel || "B2").toUpperCase();
   const u = window.appState.currentUniversity || {
     id: "itu", name: "İstanbul Teknik Üniversitesi", short_name: "İTÜ", exam_name: "İTÜ Proficiency",
-    passing_score: 60, duration_minutes: 150, sections: [], tips: [],
+    passing_score: 60, duration_minutes: 255, sections: [], tips: [],
   };
   const shortName = escHtml(u.short_name || u.id.toUpperCase());
   const uid = escHtml(u.id);
@@ -1284,7 +1284,7 @@ async function renderExamsTab(targetLevel = null) {
         <div class="panel-card p-4 sm:p-5">
           <div class="flex flex-wrap items-center gap-2 mb-1">
             <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[11px] font-bold">${shortName} · ${lvl}</span>
-            <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-bold">Baraj %${u.passing_score || 60}</span>
+            <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-bold">Baraj ${u.passing_label || "%" + (u.passing_score || 60)}</span>
             <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold">${u.duration_minutes || 120} dk</span>
           </div>
           <h2 class="text-lg font-extrabold text-slate-900">${escHtml(sinavEtiketi(u.short_name || u.name, u.exam_name) || "Muafiyet sınavı")} denemeleri</h2>
@@ -1375,7 +1375,7 @@ async function openUniversityModal() {
             ${u.id === verifiedUni ? '<span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-extrabold rounded-md">Öğrenci Okulunuz (Ücretsiz)</span>' : (isFreeOrUnlocked ? '<span class="px-2 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-extrabold rounded-md">✓ Açık Paket</span>' : '')}
             ${!isFreeOrUnlocked ? '<span class="px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-extrabold rounded-md flex items-center gap-1">🔒 50 TL Üyelik</span>' : ''}
           </div>
-          <p class="text-xs text-slate-500 mt-1">${sinavEtiketi(u.name, u.exam_name, u.short_name)} • Geçme Barajı: %${u.passing_score}</p>
+          <p class="text-xs text-slate-500 mt-1">${sinavEtiketi(u.name, u.exam_name, u.short_name)} • Geçme Barajı: ${u.passing_label || "%" + u.passing_score}</p>
         </div>
         <div class="flex items-center gap-2">
           ${!isFreeOrUnlocked ? '<span class="text-xs font-black text-amber-600">50 TL</span>' : ''}

@@ -33,6 +33,16 @@ class TestSeoEndpoints(unittest.TestCase):
         db.init_db()
         cls.client = TestClient(app)
 
+    def test_sondaki_egik_cizgi_goreli_301(self):
+        for yol in ("/sinavlar/", "/universite/itu/", "/kvkk/"):
+            r = self.client.get(yol, follow_redirects=False)
+            self.assertEqual(r.status_code, 301, yol)
+            self.assertEqual(r.headers["location"], yol[:-1])
+
+    def test_arama_sayfalari_head_istegine_yanit_verir(self):
+        for yol in ("/", "/robots.txt", "/sitemap.xml", "/sinavlar", "/universite/itu", "/kvkk"):
+            self.assertEqual(self.client.head(yol).status_code, 200, yol)
+
     @classmethod
     def tearDownClass(cls):
         if Path(db.DB_PATH) == TEST_DB_PATH:

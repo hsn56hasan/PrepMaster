@@ -6,49 +6,56 @@
     "exam_name": "İTÜ Proficiency Sınavı",
     "exam_short": "Proficiency",
     "passing_score": 60,
-    "duration_minutes": 150,
-    "total_questions": 50,
+    "duration_minutes": 255,
+    "total_questions": 53,
     "badge_color": "blue",
-    "description": "İTÜ Yabancı Diller Yüksekokulu tarafından düzenlenen, restatement, cloze test, reading ve writing aşamalarından oluşan muafiyet sınavı.",
+    "description": "İTÜ Yabancı Diller Yüksekokulu'nun iki aşamalı yeterlik sınavı. 1. Aşama (120 dakika): dil kullanımı ve okuma. 2. Aşama (135 dakika): yazma ve dinleme. Toplam 100 puan.",
     "sections": [
       {
-        "name": "Restatement (Yeniden İfade)",
+        "name": "Metin Tamamlama (1. Aşama)",
         "questions_count": 10,
         "kind": "use_of_english",
-        "duration_minutes": 20,
-        "weight_percent": 15,
-        "description": "Verilen cümlenin anlamca en yakın ve eksiksiz karşılığını bulma. Bağlaç ve nüanslara dikkat gerektirir."
+        "duration_minutes": 15,
+        "weight_percent": 5,
+        "description": "Dil kullanımı bölümü. 10 soru, her biri 0,5 puan."
       },
       {
-        "name": "Reading Comprehension",
-        "questions_count": 25,
-        "kind": "reading",
-        "duration_minutes": 55,
-        "weight_percent": 35,
-        "description": "Search reading ve careful reading olmak üzere akademik ve popüler bilim makaleleri üzerinden soru çözümü."
-      },
-      {
-        "name": "Use of English & Cloze Test",
-        "questions_count": 15,
+        "name": "Anlamca En Yakın Cümleyi Bulma (1. Aşama)",
+        "questions_count": 9,
         "kind": "use_of_english",
-        "secondary_kind": "grammar",
-        "duration_minutes": 30,
-        "weight_percent": 20,
-        "description": "Akademik bağlamda dilbilgisi kuralları, collocation ve prepositions kullanımı."
+        "duration_minutes": 20,
+        "weight_percent": 9,
+        "description": "Dil kullanımı bölümü (restatement). 9 soru, her biri 1 puan."
       },
       {
-        "name": "Essay Writing",
+        "name": "Okuma (1. Aşama)",
+        "questions_count": 24,
+        "kind": "reading",
+        "duration_minutes": 85,
+        "weight_percent": 36,
+        "description": "24 soru, her biri 1,5 puan."
+      },
+      {
+        "name": "Yazma: Kompozisyon ve Entegre Görev (2. Aşama)",
         "questions_count": 1,
         "kind": "writing",
-        "duration_minutes": 45,
+        "duration_minutes": 100,
         "weight_percent": 30,
-        "description": "Opinion veya For & Against formatında 300-350 kelimelik akademik kompozisyon."
+        "description": "Akademik kompozisyon (20 puan) ve entegre yazma (10 puan). PrepKampüs denemesinde yazma görevi olarak kompozisyon yer alır."
+      },
+      {
+        "name": "Dinleme (2. Aşama)",
+        "questions_count": 10,
+        "kind": "listening",
+        "duration_minutes": 35,
+        "weight_percent": 20,
+        "description": "10 soru, her biri 2 puan."
       }
     ],
     "tips": [
       "Restatement sorularında 'cause-effect' ve 'contrast' bağlaçlarının doğru aktarılıp aktarılmadığını mutlaka kontrol edin.",
       "Reading bölümünde önce soruları tarayın, ardından paragrafın ana fikrini bulun.",
-      "Writing bölümünde 'thesis statement' ve paragraflar arası geçiş bağlaçlarına (transitions) dikkat edin."
+      "Yazma bölümünde iki görev var: akademik kompozisyon ve entegre yazma. İkisine de süre ayırın."
     ]
   },
   {
@@ -482,7 +489,7 @@
     "short_name": "Ege Üni",
     "exam_name": "Ege Üniversitesi YDYO Yeterlik Sınavı",
     "exam_short": "YDYO Yeterlik",
-    "passing_score": 60,
+    "passing_score": 70,
     "duration_minutes": 140,
     "total_questions": 60,
     "badge_color": "sky",
@@ -532,7 +539,7 @@
     "short_name": "Koç Üni",
     "exam_name": "KUEPE (Koç University English Proficiency Exam)",
     "exam_short": "KUEPE",
-    "passing_score": 65,
+    "passing_score": 60,
     "duration_minutes": 180,
     "total_questions": 45,
     "badge_color": "amber",
@@ -583,7 +590,7 @@
     "short_name": "Sabancı",
     "exam_name": "ELAE (English Language Assessment Exam)",
     "exam_short": "ELAE",
-    "passing_score": 65,
+    "passing_score": 70,
     "duration_minutes": 190,
     "total_questions": 35,
     "badge_color": "indigo",
@@ -677,7 +684,7 @@
     "short_name": "İstanbul Üni",
     "exam_name": "İÜ Yabancı Diller Muafiyet Sınavı",
     "exam_short": "Muafiyet",
-    "passing_score": 60,
+    "passing_score": 70,
     "duration_minutes": 150,
     "total_questions": 60,
     "badge_color": "emerald",
@@ -728,7 +735,7 @@
     "short_name": "Cerrahpaşa",
     "exam_name": "İÜC YDYO İngilizce Yeterlik Sınavı",
     "exam_short": "İÜC Yeterlik",
-    "passing_score": 60,
+    "passing_score": 70,
     "duration_minutes": 150,
     "total_questions": 60,
     "badge_color": "sky",
@@ -778,7 +785,7 @@
     "short_name": "DEÜ",
     "exam_name": "DEÜ YDYO Hazırlık Muafiyet Sınavı",
     "exam_short": "YDYO Muafiyet",
-    "passing_score": 60,
+    "passing_score": 65,
     "duration_minutes": 160,
     "total_questions": 65,
     "badge_color": "blue",
@@ -820,6 +827,7 @@
       }
     ],
     "tips": [
+      "İngilizce Öğretmenliği, Mütercim-Tercümanlık ve Amerikan Kültürü için geçme notu 75’tir.",
       "DEÜ sınavında kur içi kelime listelerine ve phrasal verb yapılarına hakim olmak büyük avantaj sağlar."
     ]
   },
@@ -829,7 +837,7 @@
     "short_name": "İYTE",
     "exam_name": "İYTE YDYO İngilizce Muafiyet Sınavı",
     "exam_short": "YDYO Muafiyet",
-    "passing_score": 65,
+    "passing_score": 60,
     "duration_minutes": 180,
     "total_questions": 60,
     "badge_color": "red",
@@ -931,7 +939,7 @@
     "short_name": "ESTÜ",
     "exam_name": "ESTÜ YDYO Hazırlık Muafiyet Sınavı",
     "exam_short": "YDYO Muafiyet",
-    "passing_score": 60,
+    "passing_score": 70,
     "duration_minutes": 150,
     "total_questions": 60,
     "badge_color": "red",
@@ -1326,6 +1334,7 @@
     "exam_name": "TOBB ETÜ İYS (İngilizce Yeterlik Sınavı)",
     "exam_short": "İYS",
     "passing_score": 65,
+    "passing_label": "TOEFL ITP 513",
     "duration_minutes": 170,
     "total_questions": 60,
     "badge_color": "red",

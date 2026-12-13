@@ -488,6 +488,20 @@ async def canonical_host_redirect(request: Request, call_next):
     return await call_next(request)
 
 
+# Sondaki eğik çizgi: Starlette'in kendi 307 yönlendirmesi vekil arkasında "http://" adresi
+# üretiyordu. Arama sayfalarında göreli ve kalıcı (301) yönlendirme veriyoruz.
+_SEO_SLASH_PATHS = re.compile(r"/(sinavlar|kvkk|destek|universite/[a-z0-9_]+)/")
+
+
+@app.middleware("http")
+async def seo_trailing_slash_redirect(request: Request, call_next):
+    path = request.url.path
+    if request.method in ("GET", "HEAD") and _SEO_SLASH_PATHS.fullmatch(path):
+        query = request.url.query
+        return RedirectResponse(path[:-1] + (f"?{query}" if query else ""), status_code=301)
+    return await call_next(request)
+
+
 # DoS / flood koruması: en dışta çalışır, kötüye kullanan istek uygulamaya hiç ulaşmaz
 app.add_middleware(DoSProtectionMiddleware)
 
@@ -5270,8 +5284,8 @@ def admin_league_decide(result_id: int, req: AdminLeagueDecisionRequest, request
     return {"success": True, "result": row}
 
 
-@app.get("/kvkk")
-@app.get("/destek")
+@app.api_route("/kvkk", methods=["GET", "HEAD"])
+@app.api_route("/destek", methods=["GET", "HEAD"])
 def serve_kvkk_page():
     return FileResponse(STATIC_DIR / "kvkk.html", media_type="text/html")
 
@@ -5296,25 +5310,25 @@ for _path, _anchor in LEGAL_SHORTCUTS.items():
     app.add_api_route(_path, _legal_shortcut(_anchor), methods=["GET"], include_in_schema=False)
 
 
-@app.get("/robots.txt", response_class=PlainTextResponse)
+@app.api_route("/robots.txt", response_class=PlainTextResponse, methods=["GET", "HEAD"])
 def serve_robots_txt(request: Request):
     return PlainTextResponse(build_robots_txt(resolve_site_url(request)))
 
 
-@app.get("/sitemap.xml")
+@app.api_route("/sitemap.xml", methods=["GET", "HEAD"])
 def serve_sitemap_xml(request: Request):
     xml = build_sitemap_xml(resolve_site_url(request), universities_data)
     return Response(content=xml, media_type="application/xml")
 
 
-@app.get("/sinavlar", response_class=HTMLResponse)
+@app.api_route("/sinavlar", response_class=HTMLResponse, methods=["GET", "HEAD"])
 def serve_exams_hub(request: Request):
     counts = compute_counts_by_uni(questions_data, listening_data, speaking_data)
     html_str = render_exams_hub_html(resolve_site_url(request), universities_data, counts)
     return HTMLResponse(content=html_str)
 
 
-@app.get("/universite/{uni_id}", response_class=HTMLResponse)
+@app.api_route("/universite/{uni_id}", response_class=HTMLResponse, methods=["GET", "HEAD"])
 def serve_university_seo_page(uni_id: str, request: Request):
     uni = next((u for u in universities_data if u.get("id") == uni_id), None)
     if not uni:
@@ -5332,7 +5346,7 @@ def serve_university_seo_page(uni_id: str, request: Request):
 # --- Static files ---
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def serve_index(request: Request):
     verif_meta = get_google_verification_meta()
     env_site = os.getenv("SITE_URL", "").strip().rstrip("/")
