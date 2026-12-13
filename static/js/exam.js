@@ -28,6 +28,41 @@ function trackQuestionTimeEnter() {
   activeExamState.lastQuestionEnterTime = Date.now();
 }
 
+const SINAV_KUR_BASINA = 34;
+const SINAV_KATEGORI_SINIRI = 40;
+
+// Havuzu gruplara (varsayılan: kategori) ayırıp sırayla (round-robin) en fazla `adet` soru seçer.
+function dengeliOrnekle(havuz, adet, anahtar = (q) => q.category || "Diğer") {
+  if (havuz.length <= adet) return havuz.slice();
+  const gruplar = {};
+  for (const q of havuz) { const k = anahtar(q); (gruplar[k] = gruplar[k] || []).push(q); }
+  const kuyruklar = Object.values(gruplar).map((g) => {
+    for (let i = g.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [g[i], g[j]] = [g[j], g[i]]; }
+    return g;
+  });
+  const secilen = [];
+  while (secilen.length < adet) {
+    let eklendi = false;
+    for (const k of kuyruklar) {
+      if (k.length && secilen.length < adet) { secilen.push(k.shift()); eklendi = true; }
+    }
+    if (!eklendi) break;
+  }
+  return secilen;
+}
+
+// Okul sınavının boyutu: tek kur 34, tüm kurlar kur başına 34 (en fazla 204), tek kategori en fazla 40.
+function sinavSorusuSec(sorular, hedefKur, kategori) {
+  if (kategori && kategori !== 'all') return dengeliOrnekle(sorular, SINAV_KATEGORI_SINIRI, (q) => (q.level || "").toUpperCase());
+  if (hedefKur && hedefKur !== 'all') return dengeliOrnekle(sorular, SINAV_KUR_BASINA);
+  const kurlar = ["A1", "A2", "B1", "B2", "C1", "C2"];
+  const sonuc = [];
+  for (const kur of kurlar) {
+    sonuc.push(...dengeliOrnekle(sorular.filter((q) => (q.level || "").toUpperCase() === kur), SINAV_KUR_BASINA));
+  }
+  return sonuc.length ? sonuc : dengeliOrnekle(sorular, SINAV_KUR_BASINA * kurlar.length);
+}
+
 async function startExamSimulation(universityId = null, level = null, category = null, strictUni = false) {
   const uniObj = window.appState?.currentUniversity || { id: "itu", short_name: "İTÜ", name: "İTÜ" };
   const uniId = universityId || uniObj.id;
@@ -65,6 +100,13 @@ async function startExamSimulation(universityId = null, level = null, category =
         alert(`${targetLevel} seviyesine uygun soru bulunamadı.`);
         return;
       }
+    }
+
+    // Okul havuzu kur başına 34'ten 115+ soruya büyüdü (13.12.2026): "sadece okul" sınavı tüm
+    // havuzu çekerse kur bitirme ~117, maraton 700-1000 soru olur ve /api/exam/submit
+    // (question_ids en fazla 500) reddeder. Kur başına kategorilere dengeli 34 soru seçilir.
+    if (strictUni && uniId !== 'general') {
+      questions = sinavSorusuSec(questions, targetLevel, category);
     }
 
     // Genel havuz binlerce soru içerir: karma sınavda okulun soruları + rastgele genel sorularla en fazla 40 soru

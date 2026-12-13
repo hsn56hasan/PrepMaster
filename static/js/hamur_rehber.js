@@ -260,6 +260,7 @@
     'completes','restates','given','read','paragraph','true','false','correct','form','word','capitals',
     'turkish','translation','accurate','error','underlined','part','contains','grammatical','irrelevant',
     'flow','place','potential','question','answer','text','author','study','research','vol','bulletin',
+    'does','happened','happen','mention','mentioned','describe','describes','statement','supported','often','many','much',
   ]);
 
   function soruMetniCikar(el) {
@@ -329,326 +330,453 @@
     return (son > 90 ? kes.slice(0, son + 1) : kes.replace(/\s+\S*$/, '') + '…');
   }
 
-  function grammarAnaliz(soru, siklar) {
-    const low = soru.toLowerCase();
-    const sikLow = siklar.map((s) => s.toLowerCase());
-    const tumSik = sikLow.join(' | ');
+  // ---- Soru gövdesi hazırlığı ----
+  // "[YTÜ İYS • B2 #66]" etiketi ve "Which option best completes the sentence?" gibi talimatlar
+  // analizi şaşırtmasın: yalnızca asıl cümle (boşluklu gövde) incelenir.
+  function etiketAyikla(soru) {
+    return String(soru || '').replace(/\s+/g, ' ').trim().replace(/^(\[[^\]]*\]\s*)+/, '').trim();
+  }
+  const TALIMAT = /^(which|choose|select|complete|find|read|pick|identify)\b[^?.:]{0,90}?\b(sentences?|option|words?|blank|restates?|completes?|meaning|closest)\b[^?.:]{0,60}?[?.:]\s*/i;
+  function govdeAyikla(soru) {
+    let s = etiketAyikla(soru);
+    for (let i = 0; i < 2 && TALIMAT.test(s); i++) s = s.replace(TALIMAT, '');
+    return s.replace(/^["“'‘]+/, '').replace(/["”'’]+$/, '').trim();
+  }
 
-    // 1. Devrik koşul & devrik yapılar
-    if (/^\s*had\s+(?!to\b)/i.test(soru) || /\bhad\s+the\b|\bhad\s+\w+\s+(not\s+)?\w+ed\b/i.test(soru)) {
-      return {
-        baslik: 'Devrik Koşul (Type 3)',
-        metin: 'Cümle "Had ..." ile başlıyor; bu "If ... had" kalıbının devrik halidir. Ana cümlede geçmişe dönük sonuç yapısını (would / could have + V3) ara.',
-      };
+  // Boşluğun bulunduğu yan cümle: zaman zarfı başka yan cümledeyse boşluğa dair ipucu sayılmaz.
+  function bosBolumu(g) {
+    const i = g.search(/_{2,}/);
+    if (i < 0) return g;
+    const sinir = /[,;:]|\b(because|and|but|so|although|though|while|whereas|when|if|unless|which|who|until|before|after|since|as soon as|once)\b/gi;
+    let bas = 0, son = g.length, m;
+    while ((m = sinir.exec(g))) {
+      if (m.index < i) bas = m.index;
+      else { son = m.index; break; }
     }
-    if (/^\s*were\s+/i.test(soru) && /___|____|\bwould\b/i.test(soru)) {
-      return {
-        baslik: 'Devrik Koşul (Type 2)',
-        metin: 'Cümle "Were ..." ile başlıyor; bu "If ... were" yapısının devrik halidir. Varsayımsal durum olduğu için "to + V1" veya "would + V1" uyumuna bak.',
-      };
+    return g.slice(bas, son).replace(/^[,;:]\s*/, '');
+  }
+
+  const GECMIS_FIIL = /\b(was|were|had|did|got|went|came|saw|made|took|left|found|began|became|knew|heard|told|said|gave|read|wrote|met|ran|sat|stood|brought|bought|thought|felt|kept|lost|won|paid|sent|spent|built|caught|taught|fell|drove|ate|drank|flew|grew|threw|broke|chose|forgot|understood|\w{3,}ed)\b/i;
+  const GELECEK = /\b(will|'ll|won't|shall|tomorrow|next|soon)\b/i;
+  const ZAMAN_YANCUMLE = /^(if|unless|when|as soon as|before|after|until|once|provided( that)?|as long as|in case)\b/i;
+  const kelimeSay = (s) => s.split(/\s+/).filter(Boolean).length;
+  const sikSay = (siklar, re) => siklar.filter((x) => re.test(x)).length;
+
+  // Aynı kökten türemiş şıklar (bright / brightness / brightly): kelime türü sorusu.
+  function ayniKok(siklar) {
+    const tek = siklar.filter((x) => /^[a-z-]+$/i.test(x));
+    if (tek.length < 3) return false;
+    const kok = (w) => w.toLowerCase().slice(0, 5);
+    const say = {};
+    tek.forEach((w) => { say[kok(w)] = (say[kok(w)] || 0) + 1; });
+    return Math.max(...Object.values(say)) >= 3;
+  }
+
+  function kelimeTuruIpucu(g) {
+    const once = (g.match(/([A-Za-z']+)\s+_{2,}/) || [])[1]?.toLowerCase() || '';
+    const sonra = (g.match(/_{2,}\s+([A-Za-z']+)/) || [])[1]?.toLowerCase() || '';
+    if (['a', 'an', 'the', 'this', 'that', 'his', 'her', 'their', 'its', 'our', 'my', 'your', 'of', 'no', 'some', 'any', 'much', 'many'].includes(once)
+      && (!sonra || /^(of|in|on|for|to|and|is|are|was|were|has|have)$/.test(sonra))) {
+      return 'Boşluk bir belirleyiciden sonra ve isimden önce değil: buraya İSİM gelir (-ness, -ment, -tion, -ity ekleri).';
     }
-    if (/^\s*should\s+/i.test(soru) && /___|____/i.test(soru)) {
-      return {
-        baslik: 'Devrik Koşul (Type 1)',
-        metin: 'Cümle başındaki "Should ..." ifadesi "If ... should" (olur da ... olursa) anlamındadır. Ana cümlede geniş/gelecek zaman veya emir kipi ara.',
-      };
+    if (['a', 'an', 'the', 'very', 'more', 'most', 'quite', 'so', 'too', 'is', 'are', 'was', 'were', 'be', 'been', 'seems', 'seem', 'became', 'become', 'remains', 'remain', 'look', 'looks', 'feel', 'feels', "it's"].includes(once)) {
+      return 'Boşluk bir isim öncesinde ya da "be / become / seem" fiilinden sonra: buraya SIFAT gelir (-ful, -ous, -able, -ive, -al ekleri).';
     }
-    if (/\b(not until|only after|only when|hardly\b|scarcely\b|no sooner\b|seldom\b|rarely\b|never before|little did)\b/i.test(soru)) {
-      return {
-        baslik: 'Devrik Yapı (Inversion)',
-        metin: 'Cümlede olumsuz/vurgulu bir başlangıç var; bu yüzden yardımcı fiil özneden önce (soru sırası gibi) gelir. Yardımcı fiil + özne sırasını kontrol et.',
-      };
+    if (/^(be|been|being|have|has|had|\w{3,}ed)$/.test(sonra) && ['can', 'could', 'will', 'would', 'must', 'should', 'may', 'might', 'is', 'are', 'was', 'were', 'has', 'have', 'had', 'be', 'been'].includes(once)) {
+      return 'Boşluk iki fiil parçasının arasında ("could ___ be", "has ___ grown"): buraya fiili niteleyen ZARF gelir (çoğu zaman -ly ile biter).';
+    }
+    if (['to', 'can', 'could', 'will', 'would', 'must', 'should', 'may', 'might', 'not'].includes(once)) {
+      return 'Boşluktan önce "to" ya da bir kip (can, will, must) var: buraya YALIN FİİL gelir.';
+    }
+    return 'Şıklar aynı kökten türemiş. Boşluğun cümledeki görevine bak: isimden önce sıfat, fiili nitelerken zarf, "the / a"dan sonra isim gelir.';
+  }
+
+  // ---- Dilbilgisi (Grammar, Cloze, Use of English) ----
+  // Şıkların son kelimeleri aynı kökten mi (replace / replaced / to replace / replacing)?
+  function fiilBicimleri(siklar) {
+    const bos = new Set(['that', 'than', 'with', 'from', 'them', 'they', 'this', 'what', 'when', 'which']);
+    const son = siklar.map((x) => (x.toLowerCase().trim().split(/\s+/).pop() || '')).filter((w) => w.length >= 4 && !bos.has(w)).map((w) => w.slice(0, 4));
+    const say = {};
+    son.forEach((k) => { say[k] = (say[k] || 0) + 1; });
+    return son.length >= 3 && Math.max(...Object.values(say)) >= 3;
+  }
+
+  function grammarAnaliz(soru, siklar, tamamlama = false) {
+    const g = govdeAyikla(soru);
+    const s = siklar.map((x) => x.toLowerCase().trim());
+    const kisa = s.length >= 3 && s.every((x) => kelimeSay(x) <= 5);
+    const bolum = bosBolumu(g);
+
+    // 1. Devrik koşul ve devrik yapılar
+    if (/^had\b(?!\s+(to|better)\b)[^,]{3,},/i.test(g)) {
+      return { baslik: 'Devrik Koşul (Type 3)', metin: 'Cümle "Had ..." ile başlıyor: bu "If ... had + V3" yapısının devrik halidir. Ana cümlede geçmişe dönük sonuç (would / could / might have + V3) ara.' };
+    }
+    if (/^were\b[^,]{3,},/i.test(g)) {
+      return { baslik: 'Devrik Koşul (Type 2)', metin: 'Cümle "Were ..." ile başlıyor: bu "If ... were" yapısının devrik halidir. Ana cümlede "would / could + V1" uyumuna bak.' };
+    }
+    if (/^should\b[^,]{3,},/i.test(g)) {
+      return { baslik: 'Devrik Koşul (Type 1)', metin: 'Cümle başındaki "Should ..." = "If ... should" (olur da ... olursa). Ana cümlede will, emir kipi ya da geniş zaman ara.' };
+    }
+    if (/^_{2,}/.test(g) && sikSay(s, /^(had|were|should)\b/) >= 2) {
+      return { baslik: 'Devrik Koşul', metin: 'Şıklar "Had / Were / Should" ile başlıyor: devrik koşul. Ana cümleye bak: "would have + V3" ise Had, "would + V1" ise Were, "will / emir" ise Should gelir.' };
+    }
+    if (sikSay(s, /^(no sooner|hardly|scarcely|barely|not until|only|seldom|rarely|never|little|under no|on no|not once)\b/) >= 2) {
+      return { baslik: 'Olumsuz Zarf + Devrik Yapı', metin: 'Eşleri hatırla: "No sooner ... than", "Hardly / Scarcely ... when", "Not until ... (devrik ana cümle)". Cümledeki "than / when" kelimesi doğru zarfı gösterir.' };
+    }
+    if (/^(not until|only (after|when|if|by|then|once)|hardly|scarcely|no sooner|seldom|rarely|never|little|under no|on no|not once|so \w+|such)\b/i.test(g)
+      || /\b(no sooner|hardly|scarcely)\b[^,]*_{2,}/i.test(g)) {
+      return { baslik: 'Devrik Yapı (Inversion)', metin: 'Cümle olumsuz/vurgulu bir ifadeyle başlıyor; bu yüzden yardımcı fiil özneden ÖNCE gelir (soru sırası gibi). "yardımcı fiil + özne" sırasındaki şıkkı ara.' };
     }
 
-    // 2. İkili bağlaçlar & özne-fiil uyumu
-    if (/\bneither\b/i.test(soru) && /\bnor\b/i.test(soru)) {
-      return {
-        baslik: 'Neither ... nor Uyumu',
-        metin: '"Neither ... nor" yapısında fiil, "nor" kelimesinden hemen sonra gelen özneye göre tekil ya da çoğul çekilir. İkinci özneyi kontrol et.',
-      };
+    // 2. Kalıplar
+    if (/\b(essential|vital|crucial|important|necessary|imperative) that\b|\b(insist(ed|s)?|recommend(ed|s)?|suggest(ed|s)?|demand(ed|s)?|require[ds]?|propose[ds]?|request(ed|s)?) that\b/i.test(g)) {
+      return { baslik: 'Dilek Kipi (Subjunctive)', metin: '"It is essential that / recommend that" yapısından sonra fiil YALIN gelir (özne tekil olsa da -s almaz); edilgende "be + V3".' };
     }
-    if (/\beither\b.+\bor\b|____.+\bor\b/i.test(soru) && (/\beither\b/i.test(tumSik) || /\beither\b/i.test(low))) {
-      return {
-        baslik: 'Either ... or Kalıbı',
-        metin: 'Cümlede "... or ..." eşleşmesi var. İkili bağlaç olarak "either ... or" uyumunu ve fiilin "or" sonrasındaki özneye göre çekimini kontrol et.',
-      };
+    if (/\b(it'?s|it is) (high |about )?time\b/i.test(g)) {
+      return { baslik: "It's (high) time", metin: '"It\'s (high) time + özne" kalıbından sonra geçmiş zaman (V2) gelir ama anlam şimdiki zamandır: "artık ... vakti geldi".' };
     }
-    if (/\bnot only\b/i.test(soru) || /\bbut also\b/i.test(soru)) {
-      return {
-        baslik: 'Not only ... but also',
-        metin: '"Not only ... but also" yapısında iki taraf dilbilgisi olarak paralel olmalı. Fiil çekimi "but also" sonrasındaki özneye uyar.',
-      };
+    if (/\b(wish|if only|would rather|'d rather)\b/i.test(g)) {
+      return { baslik: 'Dilek / Tercih Kalıbı', metin: '"wish / if only / would rather + özne": şimdiki durum için V2 (were), geçmiş pişmanlık için had + V3 kullanılır.' };
     }
-    if (/\bthe\s+(more|less|\w+er)\b/i.test(soru) && /,\s*___/i.test(soru)) {
-      return {
-        baslik: 'Çift Karşılaştırma',
-        metin: 'Cümle "The more / -er ..." ile başlamış. Virgülden sonra da "the + comparative" (ne kadar ..., o kadar ...) kalıbı gelmelidir.',
-      };
+    if (/\b(is|are|was|were) (said|thought|believed|known|reported|expected|considered|alleged|supposed|claimed)\s+_{2,}/i.test(g)) {
+      return { baslik: 'Edilgen Haber Kalıbı', metin: '"is said / is thought + to ..." kalıbı: olay şimdiyle aynı zamandaysa "to + V1", daha önce olduysa "to have + V3" gelir. Cümledeki zaman ifadesine bak.' };
+    }
+    if (/\b(have|has|had|get|gets|got|having|getting)\s+(the|a|an|my|his|her|their|its|our|your|this|these|those|some|it|them|him|everything|something)\b[\w\s'-]{0,40}?\s+_{2,}/i.test(g)
+      && !/\b(been|being|be|not|already|just|never|also|still|recently|always|ever)\s+_{2,}/i.test(g)
+      && fiilBicimleri(siklar) && sikSay(s, /\b\w+(ed|en|wn|lt|ne|ut)$/) >= 1) {
+      return { baslik: 'Ettirgen Yapı (Causative)', metin: '"have / get + nesne + ___": işi nesne kendisi yapmıyor, ona yaptırılıyor. Bu durumda boşluğa fiilin 3. hali (V3) gelir.' };
+    }
+    if (/\b(look(ing|ed)? forward to|(be|been|is|are|was|were|get|got|getting) used to|object to|accustomed to|in addition to|when it comes to)\s+_{2,}/i.test(g)) {
+      return { baslik: 'to + V-ing', metin: 'Buradaki "to" bir edattır, mastar değildir ("look forward to, get used to"). Edattan sonra fiil -ing alır.' };
+    }
+    if (/\b(enjoy|avoid|finish|mind|consider|keep|deny|risk|admit|practi[cs]e|imagine|miss|postpone|can't help|cannot help)(s|es|ed|d|ing)?\s+_{2,}|\bsp[ae]n[dt]s?\s+\w+\s+\w+\s+_{2,}/i.test(g)
+      && sikSay(s, /^\w+ing\b/) >= 1 && sikSay(s, /^(to\s+)?\w+\b/) >= 3 && fiilBicimleri(siklar)) {
+      return { baslik: 'Fiil + V-ing', metin: '"enjoy, avoid, finish, keep, mind, spend time" gibi fiillerden sonra ikinci fiil -ing alır.' };
+    }
+    if (/(?<!\bto )\b(decide|want|hope|plan|agree|refuse|manage|afford|offer|promise|seem|tend|fail|learn|expect|would like|need|intend|attempt)(s|es|ed|d|ing)?\s+_{2,}/i.test(g)
+      && sikSay(s, /^to\s+\w+$/) >= 1 && fiilBicimleri(siklar)) {
+      return { baslik: 'Fiil + to V1', metin: '"decide, want, hope, plan, manage, refuse" gibi fiillerden sonra ikinci fiil "to + V1" ile gelir.' };
+    }
+    if (/\b(stop|stopped|remember|remembered|forget|forgot|try|tried|regret|regretted)\s+_{2,}/i.test(g) && sikSay(s, /^to\b/) >= 1 && sikSay(s, /ing\b/) >= 1) {
+      return { baslik: 'Anlamı Değişen Fiil', metin: '"stop / remember / forget / try + -ing" ile "+ to V1" farklı anlam verir. "stop doing" = yapmayı bırakmak, "stop to do" = yapmak için durmak.' };
     }
 
-    // 3. Zaman (Tense) ipuçları
-    if (/\bby the time\b/i.test(soru)) {
-      const gecmis = /\b(opened|arrived|reached|finished|started|began|ended|came|left|was|were|had|completed|launched|published|built|graduated|\d{4})\b/i.test(soru)
-        && !/\b(next|will|tomorrow|announces|arrives|finishes|202[7-9]|203\d)\b/i.test(soru);
-      if (gecmis) {
-        return {
-          baslik: 'By the time + Geçmiş',
-          metin: '"By the time" ile geçmiş zaman (V2) birlikte kullanılmış. O andan daha önce tamamlanmış eylemi gösteren Past Perfect (had + V3) yapısını ara.',
-        };
+    // 3. Koşul cümleleri
+    if (ZAMAN_YANCUMLE.test(bolum) && /\bif\b/i.test(bolum)) {
+      if (/\bwould (have|not have|n't have)\b|\bcould have\b|\bmight have\b/i.test(g)) {
+        return { baslik: 'Koşul (Type 3)', metin: 'Ana cümlede "would have + V3" var: koşul kısmına "had + V3" (Past Perfect) gelir.' };
       }
-      return {
-        baslik: 'By the time + Gelecek',
-        metin: 'Cümledeki "By the time" gelecekteki bir zamana işaret ediyor. O ana kadar bitmiş ya da sürüyor olacak Future Perfect (will have + V3 / been V-ing) yapısını seç.',
-      };
+      if (/\bwould\b|\bcould\b|\bmight\b/i.test(g)) {
+        return { baslik: 'Koşul (Type 2)', metin: 'Ana cümlede "would + V1" var: koşul kısmı gerçek dışı şimdiyi anlatır, buraya V2 (be için "were") gelir.' };
+      }
+      return { baslik: 'Koşul (Type 1)', metin: 'Ana cümlede will / emir / geniş zaman var: "if" kısmına Present Simple gelir; if\'li kısımda "will" kullanılmaz.' };
     }
-    if (/\b(over the next|in the next|by next|next (week|month|year|semester|decade)|tomorrow)\b/i.test(soru)) {
-      return {
-        baslik: 'Gelecek Dönem (Future)',
-        metin: 'Cümledeki gelecek zaman ifadesi, önümüzdeki dönemin sonuna kadar tamamlanacak bir eylemi gösterir. Geçmiş zaman şıklarını eleyip Future / Future Perfect yapısına bak.',
-      };
+    const anaCumle = g.includes(',') ? g.slice(g.indexOf(',') + 1) : bolum;
+    if (/^(but for|without)\b[^,]{3,},/i.test(g)) {
+      return /\b(ago|yesterday|last|then|in (1[5-9]\d\d|20[0-2]\d))\b/i.test(anaCumle)
+        ? { baslik: 'But for (Gerçek Dışı Geçmiş)', metin: '"But for / Without ..." = "If it hadn\'t been for ...". Ana cümlede geçmiş zaman ifadesi var: "would / could have + V3" gelir.' }
+        : { baslik: 'But for (Gerçek Dışı)', metin: '"But for / Without ..." = "If it weren\'t for ...": gerçekte olmayan bir durum anlatılır. Şimdi için "would + V1", geçmiş için "would have + V3".' };
     }
-    if (/\b(every\s+\w+|always|usually|often|regularly|annually|each\s+(year|day|week|semester))\b/i.test(soru)) {
-      return {
-        baslik: 'Geniş Zaman (Simple Present)',
-        metin: 'Cümlede düzenli/tekrarlanan bir zaman zarfı ("every / always / usually") var. Geniş zaman kullan ve özne tekilse fiilde "-s" takısını kontrol et.',
-      };
+    if (/\bif\b[^,]*\bhad(n't| not)?\s+(been|\w+(ed|en|wn|lt|ne|ght|ut|ung|uck))\b/i.test(g) && !/\bif\b/i.test(bolum) && /\b(today|now|still|currently|at the moment|any more|anymore)\b/i.test(anaCumle)) {
+      return { baslik: 'Karma Koşul', metin: 'Şart geçmişte (had + V3) ama sonuç bugüne ait (today / now): ana cümleye "would / could + V1" gelir.' };
     }
-    if (/\b(already)\b/i.test(soru) && /\b(when|before|arrived|reached|came|started|entered)\b/i.test(soru)) {
-      return {
-        baslik: 'Öncelik Sırası (already)',
-        metin: 'Geçmişteki bir olay gerçekleştiğinde diğerinin "already" (çoktan) bitmiş olduğunu anlatıyor. Daha önce olan eylem için Past Perfect (had + V3) yapısına bak.',
-      };
+    if (/\bif\b[^,]*\bhad(n't| not)?\s+(been|\w+(ed|en|wn|lt|ne|ght|ut|ung|uck))\b/i.test(g) && !/\bif\b/i.test(bolum)) {
+      return { baslik: 'Koşul (Type 3)', metin: 'Koşul kısmında "had + V3" var: ana cümleye geçmişe dönük sonuç "would / could / might have + V3" gelir.' };
     }
-    if (/\b(for\s+(over\s+|more than\s+)?(\d+|two|three|four|five|several|many|centuries|decades|years|months|weeks|days|hours)|since\s+\w+)\b/i.test(soru)) {
-      return {
-        baslik: 'Süreç İpucu (for / since)',
-        metin: 'Cümledeki "for / since" belirli bir zaman aralığını vurgular. Perfect zaman (have/has/had + V3) ara; özne işten etkileniyorsa edilgen (been + V3) olmasına dikkat et.',
-      };
+    if (/\bif\b[^,]*\b(were|was|\w+ed)\b/i.test(g) && !/\bif\b/i.test(bolum)) {
+      if (!/\bhad\b/i.test(g)) {
+        return { baslik: 'Koşul (Type 2)', metin: 'Koşul kısmında V2 / were var (gerçek dışı şimdi): ana cümleye "would / could + V1" gelir.' };
+      }
     }
-    if (/\b(yesterday|ago|last\s+(week|month|year|night)|in\s+(19\d\d|20[01]\d))\b/i.test(soru)) {
-      return {
-        baslik: 'Geçmiş Zaman (Simple Past)',
-        metin: 'Cümlede bitmiş, net bir geçmiş zaman ifadesi var. "have/has" içeren Present Perfect şıklarını eleyip doğrudan geçmiş zaman (V2 / was-were) yapılarına bak.',
-      };
+    if (ZAMAN_YANCUMLE.test(bolum) && GELECEK.test(g)) {
+      return { baslik: 'Zaman Yan Cümlesi', metin: '"when, as soon as, before, until, once" ile başlayan yan cümlede gelecek anlamı Present Simple ile verilir; burada "will" kullanılmaz.' };
     }
 
-    // 4. Koşul, dilek, ettirgen, isim cümleciği
-    if (/\b(if|unless|provided that|as long as)\b/i.test(soru)) {
-      return {
-        baslik: 'Koşul Cümlesi (Conditional)',
-        metin: 'Koşul kısmındaki zamanla ana cümleyi eşleştir: V1 ↔ will, V2 ↔ would, had + V3 ↔ would have + V3. Zaman uyumu bozulan şıkları hemen ele.',
-      };
-    }
-    if (/\b(wish|if only|would rather)\b/i.test(soru)) {
-      return {
-        baslik: 'Dilek / Tercih Kalıbı',
-        metin: '"wish / if only / would rather" yapılarında şimdiki zaman için bir derece geçmiş (V2 / were), geçmiş pişmanlık için Past Perfect (had + V3) kullanılır.',
-      };
-    }
-    if (/\b(had|have|has|got|get)\s+(the|a|an|my|his|her|their|its)\s+\w+\s+___/i.test(soru)) {
-      return {
-        baslik: 'Ettirgen Yapı (Causative)',
-        metin: '"have / get + nesne" kalıbında iş nesneye yaptırılıyorsa boşluğa fiilin 3. hali (V3) gelir.',
-      };
-    }
-    if (/\b(decided|know|wonder|asked|explain|unsure|unclear|determine)\s+___/i.test(soru)) {
-      return {
-        baslik: 'İsim Cümleciği (Noun Clause)',
-        metin: 'Fiilden sonra gelen cümlecikte soru sırası değil düz cümle sırası (özne + fiil) kullanılır. "whether / if / that / what" anlam farkına dikkat et.',
-      };
-    }
-    if (/\b(whereas|although|even though|though)\b/i.test(soru)) {
-      return {
-        baslik: 'Zıtlık Bağlacı',
-        metin: 'Cümlede zıtlık bağlacı var; iki yargı anlamca birbirine karşıt olmalı. Özne–fiil yapısının tam bir cümle kurduğundan emin ol.',
-      };
-    }
-    if (/\b(despite|in spite of)\b/i.test(soru)) {
-      return {
-        baslik: 'Despite / In spite of',
-        metin: '"Despite / In spite of" arkasından tam cümle değil, isim öbeği veya V-ing (ya da "the fact that + cümle") alır.',
-      };
+    // 4. Zaman ifadeleri
+    if (/\bby the time\b/i.test(g)) {
+      const zaman = (g.match(/by the time\b([^,]*)/i) || [])[1] || '';
+      const gelecek = /\b(is|are|am|has|have|does|do)\b/i.test(zaman) || GELECEK.test(g) || (!GECMIS_FIIL.test(zaman) && /\b\w+s\b/.test(zaman));
+      return gelecek
+        ? { baslik: 'By the time + Gelecek', metin: '"By the time" gelecekteki bir ana işaret ediyor. O ana kadar bitmiş olacak eylem için Future Perfect (will have + V3 / will have been V-ing) yapısını seç.' }
+        : { baslik: 'By the time + Geçmiş', metin: '"By the time" geçmiş zamanla (V2) kullanılmış. O andan DAHA ÖNCE tamamlanmış eylem için Past Perfect (had + V3) ara.' };
     }
 
-    // 5. Şıklara bakarak yapı tespiti
-    const baglacSay = sikLow.filter((s) => /^(however|therefore|consequently|nevertheless|whereas|conversely|moreover|furthermore|similarly|for instance|although|unless|despite|because|while|meanwhile|instead|thus|hence)\b/.test(s)).length;
-    if (baglacSay >= 2) {
-      return {
-        baslik: 'Bağlaç Seçimi',
-        metin: 'Şıkların çoğu bağlaç! Önce iki yargı arasında neden–sonuç mu, zıtlık mı, yoksa ekleme/örnek mi var belirle; zıt yönlü bağlaçları hemen ele.',
-      };
+    // 5. İkili bağlaçlar ve karşılaştırma
+    if (/\bneither\b/i.test(g) && /\bnor\b/i.test(g)) {
+      return { baslik: 'Neither ... nor Uyumu', metin: '"Neither ... nor" yapısında fiil, "nor" kelimesinden sonra gelen (yakındaki) özneye göre tekil ya da çoğul çekilir.' };
     }
-    const ilgiSay = sikLow.filter((s) => /^(who|which|that|whose|where|whom|what|in which|by which)$/.test(s)).length;
-    if (ilgiSay >= 2) {
-      return {
-        baslik: 'İlgi Zamiri (Relative Clause)',
-        metin: 'Boşluktan hemen önceki isme bak: insan için "who", nesne/kavram için "which", yer için "where", sahiplik için "whose" gelir. Virgül varsa "that" elenir.',
-      };
+    if (/\beither\b/i.test(g) && /\bor\b/i.test(g)) {
+      return { baslik: 'Either ... or Uyumu', metin: '"Either ... or" yapısında fiil, "or" kelimesinden sonra gelen özneye göre çekilir.' };
     }
-    const edatSay = sikLow.filter((s) => /^(in|on|at|to|for|from|with|by|of|into|over|under|between|among|about|against|through)$/.test(s)).length;
-    if (edatSay >= 2) {
-      return {
-        baslik: 'Edat (Preposition)',
-        metin: 'Boşluktan önceki fiil/sıfatın eşdizimine veya zaman/yer kuralına bak (saatlerde "at", günlerde "on", ay/yıl ve kapalı alanlarda "in").',
-      };
+    if (/\bnot only\b/i.test(g) || sikSay(s, /^but (also|\w+ also)\b/) >= 1) {
+      return { baslik: 'Not only ... but also', metin: '"Not only" cümle başındaysa ardından devrik yapı gelir; eşi "but (...) also" kalıbıdır. İki taraf dilbilgisi olarak paralel olmalı.' };
     }
-    const modalSay = sikLow.filter((s) => /^(must|should|might|may|could|can't|cannot|have to|needn't|ought to|would)\b/.test(s)).length;
-    if (modalSay >= 2) {
-      return {
-        baslik: 'Kip (Modal) Seçimi',
-        metin: 'Cümlenin tonuna bak: zorunluluk (must/have to), olasılık (might/could), tavsiye (should) ya da geçmiş çıkarım (must/can\'t have V3) farkına göre ele.',
-      };
+    if (/^the\s+(more|less|fewer|\w+er)\b/i.test(g) && /,/.test(g)) {
+      return { baslik: 'Çift Karşılaştırma', metin: '"The + -er / more ..., the + -er / more ..." (ne kadar ..., o kadar ...) kalıbı: virgülden sonra da "the + comparative" gelmeli.' };
     }
-    const belirleyiciSay = sikLow.filter((s) => /^(this|that|these|those|much|many|few|a few|little|a little|some|any|each|every|several|most)$/.test(s)).length;
-    if (belirleyiciSay >= 2) {
-      return {
-        baslik: 'Belirleyici / Miktar',
-        metin: 'Boşluktan hemen sonraki isme bak: tekil mi çoğul mu, sayılabilir mi sayılamaz mı? Uymayan şıkları anında eleyebilirsin.',
-      };
+    if (sikSay(s, /\b(more|most|less|least|\w+er than|\w+est|as \w+ as)\b/) >= 2) {
+      return { baslik: 'Karşılaştırma', metin: '"than" varsa comparative (-er / more), "the ... of / in" varsa superlative (-est / most), "as ... as" varsa sıfatın yalın hali gelir.' };
     }
-    const pasifSay = sikLow.filter((s) => /\b(is|are|was|were|been|be)\s+\w+(ed|en|t)\b/.test(s)).length;
-    if (pasifSay >= 1 && pasifSay < sikLow.length && sikLow.length >= 3) {
-      return {
-        baslik: 'Etken mi Edilgen mi?',
-        metin: 'Şıklarda etken ve edilgen (be + V3) yapılar karışık. Özne işi yapan mı, yoksa işten etkilenen mi? Boşluktan sonra nesne yoksa edilgen ağır basar.',
-      };
+
+    // 6. Şıklara bakarak yapı tespiti
+    if (ayniKok(siklar)) return { baslik: 'Kelime Türü', metin: kelimeTuruIpucu(g) };
+    if (sikSay(s, /^(however|therefore|consequently|nevertheless|nonetheless|whereas|conversely|moreover|furthermore|in addition|similarly|for (instance|example)|although|though|even though|even if|unless|despite|in spite of|because( of)?|due to|owing to|since|as|while|meanwhile|instead( of)?|thus|hence|so( that)?|in order to|in case|as if|as though|provided( that)?|as long as|otherwise|yet|but|and|or)$/) >= 2) {
+      return { baslik: 'Bağlaç Seçimi', metin: 'Şıklar bağlaç. Önce iki kısım arasındaki ilişkiyi belirle: zıtlık mı (although, however), sebep–sonuç mu (because, therefore), ekleme mi (moreover)? Sonra arkasından cümle mi (although) isim mi (despite) geldiğine bak.' };
     }
-    const fiilimsiSay = sikLow.filter((s) => /^(to\s+\w+|\w+ing)$/.test(s)).length;
-    if (fiilimsiSay >= 2) {
-      return {
-        baslik: 'Gerund / Infinitive',
-        metin: 'Boşluktan önceki fiil veya edata bak: edatlardan (in, of, for, without) sonra V-ing, amaç bildirirken veya sıfatlardan sonra "to + V1" gelir.',
-      };
+    if (sikSay(s, /^((\w+ )?of )?(who|whom|which|whose|that|where|when|why)$/) >= 2) {
+      const virgul = /,\s*_{2,}/.test(g);
+      return { baslik: 'İlgi Zamiri (Relative Clause)', metin: `Boşluktan önceki isme bak: insan için who/whom, nesne/kavram için which, yer için where, sahiplik için whose.${virgul ? ' Boşluktan önce virgül var: "that" kullanılamaz.' : ''}` };
+    }
+    if (kisa && sikSay(s, /^(in|on|at|to|for|from|with|by|of|into|onto|over|under|between|among|about|against|through|during|within|without|towards?)$/) >= 2) {
+      return { baslik: 'Edat (Preposition)', metin: 'Boşluktan önceki fiil/sıfatın hangi edatla kullanıldığını (eşdizim) hatırla. Zamanda: saatlerde "at", günlerde "on", ay/yılda "in".' };
+    }
+    if (sikSay(s, /\b(must|should|might|may|could|can't|cannot|couldn't|needn't|have to|had to|ought to|would)\s+(have|not have)\b/) >= 2) {
+      return { baslik: 'Geçmişe Dair Kip', metin: 'Kesinlik derecesine bak: "must have V3" kesin çıkarım, "can\'t have V3" imkânsızlık, "might / could have V3" olasılık, "should have V3" yapılmamış bir şeye pişmanlık/eleştiri.' };
+    }
+    if (sikSay(s, /^(must|should|might|may|could|can|can't|cannot|needn't|need|have to|has to|had to|ought to|would|mustn't|don't have to)\b/) >= 2) {
+      return { baslik: 'Kip (Modal) Seçimi', metin: 'Cümlenin anlamına bak: zorunluluk (must / have to), gereksizlik (don\'t have to / needn\'t), yasak (mustn\'t), tavsiye (should), olasılık (may / might / could).' };
+    }
+    if (kisa && sikSay(s, /^(it|its|it's|them|they|their|theirs|him|he|his|her|hers|she|us|we|our|ours|me|i|my|mine|you|your|yours|themselves|itself|himself|herself|ourselves|myself|yourself)$/) >= 2) {
+      return { baslik: 'Zamir Seçimi', metin: 'Zamirin yerini tuttuğu ismi bul: tekil mi çoğul mu, insan mı nesne mi? Boşluk fiilden önce özne (they), fiilden sonra nesne (them), isimden önce iyelik (their) ister.' };
+    }
+    if (kisa && sikSay(s, /^(this|that|these|those|much|many|few|a few|little|a little|some|any|each|every|several|most|all|both|either|neither|no|none|another|other|others)$/) >= 2) {
+      return { baslik: 'Belirleyici / Miktar', metin: 'Boşluktan sonraki isme bak: tekil mi çoğul mu, sayılabilir mi sayılamaz mı? (many / few: sayılabilir, much / little: sayılamaz).' };
+    }
+    if (sikSay(s, /^(to\s+(have\s+)?\w+|\w+ing|having\s+\w+)$/) >= 2) {
+      return { baslik: 'Gerund / Infinitive', metin: 'Boşluktan önceki kelimeye bak: edatlardan (in, of, for, without) sonra V-ing, amaç bildirirken ve sıfatlardan sonra "to + V1" gelir.' };
+    }
+    const pasifSay = sikSay(s, /\b(is|are|was|were|be|been|being)\s+\w+(ed|en|wn|lt|ne|ut)\b/);
+    if (kisa && pasifSay >= 1 && pasifSay < s.length) {
+      return { baslik: 'Etken mi Edilgen mi?', metin: 'Şıklarda etken ve edilgen (be + V3) yapılar karışık. Özne işi yapıyor mu, yoksa iş özneye mi yapılıyor? Boşluktan sonra nesne yoksa edilgen ağır basar.' };
+    }
+
+    // 7. Boşluğun bulunduğu yan cümledeki zaman ifadeleri (cümle tamamlamada boşluk zaten
+    //    ayrı bir yan cümledir; oradaki zarflar boşluğun zamanını göstermez)
+    if (tamamlama) return null;
+    if (/\balready\b/i.test(bolum) && /\b(when|before|by)\b/i.test(g)) {
+      return { baslik: 'Öncelik Sırası (already)', metin: 'Geçmişteki bir olay olduğunda diğeri "already" (çoktan) bitmişti: önce olan eylem için Past Perfect (had + V3) ara.' };
+    }
+    if (/\b(for\s+(over\s+|more than\s+|almost\s+|nearly\s+|about\s+)?(\d+|two|three|four|five|six|ten|several|many|a few|the (past|last))\s+\w+|since\s+(\d{4}|last|then|childhood|january|february|march|april|may|june|july|august|september|october|november|december|monday|the (age|start|beginning))|so far|up to now|until now|recently|lately|ever since)\b/i.test(bolum)) {
+      return { baslik: 'Süreç İpucu (for / since)', metin: 'Boşluğun bulunduğu cümlede "for + süre / since + başlangıç" var: bir ana kadar süren durum için Perfect zaman (have / has / had + V3 ya da been + V-ing) ara. Olay geçmişte tamamen bitmişse Simple Past da olabilir; diğer cümlelere bak.' };
+    }
+    if (/\b(yesterday|ago|last\s+(week|month|year|night|summer|winter|semester|term)|in\s+(1[5-9]\d\d|20[0-2]\d))\b/i.test(bolum)) {
+      return { baslik: 'Geçmiş Zaman (Simple Past)', metin: 'Boşluğun bulunduğu cümlede bitmiş, belirli bir geçmiş zaman ifadesi var ("ago, yesterday, last ..."). Present Perfect yerine Simple Past (V2) kullanılır.' };
+    }
+    if (/\b(tomorrow|next\s+\w+|in the coming|over the next|in (two|three|a few|\d+) (days|weeks|months|years))\b/i.test(bolum.replace(/\bnext (to|door)\b/gi, ''))) {
+      return { baslik: 'Gelecek Zaman', metin: 'Boşluğun bulunduğu cümlede gelecek zaman ifadesi var. Geçmiş zaman şıklarını ele; will / be going to ya da planlanmışsa Present Continuous ara.' };
+    }
+    if (/\b(every\s+(day|week|month|year|morning|evening|night|summer|semester|\w+day)|always|usually|often|normally|generally|regularly|rarely|never|sometimes|each\s+(year|day|week|semester))\b/i.test(bolum)) {
+      return { baslik: 'Geniş Zaman (Simple Present)', metin: 'Boşluğun bulunduğu cümlede alışkanlık/tekrar zarfı var ("every, always, usually"). Geniş zaman kullan; özne tekilse fiilde "-s" takısını kontrol et.' };
+    }
+    if (/\b(now|right now|at the moment|currently|at present|look!|listen!)\b/i.test(bolum) && sikSay(s, /\w+ing\b/) >= 1 && fiilBicimleri(siklar)) {
+      return { baslik: 'Şimdiki Zaman', metin: 'Boşluğun bulunduğu cümlede "now / at the moment" var: şu anda süren eylem için Present Continuous (am / is / are + V-ing) ara.' };
+    }
+    if (/\b(although|even though|though|whereas)\b/i.test(g)) {
+      return { baslik: 'Zıtlık Bağlacı', metin: 'Cümlede zıtlık bağlacı var; iki yargı anlamca birbirine karşıt olmalı. Zıtlığı bozan ya da aynı yönde devam eden şıkları ele.' };
+    }
+    if (/\b(despite|in spite of)\b/i.test(g)) {
+      return { baslik: 'Despite / In spite of', metin: '"Despite / In spite of" arkasından tam cümle değil, isim öbeği ya da V-ing gelir (ya da "the fact that + cümle").' };
     }
     return null;
   }
 
+  // ---- Cümle Tamamlama ----
+  function tamamlamaAnaliz(soru, siklar) {
+    const g = govdeAyikla(soru);
+    const basta = /^_{2,}/.test(g);
+    if (/^(although|even though|though|despite|in spite of|while|whereas|much as|however \w+|no matter)\b|^\w+ as \w+ (is|was|are|were|seems?|seemed|may|might)\b/i.test(g)) {
+      return { baslik: 'Tamamlama · Zıtlık', metin: 'Verilen kısım zıtlık bildiriyor: boşluğa beklenenin TERSİNİ söyleyen ana cümle gelir. İlk kısımla aynı yönde devam eden ya da "so / because" ile bağlanan şıkları ele.' };
+    }
+    if (/^(because|since|as|due to|owing to|given (that)?|now that|seeing that)\b/i.test(g)) {
+      return { baslik: 'Tamamlama · Sebep–Sonuç', metin: 'Verilen kısım bir sebep bildiriyor: boşluğa bu sebebin mantıklı SONUCU gelir. Sebeple çelişen ya da konuyu değiştiren şıkları ele.' };
+    }
+    if (/^(had|were|should)\b[^,]{3,},/i.test(g) || /^(if|unless|provided|as long as|only if|in case)\b/i.test(g)) {
+      return grammarAnaliz(soru, siklar, true) || { baslik: 'Tamamlama · Koşul', metin: 'Koşul kısmının zamanına bak ve ana cümleyi buna göre seç: V1 → will, V2 / were → would, had + V3 → would have + V3.' };
+    }
+    if (/^(not until|only (after|when|if|by|then|once)|hardly|scarcely|no sooner|seldom|rarely|never|little|under no|on no|not once|so \w+|such)\b/i.test(g)) {
+      return { baslik: 'Tamamlama · Devrik Yapı', metin: 'Cümle olumsuz/vurgulu bir ifadeyle başlıyor: boşluktaki ana cümle devrik olmalı (yardımcı fiil + özne). "No sooner"ın eşi "than", "Hardly"nin eşi "when" olur.' };
+    }
+    if (/^not only\b/i.test(g)) {
+      return { baslik: 'Tamamlama · Not only', metin: '"Not only ..." ile başlayan cümle "but (...) also" ile tamamlanır.' };
+    }
+    if (/^the\s+(more|less|fewer|\w+er)\b/i.test(g)) {
+      return { baslik: 'Tamamlama · Çift Karşılaştırma', metin: '"The + -er ..., the + -er ..." kalıbı: boşluk da "the + comparative" ile başlamalı.' };
+    }
+    if (/\b(so|such)\b[^_]*_{2,}\s*\.?$/i.test(g) && !/\bso that\b/i.test(g)) {
+      return { baslik: 'Tamamlama · So / Such ... that', metin: 'Cümlede "so + sıfat / such + isim" var: boşluk "that + sonuç" ile başlamalı ve bu yoğunluğun mantıklı sonucunu vermeli.' };
+    }
+    if (/\btoo\b[^_]*_{2,}/i.test(g)) {
+      return { baslik: 'Tamamlama · Too ... to', metin: '"too + sıfat" olumsuz sonuç verir: boşluk "to + V1" (ya da "for ... to") ile ... yapılamayacağını söylemeli.' };
+    }
+    if (/,\s*_{2,}\s*,/.test(g)) {
+      return { baslik: 'Tamamlama · Virgüllü Ara Cümle', metin: 'Boşluk iki virgül arasında: isme ek bilgi veren ilgi cümlesi gelir (insan için who, nesne için which). Virgüllü yapıda "that" kullanılmaz.' };
+    }
+    const baglac = (g.match(/\b(because|so that|in order to|although|unless|if|when|while|since|until|before|after|as soon as|in case|as if|as though)\s+_{2,}/i) || [])[1];
+    if (baglac) {
+      return { baslik: 'Tamamlama · Bağlaçtan Sonra', metin: `Boşluk "${baglac}" bağlacından sonra geliyor: bu bağlacın kurduğu ilişkiye (zaman, sebep, amaç, koşul, zıtlık) uyan ve ana cümleyle zaman uyumu tutan şıkkı seç.` };
+    }
+    if (/,\s*_{2,}\s*\.?$/.test(g)) {
+      return { baslik: 'Tamamlama · Mantık Bağı', metin: 'Virgülden sonraki kısım ilk yarıyla mantıklı bir bağ kurmalı: sonuç (so), zıtlık (but), ek bilgi (and / which). Önce ilk yarıda ne anlatıldığını Türkçe özetle, sonra konuyu değiştiren şıkları ele.' };
+    }
+    if (basta) {
+      return { baslik: 'Tamamlama · Yan Cümle', metin: 'Boşluk cümlenin başında: verilen ana cümleyle anlamca bağ kuran yan cümleyi seç. Önce ilişkiyi belirle (zaman, sebep, zıtlık, koşul), sonra zaman uyumunu kontrol et.' };
+    }
+    return grammarAnaliz(soru, siklar, true) || {
+      baslik: 'Tamamlama · Zaman Uyumu',
+      metin: 'Verilen kısmın zamanına uy: geçmişte anlatılan bir cümle genellikle geçmiş zamanla tamamlanır. Konuyu değiştiren ya da yeni özne getiren şıkları ele.',
+    };
+  }
+
+  // ---- Kelime ----
   function vocabularyAnaliz(soru, siklar) {
-    const bosOncesi = soru.match(/([A-Za-z']+)\s+_{2,}/);
-    const bosSonrasi = soru.match(/_{2,}\s+([A-Za-z']+)/);
-    const once = bosOncesi ? bosOncesi[1].toLowerCase() : '';
-    const sonra = bosSonrasi ? bosSonrasi[1].toLowerCase() : '';
-    const edatlar = new Set(['to','of','with','from','for','in','on','at','about','into','over','against','by']);
+    const g = govdeAyikla(soru);
+    if (ayniKok(siklar)) return { baslik: 'Kelime Türü', metin: kelimeTuruIpucu(g) };
+    const once = ((g.match(/([A-Za-z']+)\s+_{2,}/) || [])[1] || '').toLowerCase();
+    const sonra = ((g.match(/_{2,}\s+([A-Za-z']+)/) || [])[1] || '').toLowerCase();
+    const edatlar = new Set(['to', 'of', 'with', 'from', 'for', 'in', 'on', 'at', 'about', 'into', 'over', 'against', 'by', 'up', 'out', 'off']);
 
     let turIpucu = '';
-    if (['have','has','had'].includes(once)) turIpucu = 'Boşluk "' + once + '" yardımcı fiilinden sonra geliyor; fiilin 3. hali (V3) gerekiyor. ';
-    else if (['very','more','most','quite','extremely','highly','is','are','was','were','remains','became','seems'].includes(once)) turIpucu = 'Boşlukta bir sıfat (adjective) aranıyor. ';
-    else if (['a','an','the','this','these','their','its','our'].includes(once)) turIpucu = 'Boşlukta isim veya sıfat + isim yapısı gerekiyor. ';
-    else if (['to','can','could','will','would','must','should','may','might'].includes(once)) turIpucu = 'Boşlukta yalın fiil (V1) aranıyor. ';
+    if (['have', 'has', 'had', 'been'].includes(once)) turIpucu = `Boşluk "${once}" yardımcı fiilinden sonra: fiilin 3. hali (V3) gerekiyor. `;
+    else if (['very', 'more', 'most', 'quite', 'extremely', 'highly', 'so', 'too', 'remains', 'became', 'seems', 'proved', 'remarkably'].includes(once)) turIpucu = 'Boşlukta bir sıfat aranıyor. ';
+    else if (['a', 'an', 'the', 'this', 'these', 'their', 'its', 'our', 'his', 'her', 'my', 'your'].includes(once)) turIpucu = 'Boşlukta isim (ya da isimden önce sıfat) gerekiyor. ';
+    else if (['to', 'can', 'could', 'will', 'would', 'must', 'should', 'may', 'might'].includes(once)) turIpucu = 'Boşlukta yalın fiil aranıyor. ';
 
     if (sonra && edatlar.has(sonra)) {
-      return {
-        baslik: 'Kelime · Edat Eşdizimi',
-        metin: `${turIpucu}Boşluktan hemen sonra "${sonra}" edatı geliyor; bu edatla birlikte kullanılan kelimeyi seç.`,
-      };
+      return { baslik: 'Kelime · Eşdizim', metin: `${turIpucu}Boşluktan hemen sonra "${sonra}" geliyor: bu kelimeyle birlikte kullanılan (eşdizimli) şıkkı seç.` };
     }
-    if (/\b(although|however|despite|but|yet|whereas|nevertheless)\b/i.test(soru)) {
-      return {
-        baslik: 'Kelime · Zıtlık İpucu',
-        metin: `${turIpucu}Cümlede zıtlık bağlacı var; boşluğa diğer taraftaki ifadenin karşıt yönünde anlam taşıyan kelime gelmelidir.`,
-      };
+    if (/\b(although|however|despite|but|yet|whereas|nevertheless|instead|rather than|unlike)\b/i.test(g)) {
+      return { baslik: 'Kelime · Zıtlık İpucu', metin: `${turIpucu}Cümlede zıtlık var: boşluğa diğer taraftaki ifadenin TERSİ anlamda bir kelime gelir.` };
+    }
+    if (/\b(because|so|therefore|as a result|since|due to|which means)\b/i.test(g)) {
+      return { baslik: 'Kelime · Sebep–Sonuç', metin: `${turIpucu}Cümlede sebep–sonuç bağı var: boşluktaki kelime diğer kısımla mantıklı bir neden ya da sonuç oluşturmalı.` };
+    }
+    const benzerYazim = siklar.filter((x) => /^[a-z-]+$/i.test(x)).map((x) => x.toLowerCase().slice(0, 2));
+    if (benzerYazim.length >= 3 && new Set(benzerYazim).size === 1) {
+      return { baslik: 'Kelime · Benzer Yazım', metin: `${turIpucu}Şıklar birbirine çok benziyor (aynı harflerle başlıyor). Her birini cümleye koyup anlamı kontrol et; yalnızca biri cümlenin konusuna uyar.` };
     }
     if (turIpucu) {
-      return {
-        baslik: 'Kelime (Vocabulary)',
-        metin: `${turIpucu}Cümlenin olumlu mu olumsuz mu aktığına bakıp anlamca zıt duran şıkları ele.`,
-      };
+      return { baslik: 'Kelime (Vocabulary)', metin: `${turIpucu}Cümlenin konusunu belirle, anlamca uymayan şıkları ele.` };
     }
-    return null;
+    return { baslik: 'Kelime (Vocabulary)', metin: 'Önce cümlenin ne anlattığını Türkçe özetle, sonra boşluğa Türkçe bir kelime koy. O anlamı karşılayan şıkkı seç; yazımı benzer ama anlamı farklı şıklara dikkat et.' };
   }
 
+  // ---- Yakın Anlam (Restatement) ----
   function restatementAnaliz(soru) {
-    if (/\bnot until\b/i.test(soru)) {
-      return {
-        baslik: 'Restatement · Not until',
-        metin: '"Not until ..." yapısı bir olayın ancak belirli şart/zaman tamamlandıktan SONRA gerçekleştiğini anlatır. "only after" anlamındaki şıkkı ara.',
-      };
+    const g = govdeAyikla(soru);
+    const r = (baslik, metin) => ({ baslik: 'Restatement · ' + baslik, metin });
+    if (/\?["”]\s*,?\s*(\w+\s+){1,3}(asked|wondered|wanted to know|inquired)\b|\b(asked|wondered)\b[^"“]*["“][^"”]+\?/i.test(g)) {
+      return r('Dolaylı Soru', 'Tırnaklı bir soru dolaylı anlatıma çevriliyor: evet/hayır sorusunda "if / whether", zamanlar bir derece geçmişe kayar (has done → had done) ve soru sırası düz cümle sırasına döner.');
     }
-    if (/\b(although|even though|though|despite|in spite of)\b/i.test(soru)) {
-      return {
-        baslik: 'Restatement · Zıtlık',
-        metin: 'Cümledeki zıtlık yapısının ("although / despite") iki tarafını koruyan şıkkı ara. Neden–sonuç ilişkisine dönüştüren veya anlamı ters çeviren şıkları ele.',
-      };
+    if (/[.!,]["”]\s*,?\s*(\w+\s+){1,3}(said|told|asked|explained|replied|warned|advised|suggested|promised|insisted)\b|\b(said|told \w+|asked \w+),?\s*["“]/i.test(g)) {
+      return r('Dolaylı Anlatım', 'Tırnaklı söz aktarılıyor: zaman bir derece geçmişe kayar, "I / you / here / tomorrow" gibi ifadeler değişir. Emir ve ricalar "told / asked + to V1" olur.');
     }
-    if (/\bunless\b/i.test(soru)) {
-      return {
-        baslik: 'Restatement · Unless',
-        metin: '"Unless" = "If ... not" (... olmazsa / ... -medikçe) demektir. Olumlu–olumsuz yönünü karıştırmadan eşdeğer koşul şıkkını bul.',
-      };
+    if (/^(people|they|experts|scientists|many|some)\s+(say|said|believe|believed|think|thought|report|reported|claim|claimed|know|knew|expect)\b|\bit is (said|believed|thought|reported|claimed|known|widely believed)\b/i.test(g)) {
+      return r('Edilgen Haber', '"People say that ..." = "... is said to ...". Olay söyleme anıyla aynı zamandaysa "to + V1", daha önceyse "to have + V3" olur.');
     }
-    if (/\btoo\s+\w+\s+to\b/i.test(soru)) {
-      return {
-        baslik: 'Restatement · Too ... to',
-        metin: '"Too + sıfat + to" olumsuz sonuç bildirir ("... yapamayacak kadar ..."). Eşdeğeri "so ... that ... cannot" veya "not ... enough to" kalıbıdır.',
-      };
+    if (/^(not until|only (after|when|if|by|then|once)|hardly|scarcely|no sooner|seldom|rarely|never|little|under no|on no|not once|so \w+ (was|were|is|are|did))\b/i.test(g)) {
+      return r('Devrik Yapı', 'Devrik cümlenin düz halini kur: "Not until X did Y" = "Y ancak X\'ten sonra oldu", "Hardly ... when" = "... olur olmaz". Olayların sırasını değiştiren şıkları ele.');
     }
-    if (/\b(must have|can't have|cannot have|should have|could have|might have)\b/i.test(soru)) {
-      return {
-        baslik: 'Restatement · Geçmiş Kip',
-        metin: 'Kesinlik derecesine dikkat et: "must have" güçlü çıkarım, "might/could have" olasılık, "should have" yapılmamış tavsiye/pişmanlıktır.',
-      };
+    if (/\b(as soon as|the moment|immediately after)\b/i.test(g)) {
+      return r('Hemen Ardından', '"As soon as / The moment" = "Hardly / No sooner had ... (when / than)". Olayların sırasını ve zaman uyumunu koruyan şıkkı ara.');
     }
-    if (/\b(hardly|scarcely|no sooner)\b/i.test(soru)) {
-      return {
-        baslik: 'Restatement · Hemen Ardından',
-        metin: '"Hardly / No sooner" bir olay biter bitmez diğerinin başladığını anlatır. "As soon as / immediately after" anlamındaki şıkkı ara.',
-      };
+    if (/\bnot until\b|\b(didn't|did not|wasn't|weren't)\b[^.]*\buntil\b/i.test(g)) {
+      return r('Not until', '"... until X olmadı" = "Ancak X\'ten sonra oldu" = "Only when / Not until X did ...". Olayın gerçekleşme anını kaydırmayan şıkkı seç.');
     }
-    if (/\b(as long as|provided that|only if)\b/i.test(soru)) {
-      return {
-        baslik: 'Restatement · Koşul',
-        metin: 'Cümledeki şart–sonuç yönünü tersine çevirmeyen şıkkı bul. "Sadece ... olursa" vurgusunu kaybeden genel şıkları ele.',
-      };
+    if (/\b(wish|regret|it'?s a pity|if only|it was a mistake to|shame)\b/i.test(g)) {
+      return r('Pişmanlık / Dilek', 'Geçmişe pişmanlık "wish / if only + had V3" ya da "should (not) have V3" ile anlatılır. Olumlu–olumsuz yönü ters çevirmeye dikkat et.');
+    }
+    if (/\b(didn't|did not|wasn't|weren't|couldn't|hadn't)\b[^.]*\b(so|therefore|because|as a result)\b|\b(so|because)\b[^.]*\b(didn't|did not|wasn't|weren't|couldn't|lost|missed|failed)\b/i.test(g)) {
+      return r('Gerçek Dışı Koşul', 'Gerçekte olmuş bir olay koşula çevriliyor: olumlu/olumsuz yön TERSİNE döner. Geçmiş için "If ... had (not) + V3, ... would (not) have + V3".');
+    }
+    if (/\bunless\b/i.test(g)) {
+      return r('Unless', '"Unless" = "If ... not". Olumlu–olumsuz yönü karıştırmadan aynı şartı veren şıkkı bul.');
+    }
+    if (/\b(as long as|provided that|only if|on condition that)\b|\bif\b/i.test(g)) {
+      return r('Koşul', 'Şart–sonuç yönünü koru: hangisi şart, hangisi sonuç? Şartı sonuçla yer değiştiren ya da "sadece ... olursa" vurgusunu kaybeden şıkları ele.');
+    }
+    if (/\btoo\s+\w+\s+(for|to)\b|\b(not|isn't|wasn't|aren't|weren't)\s+\w+\s+enough\b|\benough\b/i.test(g)) {
+      return r('Too / Enough', '"too + sıfat" = "not + zıt sıfat + enough" (too short = not long enough). Sıfatı ve olumsuzluğu birlikte çevir.');
+    }
+    if (/\bso\s+\w+\s+that\b|\bsuch\s+(a|an)?\s*\w+[\w\s]*\bthat\b/i.test(g)) {
+      return r('So / Such ... that', '"so + sıfat + that" = "such + (a) + sıfat + isim + that" = "So + sıfat + was ... that" (devrik). Sonucu koruyan şıkkı seç.');
+    }
+    if (/\b(it'?s|it is|it was) (possible|likely|probable|certain|clear|obvious|impossible)\b|\b(perhaps|maybe|probably|i'?m sure|surely|no doubt)\b/i.test(g)) {
+      return r('Olasılık / Çıkarım', 'Kesinlik derecesini koru: "possible / maybe" = may / might (have), "certain / I\'m sure" = must (have), "impossible" = can\'t (have). Geçmiş için "have + V3".');
+    }
+    if (/\b(never|n't ever)\b[^.]*\bsuch\b|\bthe (most|best|worst|least|\w+est)\b|\b\w+er than\b|\bas \w+ as\b/i.test(g)) {
+      return r('Karşılaştırma', '"I\'ve never seen such a ... " = "This is the most ... I\'ve ever seen". Karşılaştırmanın yönünü (daha çok / daha az) ters çevirmeyen şıkkı seç.');
+    }
+    if (/\b(has|have|had|is|are|was|were)\s+(being|been)\b|\bby\s+(a|an|the)\s+\w+/i.test(g) || /^(someone|somebody|they|people|engineers|the \w+)\s+\w+(ed|s)\s+(the|a|an)\b/i.test(g)) {
+      return r('Etken–Edilgen', 'Etken cümle edilgene (ya da tersine) çevriliyor olabilir: zaman aynı kalmalı (is inspecting → is being inspected), işi yapan "by" ile gelir. Zamanı değiştiren şıkları ele.');
+    }
+    if (/\b(used to|no longer|not any more|anymore|any longer)\b/i.test(g)) {
+      return r('Alışkanlık', '"used to" = geçmişte olup artık olmayan durum = "no longer / not any more". Şimdiki durumu yanlış anlatan şıkları ele.');
+    }
+    if (/\b(ago|started|began|since|for \d+|for (two|three|four|five|ten|several|many) \w+)\b/i.test(g)) {
+      return r('Süre Dönüşümü', '"... years ago started" = "have been ... for ... years" = "It is ... years since ...". Süreyi ve zamanı aynı tutan şıkkı seç.');
+    }
+    if (/^(what|all)\b[^,]*\b(is|was)\b|^it (is|was)n?'?t?\s+[^,]*\bthat\b|\bthe only thing\b/i.test(g)) {
+      return r('Vurgulu Yapı', 'Vurgulu yapıyı ("What I need is ...", "It was X that ...") düz cümleye çevir; vurgulanan öğenin değişmediği şıkkı seç.');
+    }
+    if (/\b(although|even though|though|despite|in spite of|however|nevertheless|much as|whereas|while)\b|^\w+ as \w+ (is|was|are|were|seems?|seemed)\b/i.test(g)) {
+      return r('Zıtlık', 'Zıtlığın iki tarafını da koruyan şıkkı ara ("Although A, B" = "A; nevertheless, B" = "Despite A, B"). Zıtlığı sebep–sonuca çeviren şıkları ele.');
+    }
+    if (/\b(because|since|due to|owing to|therefore|as a result|consequently|so)\b/i.test(g)) {
+      return r('Sebep–Sonuç', 'Hangisi sebep, hangisi sonuç? Yönü tersine çeviren şıkları ele ("A because B" = "B, so A" = "Due to B, A").');
+    }
+    if (/\b(must|have to|has to|should|ought to|needn't|don't have to|mustn't|not allowed|forbidden)\b/i.test(g)) {
+      return r('Kip Anlamı', 'Zorunluluk, yasak, tavsiye ve gereksizlik derecesini koru: "mustn\'t" (yasak) ile "don\'t have to" (gerek yok) aynı değildir.');
     }
     return null;
   }
 
+  // ---- Okuma ----
   function readingAnaliz(soru) {
-    const low = soru.toLowerCase();
-    if (/\b(not true|except|false|not mentioned|incorrect|least likely)\b/i.test(low)) {
-      return {
-        baslik: 'Okuma · Olumsuz Detay',
-        metin: 'Parçada GEÇMEYEN ya da ters söylenen tek şıkkı arıyorsun. Diğer üç şıkkı parçada bularak tek tek ele.',
-      };
+    const q = etiketAyikla(soru);
+    const low = q.toLowerCase();
+    const r = (baslik, metin) => ({ baslik: 'Okuma · ' + baslik, metin });
+    if (/\b(not true|except|false|not mentioned|not stated|incorrect|least likely|does not)\b/.test(low)) {
+      return r('Olumsuz Detay', 'Parçada GEÇMEYEN ya da ters söylenen tek şıkkı arıyorsun. Diğer şıkları parçada tek tek bulup ele.');
     }
-    if (/\b(main idea|best title|primarily about|mainly about|central theme|best summarizes)\b/i.test(low)) {
-      return {
-        baslik: 'Okuma · Ana Fikir',
-        metin: 'Yalnızca tek bir örneği veya tek paragrafı anlatan dar şıkları ele; ilk ve son cümledeki genel mesajı kapsayan şıkkı seç.',
-      };
+    if (/\b(main (idea|point|purpose|topic|argument|message)|best title|primarily (about|concerned)|(passage|text|paragraph|author|writer) (mainly|mostly|chiefly)|mainly (about|argue|discuss|concerned|deal)|mostly about|central (idea|theme)|best summari[sz]es|primary purpose)\b/.test(low)) {
+      return r('Ana Fikir', 'Yalnızca tek bir örneği ya da tek ayrıntıyı anlatan dar şıkları ele. Parçanın tamamını kapsayan, ilk ve son cümledeki mesajla uyuşan şıkkı seç.');
     }
-    if (/\b(infer|implied|suggests?|conclude|can be understood)\b/i.test(low)) {
-      return {
-        baslik: 'Okuma · Çıkarım (Inference)',
-        metin: 'Cevap parçada kelimesi kelimesine yazmaz ama verilen bilgiden kesin çıkar. "always, never, all" gibi aşırı genellemeli şıkları ele.',
-      };
+    if (/\bwhy (does|did|do) the (author|writer|passage|text)\b|\b(purpose of|in order to|to illustrate|as an example of)\b/.test(low)) {
+      return r('Yazarın Amacı', 'Yazarın bu bilgiyi neden verdiğini sor: bir fikri örneklemek mi, karşı çıkmak mı, açıklamak mı? Bilginin geçtiği cümlenin hemen önündeki genel fikre bak.');
     }
-    if (/\b(refers? to)\b/i.test(low)) {
-      return {
-        baslik: 'Okuma · Gönderme (Reference)',
-        metin: 'Sorulan zamirin hemen bir önceki cümlesine dön. Tekil/çoğul ve anlam uyumuna göre hangi ismin yerini tuttuğunu kontrol et.',
-      };
+    if (/\b(supported by|support|infer|inferred|imply|implied|suggests?|conclu(de|ded|sion)|can be understood|would (most likely )?agree|most likely)\b/.test(low)) {
+      return r('Çıkarım', 'Cevap parçada aynı kelimelerle yazmaz ama bilgiden kesin çıkar. "always, never, all, completely, no effect at all" gibi aşırı genelleme yapan ve parçanın ötesine geçen şıkları ele.');
     }
-    if (/\b(closest in meaning|synonym|means?)\b/i.test(low)) {
-      return {
-        baslik: 'Okuma · Bağlamdan Kelime',
-        metin: 'Kelimeyi parçadaki cümleden çıkarıp yerine şıkları tek tek koy. Cümlenin akışını ve tonunu bozmayan şık doğrudur.',
-      };
+    if (/\b(refers? to|the word "?(it|this|they|these|that|those)"?)\b/.test(low)) {
+      return r('Gönderme', 'Zamirin bir önceki cümlesine dön: tekil/çoğul ve anlam uyumuna göre hangi ismin yerini tuttuğunu bul.');
     }
-    if (/\b(attitude|tone|author feels?)\b/i.test(low)) {
-      return {
-        baslik: 'Okuma · Yazarın Tutumu',
-        metin: 'Yazarın kullandığı sıfat ve zarflara bak: eleştirel mi, tarafsız mı, yoksa destekleyici mi konuşuyor?',
-      };
+    if (/\b(closest in meaning|synonym|the (word|phrase|expression)|means?\b|meaning of)\b/.test(low)) {
+      return r('Bağlamdan Kelime', 'Kelimeyi parçadaki cümlesinden çıkar, yerine şıkları tek tek koy. Cümlenin akışını ve tonunu bozmayan şık doğrudur.');
     }
-    const kw = anahtarKelimeler(soru, 3);
+    if (/\b(attitude|tone)\b|\b(author|writer)('s)?\b.*\b(feel|feels|view|opinion|think|thinks)\b/.test(low)) {
+      return r('Yazarın Tutumu', 'Yazarın kullandığı sıfat ve zarflara bak: eleştirel mi, tarafsız mı, destekleyici mi? Aşırı duygusal şıklar genellikle yanlıştır.');
+    }
+    if (/\b(which word best describes|best describes|which statement)\b/.test(low)) {
+      return r('Genel Değerlendirme', 'Parçadaki anahtar sonucu kendi cümlenle özetle, sonra bu özete en yakın şıkkı seç. Parçada geçmeyen yargılar içeren şıkları ele.');
+    }
+    const kw = anahtarKelimeler(q.replace(/^(how|what|why|when|where|who|which|according to the passage),?/i, ''), 3);
+    if (/^(when|in (what|which) year|how (many|much|long|often|old))\b/.test(low)) {
+      return r('Sayı / Zaman Detayı', `Parçada sayı ve tarihleri tara${kw.length ? ` ("${kw.join(', ')}" ifadelerinin yakınında)` : ''}. Benzer sayılar içeren şıklara dikkat: tam olarak sorulan olaya ait olanı seç.`);
+    }
+    if (/^why\b/.test(low)) {
+      return r('Sebep Detayı', `Parçada${kw.length ? ` "${kw.join(', ')}" ifadelerinin geçtiği` : ' ilgili'} cümleyi bul; çevresindeki "because, so, since, as a result, which is why" gibi sebep bildiren ifadelere odaklan.`);
+    }
     if (kw.length) {
-      return {
-        baslik: 'Okuma · Detay Sorusu',
-        metin: `Parçada "${kw.join(', ')}" ifadelerinin geçtiği cümleyi tara; sorunun cevabı doğrudan o bölümde yer alıyor.`,
-      };
+      return r('Detay Sorusu', `Parçada "${kw.join(', ')}" ifadelerinin geçtiği cümleyi bul. Doğru şık genellikle o cümlenin farklı kelimelerle söylenmiş halidir; parçada olmayan ek bilgi içeren şıkları ele.`);
     }
     return null;
+  }
+
+  // Yardım düzeyi: gerçek sınav provası (tam deneme) sırasında yalnızca soru tipine göre
+  // genel taktik verilir; pratikte ve okul denemelerinde soruya özel ipucu gösterilir.
+  function yardimModu(el) {
+    if (el && el.closest && el.closest('#full-exam-overlay')) return 'deneme';
+    return 'tam';
   }
 
   function soruAnalizEt(el, turAdi) {
@@ -664,10 +792,19 @@
     }
 
     if (!soru) return null;
+    if (yardimModu(el) === 'deneme') return null; // sabit genel taktik devreye girer
 
-    if (['grammar','use of english','cloze test','sentence completion','practice card','path quiz'].includes(k)) {
+    if (['grammar','use of english','practice card','path quiz'].includes(k)) {
       const g = grammarAnaliz(soru, siklar);
       if (g) return g;
+    }
+    if (k === 'cloze test') {
+      const c = grammarAnaliz(soru, siklar) || vocabularyAnaliz(soru, siklar);
+      if (c) return { baslik: c.baslik.startsWith('Kelime') ? c.baslik : 'Boşluklu Parça · ' + c.baslik, metin: c.metin + ' Boşluğun bulunduğu cümleyi, önceki cümleyle birlikte oku.' };
+    }
+    if (k === 'sentence completion') {
+      const t = tamamlamaAnaliz(soru, siklar);
+      if (t) return t;
     }
     if (k === 'vocabulary') {
       const v = vocabularyAnaliz(soru, siklar);
@@ -682,8 +819,7 @@
       if (rd) return rd;
     }
     if (k === 'word formation') {
-      const v = vocabularyAnaliz(soru, siklar);
-      if (v) return { baslik: 'Kelime Türetme', metin: v.metin };
+      return { baslik: 'Kelime Türetme', metin: kelimeTuruIpucu(govdeAyikla(soru)) };
     }
     if (k === 'sentence insertion') {
       const m = soru.match(/Sentence:\s*['"]([^'"]+)['"]/i);
@@ -1390,6 +1526,8 @@
       git,
       bitir,
       anlatOge,
+      // Bir soru kartı için Hamur'un vereceği ipucunu animasyonsuz döndürür (test ve hata ayıklama).
+      ipucu: (el) => { const e = el && (eslesmeOku(el) || null); return e ? { baslik: e.baslik, metin: e.metin } : null; },
       yardimEkle: (turAdi, baslik, metin) => {
         const k = turAnahtar(turAdi);
         if (k && metin) SORU_YARDIM[k] = { baslik: baslik || turAdi, metin };

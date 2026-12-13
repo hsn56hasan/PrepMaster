@@ -40,14 +40,14 @@ class TestUniversityQuestions(unittest.TestCase):
     def test_hedefe_ulasan_havuzlar_bin_soruda(self):
         """204'un uzerine cikmis bir havuz, hedefin (1000) altinda YARIM kalmamali: yarim
         birlestirme ya da yarida kesilmis uretim boyle gorunur."""
-        # 13.12.2026: kullanicinin istegiyle Bilkent once 700'e cikarildi (ARA HEDEF, yarim is
-        # degil). Bir okul 1000'e tamamlaninca buradan silinmeli.
-        ara_hedef = {"bilkent": 700}
+        # 13.12.2026: kullanicinin istegiyle okullar once 700'e cikariliyor (ARA HEDEF, yarim is
+        # degil). 204 ile 1000 arasindaki bir havuz en az 700 olmali; 700-1000 arasi yarim sayilmaz.
+        ara_hedef = 700
         per_uni = collections.Counter(q["university_id"] for q in self.all)
         for u in sorted(self.universities):
             n = per_uni[u]
             if n > 204:
-                hedef = ara_hedef.get(u, 1000)
+                hedef = ara_hedef
                 self.assertGreaterEqual(n, hedef, f"{u}: havuz buyumeye baslamis ama {n} soruda kalmis")
 
     def test_each_question_is_well_formed(self):

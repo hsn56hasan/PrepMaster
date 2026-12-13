@@ -693,8 +693,8 @@ window.runPlanAction = runPlanAction;
 // ---------------- İNTERAKTİF KUR ALIŞTIRMALARI & SORU BANKASI ----------------
 const practiceState = {
   category: "all",
-  pool: "school_only", // "school_only" (Sadece Seçili Okulun 204 Sorusu), "school_plus_general", "all_unlocked"
-  levelScope: "current", // "current" (Seçili Kur - 34 Soru) veya "all_levels" (Okulun Tüm 204 Sorusu)
+  pool: "school_only", // "school_only" (Sadece Seçili Okulun Soruları), "school_plus_general", "all_unlocked"
+  levelScope: "current", // "current" (Seçili Kur) veya "all_levels" (Okulun Tüm Kurları)
   answers: {}, // { [questionId]: selectedKey }
   results: {}, // { [questionId]: {is_correct, correct_answer, explanation_tr} } - SUNUCUDAN gelir
   questionsById: {},
@@ -992,10 +992,10 @@ async function loadPracticeQuestions() {
         <div class="flex flex-wrap items-center gap-1.5">
           <div class="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 text-[11px] font-bold">
             <button type="button" onclick="setPracticePool('school_only'); setPracticeLevelScope('current');" class="px-2.5 py-1 rounded-lg transition ${practiceState.pool === 'school_only' && practiceState.levelScope === 'current' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
-              Sadece ${shortName} (${lvl} • 34 Soru)
+              Sadece ${shortName} (${lvl})
             </button>
             <button type="button" onclick="setPracticePool('school_only'); setPracticeLevelScope('all_levels');" class="px-2.5 py-1 rounded-lg transition ${practiceState.pool === 'school_only' && practiceState.levelScope === 'all_levels' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
-              ${shortName} Tüm Kurlar (204 Soru)
+              ${shortName} Tüm Kurlar
             </button>
             <button type="button" onclick="setPracticePool('school_plus_general'); setPracticeLevelScope('current');" class="px-2.5 py-1 rounded-lg transition ${practiceState.pool === 'school_plus_general' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
               ${shortName} + Genel Havuz
@@ -1215,25 +1215,25 @@ async function renderExamsTab(targetLevel = null) {
     {
       color: "#534AB7", icon: "trophy",
       title: "Tam maraton (A1–C2)",
-      meta: `204 soru · ${examDurationText(204)}`,
+      meta: `204 soru (her kurdan 34) · ${examDurationText(204)}`,
       action: `startExamSimulation('${uid}', 'all', 'all', true)`,
     },
     {
       color: "#D85A30", icon: "book-open",
       title: "Reading sınavı",
-      meta: `Tüm kurlardan okuma soruları · 30+ soru`,
+      meta: `Tüm kurlardan okuma soruları · 40 soru · ${examDurationText(40)}`,
       action: `startExamSimulation('${uid}', 'all', 'Reading', true)`,
     },
     {
       color: "#BA7517", icon: "repeat",
       title: "Restatement sınavı",
-      meta: `Yakın anlamlı cümle soruları · 30+ soru`,
+      meta: `Yakın anlamlı cümle soruları · 40 soru · ${examDurationText(40)}`,
       action: `startExamSimulation('${uid}', 'all', 'Restatement', true)`,
     },
     {
       color: "#D4537E", icon: "spell-check",
       title: "Grammar sınavı",
-      meta: `Dilbilgisi ve yapı soruları · 30+ soru`,
+      meta: `Dilbilgisi ve yapı soruları · 40 soru · ${examDurationText(40)}`,
       action: `startExamSimulation('${uid}', 'all', 'Grammar', true)`,
     },
   ];
@@ -1294,7 +1294,7 @@ async function renderExamsTab(targetLevel = null) {
         ${locked ? `
           <button type="button" onclick="window.openUniversityPaywallModal && openUniversityPaywallModal('${uid}', () => { loadDashboardStats(); renderExamsTab(); })" class="alert-row w-full text-left bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200">
             <i data-lucide="lock" class="w-4 h-4 shrink-0"></i>
-            <span class="flex-1">${shortName} denemeleri kilitli. Kilidi açınca 204 özgün soru ve tüm denemeler açılır.</span>
+            <span class="flex-1">${shortName} denemeleri kilitli. Kilidi açınca 700+ özgün soru ve tüm denemeler açılır.</span>
             <span class="flex items-center gap-1 text-xs">Kilidi aç <i data-lucide="chevron-right" class="w-4 h-4"></i></span>
           </button>` : ""}
 

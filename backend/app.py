@@ -3835,7 +3835,7 @@ def generate_mock_exam(university_id: str, request: Request, level: Optional[str
     uni = next((u for u in universities_data if u["id"] == university_id), universities_data[0])
     target_level = (level or "B2").upper()
 
-    # 1. Select questions strictly from THIS university's 204-question pool (34 per level)
+    # 1. Select questions strictly from THIS university's pool (700+ questions, 115+ per level; first 30 used)
     uni_all_questions = [q for q in questions_data if q.get("university_id") == university_id]
     uni_exact_level = [q for q in uni_all_questions if q.get("level", "").upper() == target_level]
 

@@ -90,6 +90,27 @@ class _ExamsScreenState extends State<ExamsScreen> {
   }
 
   /// [strict]: yalnız okulun soruları (kur bitirme). Değilse okul (≤30) + genel (≤40'a kadar).
+  static List<Question> _dengeliOrnekle(List<Question> havuz, int adet) {
+    if (havuz.length <= adet) return List.of(havuz);
+    final gruplar = <String, List<Question>>{};
+    for (final q in havuz) {
+      gruplar.putIfAbsent(q.category, () => []).add(q);
+    }
+    final kuyruklar = gruplar.values.map((g) => g..shuffle()).toList();
+    final secilen = <Question>[];
+    var eklendi = true;
+    while (secilen.length < adet && eklendi) {
+      eklendi = false;
+      for (final k in kuyruklar) {
+        if (k.isNotEmpty && secilen.length < adet) {
+          secilen.add(k.removeAt(0));
+          eklendi = true;
+        }
+      }
+    }
+    return secilen;
+  }
+
   Future<void> _launchExam({String? category, bool strict = false}) async {
     if (!await _ensureAccess(
       () => _launchExam(category: category, strict: strict),
@@ -104,7 +125,9 @@ class _ExamsScreenState extends State<ExamsScreen> {
     var schoolQs = fetched.where((q) => q.universityId == _uni.id).toList();
     List<Question> questions;
     if (strict) {
-      questions = schoolQs;
+      // Okul havuzu kur başına 115+ soru (13.12.2026): kur bitirme, kategorilere
+      // dengeli dağıtılmış 34 soru (web ile aynı kural).
+      questions = _dengeliOrnekle(schoolQs, category == null ? 34 : 40);
     } else {
       if (schoolQs.length > 30) {
         schoolQs.shuffle();
@@ -364,7 +387,7 @@ class _ExamsScreenState extends State<ExamsScreen> {
                 tone: AlertTone.info,
                 icon: Icons.lock_outline,
                 text:
-                    '${_uni.shortName} denemeleri kilitli. Kilidi açınca 204 özgün soru ve tüm denemeler açılır.',
+                    '${_uni.shortName} denemeleri kilitli. Kilidi açınca 700+ özgün soru ve tüm denemeler açılır.',
                 actionLabel: 'Kilidi aç',
                 onTap: () => UniversityPaywallSheet.show(
                   context,
