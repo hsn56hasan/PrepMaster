@@ -101,7 +101,11 @@ class IzlemeTestleri(unittest.TestCase):
         self.assertEqual((ev["kind"], ev["location"], ev["last_path"]), ("web", "/static/js/app.js:120:5", "/"))
         for noise in ({"message": "Script error."}, {"message": "ResizeObserver loop limit exceeded"},
                       {"message": "x", "source": "chrome-extension://abc/content.js"},
-                      {"message": "x", "source": "https://baska-site.example/lib.js"}):
+                      {"message": "x", "source": "https://baska-site.example/lib.js"},
+                      {"message": "Uncaught Error: Error invoking postMessage: Java object is gone",
+                       "source": "iabjs://navigation_performance_logger_android", "line": 1},
+                      {"message": "Uncaught Error: Error invoking postMessage: Java object is gone"},
+                      {"message": "x", "source": "about:blank"}):
             self.assertTrue(self.client.post("/api/client-errors", json=noise).json().get("ignored"), noise)
         m = self.client.post("/api/client-errors", json={"kind": "mobile", "message": "Null check operator", "app_version": "2.3.3"})
         self.assertEqual(self.event(m.json()["id"])["app_version"], "2.3.3")

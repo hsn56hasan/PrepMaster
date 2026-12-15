@@ -3,8 +3,16 @@
   "configurations": [
     {
       "name": "prepkampus-local",
-      "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "uvicorn", "backend.app:app", "--host", "127.0.0.1", "--port", "8050"],
+      "runtimeExecutable": "C:/Users/Hasan/AppData/Local/Programs/Python/Python312/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "backend.app:app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8050"
+      ],
       "port": 8050
     }
   ]

@@ -40,6 +40,9 @@
   window.addEventListener("error", function (e) {
     // Yüklenemeyen resim/betik gibi kaynak hataları (e.error yok, hedef bir öğe) bildirilmez.
     if (!e || (e.target && e.target !== window && !e.error)) return;
+    // Başka kaynaktan gelen betiklerin hataları (Instagram/Facebook uygulama içi
+    // tarayıcısının iabjs:// betikleri, eklentiler, dış siteler) bizim kodumuz değil.
+    if (e.filename && e.filename.indexOf(location.origin + "/") !== 0) return;
     report({
       message: clip(e.message || (e.error && e.error.message) || "Bilinmeyen hata", 1000),
       source: clip(e.filename, 500),

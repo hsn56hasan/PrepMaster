@@ -5130,6 +5130,9 @@ class ClientErrorReport(BaseModel):
 _CLIENT_ERROR_NOISE = (
     "script error", "resizeobserver loop", "chrome-extension://", "moz-extension://", "safari-extension://",
     "non-error promise rejection captured", "load failed", "the operation was aborted",
+    # Instagram/Facebook uygulama içi tarayıcısının (Android) sayfaya eklediği köprü betiği;
+    # tarayıcı kapanınca "Java object is gone" verir. Kaynağı iabjs://...
+    "iabjs://", "java object is gone",
 )
 
 
@@ -5141,8 +5144,10 @@ def client_error_endpoint(report: ClientErrorReport, request: Request):
     haystack = f"{report.message} {report.source} {report.stack[:300]}".lower()
     if any(noise in haystack for noise in _CLIENT_ERROR_NOISE):
         return {"ok": True, "ignored": True}
-    if kind == "web" and report.source and report.source.startswith("http"):
-        own = report.source.startswith(("https://prepkampus.com", "http://localhost", "http://127.0.0.1"))
+    # Kaynağı bizim adresimiz olmayan web hataları (başka site, uygulama içi tarayıcı
+    # betikleri gibi http dışı şemalar) bizim kodumuzdan gelmiyor; kaydedilmez.
+    if kind == "web" and report.source:
+        own = report.source.startswith(("https://prepkampus.com", "https://www.prepkampus.com", "http://localhost", "http://127.0.0.1"))
         if not own:
             return {"ok": True, "ignored": True}
     location = path_only_for_location(report.source, report.line, report.column)
