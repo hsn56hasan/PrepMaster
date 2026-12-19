@@ -89,18 +89,19 @@
   <script src="/static/js/theme_palette.js?v=1.1"></script>
 
   <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@1.81.0/dist/umd/lucide.min.js"></script>
+  <script defer src="/static/js/vendor/lucide-1.81.0.min.js" onload="window.lucide&&window.lucide.createIcons()"></script>
 
   <!-- Custom Styles -->
   <link rel="stylesheet" href="/static/css/style.css?v=6.0">
-  <link rel="stylesheet" href="/static/css/premium.css?v=1.3">
+  <link rel="stylesheet" href="/static/css/premium.css?v=1.4">
   <!-- Cam katmanı EN SONDA yüklenir: saydam zemin ve yüzen pencereler, üstteki
        üç sayfanın yüzey renklerini kendi üstüne alır. -->
   <link rel="stylesheet" href="/static/css/cam.css?v=1.7">
   <link rel="stylesheet" href="/static/css/cinematic-upgrade.css?v=1.0">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
@@ -129,7 +130,7 @@
     <div class="max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center gap-3 lg:gap-6">
 
       <button type="button" data-nav-tab="dashboard" data-nav-style="brand" class="flex items-center gap-2 shrink-0" title="Panel">
-        <img src="/static/img/logo.png?v=2" alt="PrepKampüs Logo" class="w-8 h-8 rounded-lg object-cover">
+        <img src="/static/img/logo-96.png?v=1" alt="PrepKampüs Logo" class="w-8 h-8 rounded-lg object-cover">
         <span class="nav-marka-yazi font-extrabold text-[15px] tracking-tight text-slate-900">PrepKampüs</span>
       </button>
 
@@ -1027,7 +1028,7 @@
   <header class="pk-nav" id="pk-nav">
     <div class="pk-container pk-nav-inner">
       <a href="/" class="pk-brand" aria-label="PrepKampüs ana sayfa">
-        <img src="/static/img/logo.png?v=2" alt="" width="34" height="34">
+        <img src="/static/img/logo-96.png?v=1" alt="" width="34" height="34">
         <span>PrepKampüs</span>
       </a>
       <nav class="pk-nav-links" aria-label="Sayfa bölümleri">
@@ -1192,7 +1193,7 @@
               </div>
               <div class="pk-hub-center">
                 <div class="pk-hub-core">
-                  <img src="/static/img/logo.png?v=2" alt="PrepKampüs">
+                  <img src="/static/img/logo-96.png?v=1" alt="PrepKampüs">
                 </div>
                 <div class="pk-hub-core-label">Seviye &amp; Plan Motoru</div>
                 <div class="pk-hub-core-sub">24 soruda A1–C2 tespiti</div>
@@ -1390,7 +1391,7 @@
     <div class="pk-container">
       <div class="pk-foot-grid">
         <div>
-          <a href="/" class="pk-brand" style="color: var(--color-foreground)"><img src="/static/img/logo.png?v=2" alt="" width="34" height="34"><span>PrepKampüs</span></a>
+          <a href="/" class="pk-brand" style="color: var(--color-foreground)"><img src="/static/img/logo-96.png?v=1" alt="" width="34" height="34"><span>PrepKampüs</span></a>
           <p style="max-width: 34ch; margin-top: 14px">Türkiye'deki üniversitelerin İngilizce hazırlık muafiyet sınavlarına bağımsız hazırlık platformu.</p>
           <a class="pk-foot-ig" href="https://www.instagram.com/prep_kampus/" target="_blank" rel="noopener">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">

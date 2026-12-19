@@ -129,7 +129,7 @@ class TestDoSProtection(unittest.TestCase):
         self.assertIn("Çankaya / Ankara", kvkk_page.text)
         for path, anchor in app_module.LEGAL_SHORTCUTS.items():
             r = self.client.get(path, follow_redirects=False)
-            self.assertEqual(r.status_code, 302, path)
+            self.assertEqual(r.status_code, 301, path)
             self.assertEqual(r.headers["location"], f"/kvkk#{anchor}")
 
         t_res = self.client.post("/api/support/ticket", json={

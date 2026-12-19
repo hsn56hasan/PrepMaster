@@ -554,6 +554,11 @@ html.dark #auth-modal.landing-shell .auth-sheet-close:hover { background: var(--
     /* ---------- Beliriş ---------- */
     .pk-reveal { opacity: 0; transform: translateY(16px); transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out); transition-delay: var(--d, 0ms); }
     .pk-reveal.is-in { opacity: 1; transform: none; }
+    /* İlk ekran (hero) JS'i beklemez: CSS animasyonuyla hemen belirir. Önceden metin, sayfanın sonundaki
+       tüm script'ler çalışıp landing.js "is-in" ekleyene kadar görünmez kalıyordu (mobil LCP ~7 sn). */
+    .pk-hero .pk-reveal { opacity: 1; transform: none; transition: none; animation: pk-hero-in var(--dur-slow) var(--ease-out) both; animation-delay: var(--d, 0ms); }
+    @keyframes pk-hero-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .pk-hero .pk-reveal { animation: none; } }
     @media (prefers-reduced-motion: reduce) {
       .pk-reveal { opacity: 1; transform: none; transition: none; }
       .pk-marquee-track { animation: none; flex-wrap: wrap; width: auto; justify-content: center; gap: 14px 28px; }

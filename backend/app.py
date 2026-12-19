@@ -11,6 +11,8 @@ from typing import List, Optional, Dict, Any
 from fastapi import FastAPI, HTTPException, Query, Request, Depends, status, UploadFile, File, Form, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.exception_handlers import http_exception_handler as _default_http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
@@ -116,6 +118,7 @@ from seo_pages import (
     get_google_verification_meta,
     build_robots_txt,
     build_sitemap_xml,
+    build_llms_txt,
     compute_counts_by_uni,
     render_exams_hub_html,
     render_university_seo_html,
@@ -500,6 +503,51 @@ async def seo_trailing_slash_redirect(request: Request, call_next):
         query = request.url.query
         return RedirectResponse(path[:-1] + (f"?{query}" if query else ""), status_code=301)
     return await call_next(request)
+
+
+# Statik dosya önbelleği: sürüm parametreli (?v=) dosyalar 30 gün, sürümsüz görsel/yazı tipi/3B dosyaları
+# 1 gün tarayıcıda kalır (ETag zaten var, süre dolunca 304 ile ucuz doğrulanır). Bir dosyayı değiştirirsen
+# index.html'deki ?v= numarasını artır. APK/indirme ve ses dosyaları ve yönetim sayfası etkilenmez.
+_CACHE_LONG = "public, max-age=2592000"
+_CACHE_DAY = "public, max-age=86400"
+_DAY_EXT = (".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".woff2", ".glb")
+
+
+@app.middleware("http")
+async def static_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if (request.method in ("GET", "HEAD") and response.status_code == 200 and path.startswith("/static/")
+            and not path.startswith(("/static/downloads/", "/static/audio/")) and path != "/static/admin.html"
+            and "cache-control" not in response.headers):
+        if "v" in request.query_params:
+            response.headers["Cache-Control"] = _CACHE_LONG
+        elif path.lower().endswith(_DAY_EXT):
+            response.headers["Cache-Control"] = _CACHE_DAY
+    return response
+
+
+# Sayfa gezintisinde (tarayıcı, Accept: text/html) olmayan adres: markalı 404 sayfası. Durum kodu 404 kalır,
+# sayfa noindex. API ve makine istekleri (Accept: */* ya da JSON) eskisi gibi JSON {"detail": ...} alır.
+_NOT_FOUND_HTML = """<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Sayfa bulunamadı | PrepKampüs</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#f7f5ef;color:#1d2a24;text-align:center;padding:24px}
+main{max-width:460px}h1{font-size:1.6rem;margin:0 0 8px}p{margin:0 0 20px;line-height:1.5;color:#4a5a52}
+a{display:inline-block;margin:4px;padding:10px 18px;border-radius:10px;background:#1d4d3a;color:#fff;text-decoration:none;font-weight:600}
+a.alt{background:transparent;color:#1d4d3a;border:1px solid #1d4d3a}</style></head>
+<body><main><h1>Aradığın sayfa bulunamadı</h1>
+<p>Adres değişmiş ya da yanlış yazılmış olabilir. Ana sayfadan ya da sınav listesinden devam edebilirsin.</p>
+<a href="/">Ana sayfa</a><a class="alt" href="/sinavlar">Sınavlar</a></main></body></html>"""
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_with_404_page(request: Request, exc: StarletteHTTPException):
+    if (exc.status_code == 404 and request.method in ("GET", "HEAD")
+            and not request.url.path.startswith("/api/")
+            and "text/html" in request.headers.get("accept", "")):
+        return HTMLResponse(_NOT_FOUND_HTML, status_code=404, headers={"X-Robots-Tag": "noindex"})
+    return await _default_http_exception_handler(request, exc)
 
 
 # DoS / flood koruması: en dışta çalışır, kötüye kullanan istek uygulamaya hiç ulaşmaz
@@ -5307,7 +5355,8 @@ LEGAL_SHORTCUTS = {
 
 def _legal_shortcut(anchor: str):
     def handler():
-        return RedirectResponse(f"/kvkk#{anchor}", status_code=302)
+        # Kalıcı (301): bu kısa adresler hep aynı bölüme gider; arama motoru adresi /kvkk'ya birleştirsin.
+        return RedirectResponse(f"/kvkk#{anchor}", status_code=301)
     return handler
 
 
@@ -5324,6 +5373,11 @@ def serve_robots_txt(request: Request):
 def serve_sitemap_xml(request: Request):
     xml = build_sitemap_xml(resolve_site_url(request), universities_data)
     return Response(content=xml, media_type="application/xml")
+
+
+@app.api_route("/llms.txt", response_class=PlainTextResponse, methods=["GET", "HEAD"])
+def serve_llms_txt(request: Request):
+    return PlainTextResponse(build_llms_txt(resolve_site_url(request), universities_data))
 
 
 @app.api_route("/sinavlar", response_class=HTMLResponse, methods=["GET", "HEAD"])

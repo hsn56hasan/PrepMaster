@@ -171,6 +171,32 @@ def build_robots_txt(site_url: str) -> str:
     )
 
 
+def build_llms_txt(site_url: str, universities: List[Dict[str, Any]]) -> str:
+    """Yapay zekâ arama araçları için kısa, düz metin site özeti (llmstxt.org biçimi).
+    Yalnızca sitede zaten yayımlanan bilgiyi ve herkese açık sayfaları listeler."""
+    base = site_url.rstrip("/")
+    lines = [
+        "# PrepKampüs",
+        "",
+        "> Üniversitelerin İngilizce hazırlık muafiyet (proficiency) sınavlarına, her okulun kendi sınav formatında hazırlanma platformu.",
+        "",
+        "## Ana sayfalar",
+        f"- [Ana sayfa]({base}/): Platformun tanıtımı",
+        f"- [Sınavlar]({base}/sinavlar): Üniversitelerin muafiyet sınavlarının listesi ve rehberi",
+        f"- [KVKK ve destek]({base}/kvkk): Aydınlatma metni, sözleşmeler, iletişim",
+        "",
+        "## Üniversite sayfaları",
+    ]
+    for uni in universities:
+        uid = uni.get("id", "")
+        if not uid or uid == "general":
+            continue
+        short = (uni.get("short_name") or uni.get("name") or uid).replace("[", "").replace("]", "")
+        lines.append(f"- [{short}]({base}/universite/{uid}): {short} muafiyet sınavı hazırlık sayfası")
+    lines.append(f"- [Genel hazırlık]({base}/universite/general): Genel muafiyet ve kur geçme hazırlığı")
+    return "\n".join(lines) + "\n"
+
+
 def build_sitemap_xml(site_url: str, universities: List[Dict[str, Any]]) -> str:
     base = site_url.rstrip("/")
     urls = [
@@ -360,7 +386,7 @@ def render_exams_hub_html(
 <body>
   <header class="topbar">
     <div class="container nav">
-      <a class="brand" href="/" style="display:inline-flex;align-items:center;gap:10px"><img src="/static/img/logo.png?v=2" alt="PrepKampüs" width="32" height="32" style="border-radius:8px;vertical-align:middle" />PrepKampüs — İngilizce Hazırlık &amp; Muafiyet</a>
+      <a class="brand" href="/" style="display:inline-flex;align-items:center;gap:10px"><img src="/static/img/logo-96.png?v=1" alt="PrepKampüs" width="32" height="32" style="border-radius:8px;vertical-align:middle" />PrepKampüs — İngilizce Hazırlık &amp; Muafiyet</a>
       <nav class="navlinks">
         <a href="/">Ana Platform</a>
         <a href="/sinavlar">26 Üniversite Rehberi</a>
@@ -547,7 +573,7 @@ def render_university_seo_html(
 <body>
   <header class="topbar">
     <div class="container nav">
-      <a class="brand" href="/" style="display:inline-flex;align-items:center;gap:10px"><img src="/static/img/logo.png?v=2" alt="PrepKampüs" width="32" height="32" style="border-radius:8px;vertical-align:middle" />PrepKampüs — İngilizce Hazırlık &amp; Muafiyet</a>
+      <a class="brand" href="/" style="display:inline-flex;align-items:center;gap:10px"><img src="/static/img/logo-96.png?v=1" alt="PrepKampüs" width="32" height="32" style="border-radius:8px;vertical-align:middle" />PrepKampüs — İngilizce Hazırlık &amp; Muafiyet</a>
       <nav class="navlinks">
         <a href="/">Ana Platform</a>
         <a href="/sinavlar">Tüm 26 Üniversite</a>
